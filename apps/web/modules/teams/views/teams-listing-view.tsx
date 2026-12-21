@@ -7,6 +7,7 @@ import { Button } from "@calcom/ui/components/button";
 import { EmptyScreen } from "@calcom/ui/components/empty-screen";
 import { SkeletonText } from "@calcom/ui/components/skeleton";
 import { showToast } from "@calcom/ui/components/toast";
+import { revalidateEventTypesList } from "@calcom/web/app/(use-page-wrapper)/(main-nav)/event-types/actions";
 import Link from "next/link";
 import { TeamRoleBadge } from "../components/TeamRoleBadge";
 
@@ -79,12 +80,18 @@ function PendingInviteRow({ invite }: { invite: PendingInvite }) {
   const onError = (err: { message: string }) => showToast(err.message, "error");
 
   const accept = trpc.viewer.teams.acceptInvite.useMutation({
-    onSuccess: () => showToast(t("team_invite_accepted"), "success"),
+    onSuccess: () => {
+      showToast(t("team_invite_accepted"), "success");
+      revalidateEventTypesList();
+    },
     onError,
     onSettled,
   });
   const decline = trpc.viewer.teams.declineInvite.useMutation({
-    onSuccess: () => showToast(t("team_invite_declined"), "success"),
+    onSuccess: () => {
+      showToast(t("team_invite_declined"), "success");
+      revalidateEventTypesList();
+    },
     onError,
     onSettled,
   });

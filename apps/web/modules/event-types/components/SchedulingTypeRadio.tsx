@@ -1,6 +1,7 @@
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { SchedulingType } from "@calcom/prisma/enums";
 import { RadioAreaGroup as RadioArea } from "@calcom/ui/components/radio";
+import { useId } from "react";
 
 export type TeamSchedulingType = typeof SchedulingType.COLLECTIVE | typeof SchedulingType.ROUND_ROBIN;
 
@@ -17,11 +18,17 @@ export function SchedulingTypeRadio({
   error?: boolean;
 }) {
   const { t } = useLocale();
+  const labelId = useId();
+  const errorId = useId();
 
   return (
     <div className="mt-3" data-testid="scheduling-type-radio">
-      <label className="text-emphasis mb-2 block text-sm font-medium">{t("scheduling_type")}</label>
+      <label id={labelId} className="text-emphasis mb-2 block text-sm font-medium">
+        {t("scheduling_type")}
+      </label>
       <RadioArea.Group
+        aria-labelledby={labelId}
+        aria-describedby={error ? errorId : undefined}
         value={value ?? ""}
         onValueChange={(next) => {
           if (isTeamSchedulingType(next)) onChange(next);
@@ -43,7 +50,7 @@ export function SchedulingTypeRadio({
         </RadioArea.Item>
       </RadioArea.Group>
       {error && (
-        <p role="alert" data-testid="scheduling-type-error" className="text-error mt-2 text-sm">
+        <p id={errorId} role="alert" data-testid="scheduling-type-error" className="text-error mt-2 text-sm">
           {t("scheduling_type_required")}
         </p>
       )}

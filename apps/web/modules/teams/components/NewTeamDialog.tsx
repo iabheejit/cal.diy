@@ -7,6 +7,7 @@ import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
 import { DialogClose, DialogContent, DialogFooter } from "@calcom/ui/components/dialog";
 import { TextAreaField, TextField } from "@calcom/ui/components/form";
+import { revalidateEventTypesList } from "@calcom/web/app/(use-page-wrapper)/(main-nav)/event-types/actions";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
@@ -45,6 +46,7 @@ function NewTeamForm({ onCancel }: { onCancel: () => void }) {
   const createTeam = trpc.viewer.teams.create.useMutation({
     onSuccess: async (team) => {
       await utils.viewer.teams.list.invalidate();
+      await revalidateEventTypesList();
       router.push(`/settings/teams/${team.id}/profile`);
     },
   });
