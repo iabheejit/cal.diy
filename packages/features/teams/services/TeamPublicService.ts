@@ -2,15 +2,39 @@ import type { MembershipRepository } from "@calcom/features/membership/repositor
 import type { TeamPublicProfileDto } from "@calcom/lib/dto/TeamPublicProfileDto";
 import { TeamPublicProfileDtoSchema } from "@calcom/lib/dto/TeamPublicProfileDto";
 import { isReservedTeamSlug } from "@calcom/lib/reservedSlugs";
-import type { TeamRepository } from "../repositories/TeamRepository";
+import type { PublicTeamDto, TeamRepository } from "../repositories/TeamRepository";
 
 export interface ITeamPublicServiceDeps {
   teamRepository: Pick<TeamRepository, "findBySlug" | "findPublicEventTypesByTeamId">;
   membershipRepository: Pick<MembershipRepository, "findAcceptedByTeamIdIncludePublicUser">;
 }
 
+export type TeamPublicSummary = Pick<
+  PublicTeamDto,
+  "id" | "slug" | "name" | "logoUrl" | "isPrivate" | "theme" | "brandColor" | "darkBrandColor"
+> & { slug: string };
+
 export class TeamPublicService {
   constructor(private readonly deps: ITeamPublicServiceDeps) {}
+
+  async getPublicSummary({ slug }: { slug: string }): Promise<TeamPublicSummary | null> {
+    const normalizedSlug = slug.toLowerCase();
+    if (isReservedTeamSlug(normalizedSlug)) return null;
+
+    const team = await this.deps.teamRepository.findBySlug({ slug: normalizedSlug });
+    if (!team || !team.slug) return null;
+
+    return {
+      id: team.id,
+      slug: team.slug,
+      name: team.name,
+      logoUrl: team.logoUrl,
+      isPrivate: team.isPrivate,
+      theme: team.theme,
+      brandColor: team.brandColor,
+      darkBrandColor: team.darkBrandColor,
+    };
+  }
 
   async getPublicProfile({ slug }: { slug: string }): Promise<TeamPublicProfileDto | null> {
     const normalizedSlug = slug.toLowerCase();

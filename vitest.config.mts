@@ -73,6 +73,7 @@ export default defineConfig({
       // API v1 path alias
       { find: "~", replacement: path.resolve(__dirname, "apps/api/v1") },
       // apps/web path aliases
+      { find: "@server", replacement: path.resolve(__dirname, "apps/web/server") },
       { find: "@lib", replacement: path.resolve(__dirname, "apps/web/lib") },
       { find: "app", replacement: path.resolve(__dirname, "apps/web/app") },
       { find: "@calcom/web", replacement: path.resolve(__dirname, "apps/web") },

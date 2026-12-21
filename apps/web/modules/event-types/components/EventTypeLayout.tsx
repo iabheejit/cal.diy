@@ -1,4 +1,5 @@
 import type { EventTypeSetupProps, FormValues } from "@calcom/features/eventtypes/lib/types";
+import { buildEventTypePublicUrl } from "@calcom/lib/eventTypePublicUrl";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { SchedulingType } from "@calcom/prisma/enums";
 import classNames from "@calcom/ui/classNames";
@@ -79,12 +80,19 @@ function EventTypeSingleLayout({
 
   const isManagedEventType = false;
   const isChildrenManagedEventType = false;
-  const shouldLockDisableProps = (_field: string) => ({ disabled: false, LockedIcon: false as const, isLocked: false });
+  const shouldLockDisableProps = (_field: string) => ({
+    disabled: false,
+    LockedIcon: false as const,
+    isLocked: false,
+  });
   const shouldLockIndicator = (_field: string) => false;
   const EventTypeTabs = tabsNavigation;
-  const permalink = `${bookerUrl}/${
-    team ? `${!team.parentId ? "team/" : ""}${team.slug}` : formMethods.getValues("users")[0].username
-  }/${eventType.slug}`;
+  const permalink = buildEventTypePublicUrl({
+    bookerUrl,
+    team,
+    username: formMethods.getValues("users")[0]?.username,
+    eventSlug: eventType.slug,
+  });
 
   const embedLink = `${
     team ? `team/${team.slug}` : formMethods.getValues("users")[0].username

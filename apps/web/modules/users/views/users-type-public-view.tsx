@@ -1,18 +1,19 @@
 "use client";
 
+import { getBookerWrapperClasses } from "@calcom/features/bookings/Booker/utils/getBookerWrapperClasses";
+import useTheme from "@calcom/lib/hooks/useTheme";
+import { BookerWebWrapper as Booker } from "@calcom/web/modules/bookings/components/BookerWebWrapper";
+import BookingPageErrorBoundary from "@components/error/BookingPageErrorBoundary";
+import type { inferSSRProps } from "@lib/types/inferSSRProps";
+import type { getServerSideProps } from "@server/lib/[user]/[type]/getServerSideProps";
 import type { EmbedProps } from "app/WithEmbedSSR";
 import { useSearchParams } from "next/navigation";
 
-import { BookerWebWrapper as Booker } from "@calcom/web/modules/bookings/components/BookerWebWrapper";
-import { getBookerWrapperClasses } from "@calcom/features/bookings/Booker/utils/getBookerWrapperClasses";
-
-import type { inferSSRProps } from "@lib/types/inferSSRProps";
-
-import BookingPageErrorBoundary from "@components/error/BookingPageErrorBoundary";
-
-import type { getServerSideProps } from "@server/lib/[user]/[type]/getServerSideProps";
-
-export type PageProps = inferSSRProps<typeof getServerSideProps> & EmbedProps;
+export type PageProps = inferSSRProps<typeof getServerSideProps> &
+  EmbedProps & {
+    isTeamEvent?: boolean;
+    branding?: { theme: string | null; brandColor: string | null; darkBrandColor: string | null };
+  };
 
 export const getMultipleDurationValue = (
   multipleDurationConfig: number[] | undefined,
@@ -24,8 +25,19 @@ export const getMultipleDurationValue = (
   return defaultValue;
 };
 
-function Type({ slug, user, isEmbed, booking, isBrandingHidden, eventData, orgBannerUrl }: PageProps) {
+function Type({
+  slug,
+  user,
+  isEmbed,
+  booking,
+  isBrandingHidden,
+  eventData,
+  orgBannerUrl,
+  isTeamEvent,
+  branding,
+}: PageProps) {
   const searchParams = useSearchParams();
+  useTheme(branding?.theme);
 
   return (
     <BookingPageErrorBoundary>
@@ -33,6 +45,7 @@ function Type({ slug, user, isEmbed, booking, isBrandingHidden, eventData, orgBa
         <Booker
           username={user}
           eventSlug={slug}
+          isTeamEvent={isTeamEvent}
           bookingData={booking}
           hideBranding={isBrandingHidden}
           eventData={eventData}

@@ -1222,6 +1222,7 @@
   "at_least_characters_one": "Please enter at least one character",
   "at_least_characters_other": "Please enter at least {{count}} characters",
   "team_logo": "Team logo",
+  "team_logo_alt": "{{name}} logo",
   "add_location": "Add a location",
   "attendees": "Attendees",
   "add_attendees": "Add attendees",
