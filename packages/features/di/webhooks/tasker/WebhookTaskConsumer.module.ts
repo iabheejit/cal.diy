@@ -1,10 +1,8 @@
-import type { Container } from "@evyweb/ioctopus";
-
 import type { ModuleLoader } from "@calcom/features/di/di";
 import type { WebhookTaskConsumer } from "@calcom/features/webhooks/lib/service/WebhookTaskConsumer";
-
-import { moduleLoader as loggerModuleLoader } from "../../shared/services/logger.service";
+import type { Container } from "@evyweb/ioctopus";
 import { moduleLoader as prismaModuleLoader } from "../../modules/Prisma";
+import { moduleLoader as loggerModuleLoader } from "../../shared/services/logger.service";
 import { taskerServiceModule } from "../../shared/services/tasker.service";
 import { SHARED_TOKENS } from "../../shared/shared.tokens";
 import { bookingWebhookDataFetcherModule } from "../modules/BookingWebhookDataFetcher.module";
@@ -23,7 +21,6 @@ const loadModule = (container: Container) => {
   container.load(SHARED_TOKENS.TASKER, taskerServiceModule);
 
   container.load(WEBHOOK_TOKENS.WEBHOOK_EVENT_TYPE_REPOSITORY, webhookModule);
-  container.load(WEBHOOK_TOKENS.WEBHOOK_USER_REPOSITORY, webhookModule);
   container.load(WEBHOOK_TOKENS.WEBHOOK_REPOSITORY, webhookModule);
   container.load(WEBHOOK_TOKENS.WEBHOOK_SERVICE, webhookModule);
   container.load(WEBHOOK_TOKENS.BOOKING_WEBHOOK_SERVICE, webhookModule);

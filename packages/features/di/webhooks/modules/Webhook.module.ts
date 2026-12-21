@@ -1,5 +1,5 @@
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
-import { UsersRepository } from "@calcom/features/users/users.repository";
+import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
 import { createPayloadBuilderFactory } from "@calcom/features/webhooks/lib/factory/versioned/registry";
 import { WebhookRepository } from "@calcom/features/webhooks/lib/repository/WebhookRepository";
 import { BookingWebhookService } from "@calcom/features/webhooks/lib/service/BookingWebhookService";
@@ -20,7 +20,11 @@ webhookModule
   .bind(WEBHOOK_TOKENS.WEBHOOK_EVENT_TYPE_REPOSITORY)
   .toClass(EventTypeRepository, [DI_TOKENS.PRISMA_CLIENT]);
 
-webhookModule.bind(WEBHOOK_TOKENS.WEBHOOK_USER_REPOSITORY).toClass(UsersRepository, []);
+// Bound here rather than through TEAM_DI_TOKENS because several containers (e.g. the webhook task
+// consumer used during booking creation) load this module without loading the teams module.
+webhookModule
+  .bind(WEBHOOK_TOKENS.WEBHOOK_TEAM_PERMISSION_SERVICE)
+  .toFactory(() => getTeamPermissionService());
 
 // Bind webhook repository with dependencies (Repository Pattern compliance)
 webhookModule
@@ -28,7 +32,7 @@ webhookModule
   .toClass(WebhookRepository, [
     DI_TOKENS.PRISMA_CLIENT,
     WEBHOOK_TOKENS.WEBHOOK_EVENT_TYPE_REPOSITORY,
-    WEBHOOK_TOKENS.WEBHOOK_USER_REPOSITORY,
+    WEBHOOK_TOKENS.WEBHOOK_TEAM_PERMISSION_SERVICE,
   ]);
 
 // Bind services

@@ -48,8 +48,8 @@ vi.mock("@calcom/features/users/repositories/UserRepository", () => ({
   UserRepository: MockUserRepository,
 }));
 
-vi.mock("@calcom/features/pbac/services/permission-check.service", () => ({
-  PermissionCheckService: MockPermissionCheckService,
+vi.mock("@calcom/features/teams/di/TeamPermissionService.container", () => ({
+  getTeamPermissionService: () => new MockPermissionCheckService(),
 }));
 
 vi.mock("@calcom/lib/getAvatarUrl", () => ({
@@ -228,5 +228,26 @@ describe("getHandler - identity provider email lookup", () => {
     const result = await getHandler({ ctx, input: {} });
 
     expect(result.identityProviderEmail).toBe("");
+  });
+
+  it("sets canUpdateTeams from team.update scoped to ADMIN/OWNER roles", async () => {
+    mockGetTeamIdsWithPermission.mockResolvedValue([5]);
+
+    const result = await getHandler({ ctx: createCtx(), input: {} });
+
+    expect(result.canUpdateTeams).toBe(true);
+    expect(mockGetTeamIdsWithPermission).toHaveBeenCalledWith({
+      userId: 1,
+      permission: "team.update",
+      fallbackRoles: ["ADMIN", "OWNER"],
+    });
+  });
+
+  it("sets canUpdateTeams to false when the user administers no team", async () => {
+    mockGetTeamIdsWithPermission.mockResolvedValue([]);
+
+    const result = await getHandler({ ctx: createCtx(), input: {} });
+
+    expect(result.canUpdateTeams).toBe(false);
   });
 });

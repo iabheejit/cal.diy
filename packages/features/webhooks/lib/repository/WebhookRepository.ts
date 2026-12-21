@@ -1,7 +1,7 @@
 import type { IEventTypesRepository } from "@calcom/features/eventtypes/eventtypes.repository.interface";
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
-import { UsersRepository } from "@calcom/features/users/users.repository";
-import type { IUsersRepository } from "@calcom/features/users/users.repository.interface";
+import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
+import type { TeamPermissionService } from "@calcom/features/teams/services/TeamPermissionService";
 import { getPlaceholderAvatar } from "@calcom/lib/defaultAvatarImage";
 import { getUserAvatarUrl } from "@calcom/lib/getAvatarUrl";
 import type { PrismaClient } from "@calcom/prisma";
@@ -18,13 +18,6 @@ import type {
 } from "../interface/IWebhookRepository";
 import { parseWebhookVersion } from "../interface/IWebhookRepository";
 import type { GetSubscribersOptions } from "./types";
-
-class PermissionCheckService {
-  constructor(_prisma?: unknown) {}
-  async checkPermission(..._args: unknown[]) { return true; }
-  async hasPermission(..._args: unknown[]) { return true; }
-  async getTeamIdsWithPermission(..._args: unknown[]): Promise<number[]> { return []; }
-}
 
 // Type for raw query results from the database
 interface WebhookQueryResult {
@@ -56,7 +49,10 @@ export class WebhookRepository implements IWebhookRepository {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly eventTypeRepository: IEventTypesRepository,
-    private readonly userRepository: IUsersRepository
+    private readonly teamPermissionService: Pick<
+      TeamPermissionService,
+      "checkPermission" | "getTeamIdsWithPermission"
+    >
   ) {}
 
   /**
@@ -73,7 +69,7 @@ export class WebhookRepository implements IWebhookRepository {
       WebhookRepository._instance = new WebhookRepository(
         defaultPrisma,
         new EventTypeRepository(defaultPrisma),
-        new UsersRepository()
+        getTeamPermissionService()
       );
     }
     return WebhookRepository._instance;
@@ -387,9 +383,6 @@ export class WebhookRepository implements IWebhookRepository {
       throw new Error("User not found");
     }
 
-    // Use permission service which handles both PBAC and role-based fallbacks
-    const permissionService = new PermissionCheckService();
-
     // Build webhook groups with proper permissions
     const webhookGroups: WebhookGroup[] = [];
 
@@ -408,13 +401,12 @@ export class WebhookRepository implements IWebhookRepository {
       },
     });
 
-    // Check permissions for each team
-    // The permission service handles PBAC when enabled and falls back to role-based permissions
+    // user.teams only holds accepted memberships, so pending invitees never see a team's webhooks
     for (const membership of user.teams) {
       const teamId = membership.team.id;
 
       // Check read permission (fallback: MEMBER, ADMIN, OWNER can read)
-      const canRead = await permissionService.checkPermission({
+      const canRead = await this.teamPermissionService.checkPermission({
         userId,
         teamId,
         permission: "webhook.read",
@@ -428,13 +420,13 @@ export class WebhookRepository implements IWebhookRepository {
 
       // Check update/delete permissions in parallel (fallback: only ADMIN, OWNER can modify)
       const [canUpdate, canDelete] = await Promise.all([
-        permissionService.checkPermission({
+        this.teamPermissionService.checkPermission({
           userId,
           teamId,
           permission: "webhook.update",
           fallbackRoles: [MembershipRole.ADMIN, MembershipRole.OWNER],
         }),
-        permissionService.checkPermission({
+        this.teamPermissionService.checkPermission({
           userId,
           teamId,
           permission: "webhook.delete",
@@ -449,7 +441,10 @@ export class WebhookRepository implements IWebhookRepository {
           slug: membership.team.slug || null,
           image: getPlaceholderAvatar(membership.team.logoUrl, membership.team.name),
         },
-        webhooks: WebhookOutputMapper.toWebhookList(membership.team.webhooks.filter(filterWebhooks)),
+        // The signing secret lets its holder forge deliveries, so plain members only see the webhook, not the secret.
+        webhooks: WebhookOutputMapper.toWebhookList(membership.team.webhooks.filter(filterWebhooks)).map(
+          (webhook) => (canUpdate ? webhook : { ...webhook, secret: null })
+        ),
         metadata: {
           canModify: canUpdate,
           canDelete,
@@ -523,8 +518,6 @@ export class WebhookRepository implements IWebhookRepository {
       { appId: appId ?? null },
     ];
 
-    const user = await this.userRepository.findUserTeams(userId);
-
     if (eventTypeId) {
       const managedParentId = await this.eventTypeRepository.findParentEventTypeId(eventTypeId);
 
@@ -538,22 +531,12 @@ export class WebhookRepository implements IWebhookRepository {
       }
     } else {
       // No eventTypeId - filter by user and their allowed teams
-      const permissionService = new PermissionCheckService();
-      const teamIds = user?.teams?.map((m) => m.teamId) ?? [];
-
-      const allowedTeamIds = (
-        await Promise.all(
-          teamIds.map(async (teamId) => {
-            const ok = await permissionService.checkPermission({
-              userId,
-              teamId,
-              permission: "webhook.read",
-              fallbackRoles: [MembershipRole.ADMIN, MembershipRole.OWNER],
-            });
-            return ok ? teamId : null;
-          })
-        )
-      ).filter((x): x is number => x !== null);
+      // Admin/owner only: these rows include the signing secret. Accepted memberships only.
+      const allowedTeamIds = await this.teamPermissionService.getTeamIdsWithPermission({
+        userId,
+        permission: "webhook.read",
+        fallbackRoles: [MembershipRole.ADMIN, MembershipRole.OWNER],
+      });
 
       whereConditions.push({
         OR: [{ userId }, ...(allowedTeamIds.length ? [{ teamId: { in: allowedTeamIds } }] : [])],

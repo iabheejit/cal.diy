@@ -1,7 +1,8 @@
 import prismock from "@calcom/testing/lib/__mocks__/prisma";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
-import { CreationSource } from "@calcom/prisma/enums";
+import { CreationSource, MembershipRole } from "@calcom/prisma/enums";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+
 vi.mock("@calcom/app-store/delegationCredential", () => ({
   enrichHostsWithDelegationCredentials: vi.fn(),
   getUsersCredentialsIncludeServiceAccountKey: vi.fn(),
@@ -257,7 +258,6 @@ describe("listUsers", () => {
     });
 
     const { users, total } = await new UserRepository(prismock).listUsers({
-
       searchTerm: "nonexistent-term-xyz",
       cursor: null,
       limit: 10,
@@ -265,5 +265,32 @@ describe("listUsers", () => {
 
     expect(users).toEqual([]);
     expect(total).toEqual(0);
+  });
+});
+describe("UserRepository.isAdminOfTeamOrParentOrg", () => {
+  const setup = async (accepted: boolean) => {
+    const repo = new UserRepository(prismock);
+    const user = await repo.create({
+      username: "pending-admin",
+      email: "pending-admin@example.com",
+      organizationId: null,
+      creationSource: CreationSource.WEBAPP,
+      locked: false,
+    });
+    const team = await prismock.team.create({ data: { name: "Team", slug: "team-accepted-check" } });
+    await prismock.membership.create({
+      data: { userId: user.id, teamId: team.id, role: MembershipRole.ADMIN, accepted },
+    });
+    return { repo, userId: user.id, teamId: team.id };
+  };
+
+  test("denies an admin whose invitation is still pending", async () => {
+    const { repo, userId, teamId } = await setup(false);
+    expect(await repo.isAdminOfTeamOrParentOrg({ userId, teamId })).toBe(false);
+  });
+
+  test("allows an admin with an accepted membership", async () => {
+    const { repo, userId, teamId } = await setup(true);
+    expect(await repo.isAdminOfTeamOrParentOrg({ userId, teamId })).toBe(true);
   });
 });
