@@ -1,11 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { FormProvider, useForm } from "react-hook-form";
-import { describe, expect, it, vi } from "vitest";
-
 import type { FormValues } from "@calcom/features/eventtypes/lib/types";
 import { SchedulingType } from "@calcom/prisma/enums";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
-
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { type DefaultValues, FormProvider, useForm } from "react-hook-form";
+import { describe, expect, it, vi } from "vitest";
+import type { AssignmentMember } from "./assignmentHosts";
 import EventTeamAssignmentTab from "./EventTeamAssignmentTab";
 
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -25,7 +24,7 @@ vi.mock("@calcom/features/eventtypes/components/dialogs/HostEditDialogs", () => 
   WeightDialog: () => null,
 }));
 
-const members = [
+const members: AssignmentMember[] = [
   { id: 1, name: "Alice", email: "alice@example.com", avatar: "", defaultScheduleId: 11 },
   { id: 2, name: "Bob", email: "bob@example.com", avatar: "", defaultScheduleId: null },
   { id: 3, name: null, email: "carol@example.com", avatar: "", defaultScheduleId: null },
@@ -43,7 +42,7 @@ const host = (userId: number, isFixed: boolean): Host => ({
 
 let formRef: ReturnType<typeof useForm<FormValues>>;
 
-const renderTab = (defaults: Partial<FormValues>) => {
+const renderTab = (defaults: DefaultValues<FormValues>) => {
   const Wrapper = () => {
     const form = useForm<FormValues>({
       defaultValues: {
@@ -53,22 +52,14 @@ const renderTab = (defaults: Partial<FormValues>) => {
         isRRWeightsEnabled: false,
         rescheduleWithSameRoundRobinHost: false,
         ...defaults,
-      } as FormValues,
+      },
     });
     formRef = form;
     return (
       <TooltipProvider>
-      <FormProvider {...form}>
-        <EventTeamAssignmentTab
-          orgId={null}
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- only the fields the tab reads are provided
-          teamMembers={members as any}
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          team={null as any}
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          eventType={{} as any}
-        />
-      </FormProvider>
+        <FormProvider {...form}>
+          <EventTeamAssignmentTab orgId={null} teamMembers={members} team={null} />
+        </FormProvider>
       </TooltipProvider>
     );
   };

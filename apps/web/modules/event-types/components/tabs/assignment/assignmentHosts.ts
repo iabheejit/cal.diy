@@ -95,7 +95,7 @@ export const hostsForAllMembers = ({
     const existing = existingByUserId.get(member.id);
     return buildHost({
       userId: member.id,
-      isFixed: existing?.isFixed ?? isFixedByDefault,
+      isFixed: isFixedByDefault || (existing?.isFixed ?? false),
       existing,
       scheduleId: member.defaultScheduleId,
     });
