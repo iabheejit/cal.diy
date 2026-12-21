@@ -63,13 +63,6 @@ export class TeamRepository {
     });
   }
 
-  async findBySlug({ slug }: { slug: string }): Promise<TeamDto | null> {
-    return this.prismaClient.team.findFirst({
-      where: { slug, isOrganization: false, parentId: null },
-      select: teamSelect,
-    });
-  }
-
   async isSlugTaken({ slug, excludeTeamId }: { slug: string; excludeTeamId?: number }): Promise<boolean> {
     const team = await this.prismaClient.team.findFirst({
       where: {
