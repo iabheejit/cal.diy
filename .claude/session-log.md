@@ -13,3 +13,12 @@
 - Teams rebuilt fresh as FOSS; no upstream sync; PR size cap waived
 - Work stays on branch `claude/kind-fermi-te1gkd` (session-assigned) instead of `milestone/1-teams-backend`
 **Resume**: <!-- RESUME: M1 verification — yarn install, vitest packages/features/teams, type-check -->
+
+## 2026-12-21 | Milestone 1–2 | M1 audits, M2 start (post-compaction)
+**Done**:
+- M1 committed (1bc7f65) and pushed; Rajan audit appended; Sanjay audit returned (branch audit/fix-sanjay-m1)
+- M2 plan drafted; Vikram review running
+**Next**:
+- Collect Priya/Arjun/Kavitha audits, merge fixes, CTO Consolidated, close M1
+- Implement M2 UI (teams.list split, /teams, settings team profile/members, nav)
+**Resume**: <!-- RESUME: M2 — wait Vikram READY, then split teams.list and build /teams + settings pages -->

@@ -5,6 +5,7 @@ import {
   ZCreateTeamInputSchema,
   ZInviteMemberInputSchema,
   ZTeamIdInputSchema,
+  ZUpdateTeamInputSchema,
 } from "./teams.schema";
 
 describe("teams schemas", () => {
@@ -30,5 +31,24 @@ describe("teams schemas", () => {
     expect(
       ZChangeMemberRoleInputSchema.safeParse({ teamId: 1, memberUserId: 2, role: "SUPERUSER" }).success
     ).toBe(false);
+  });
+
+  it("only accepts https logo URLs", () => {
+    const parse = (logoUrl: string | null) =>
+      ZUpdateTeamInputSchema.safeParse({ teamId: 1, logoUrl }).success;
+    expect(parse("javascript:alert(1)")).toBe(false);
+    expect(parse("http://example.com/logo.png")).toBe(false);
+    expect(parse("data:image/png;base64,AAAA")).toBe(false);
+    expect(parse("https://example.com/logo.png")).toBe(true);
+    expect(parse(null)).toBe(true);
+  });
+
+  it("only accepts six-digit hex brand colours", () => {
+    const parse = (brandColor: string) => ZUpdateTeamInputSchema.safeParse({ teamId: 1, brandColor }).success;
+    expect(parse("red")).toBe(false);
+    expect(parse("#fff")).toBe(false);
+    expect(parse("#12345g")).toBe(false);
+    expect(parse("#1a2B3c")).toBe(true);
+    expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, darkBrandColor: "url(x)" }).success).toBe(false);
   });
 });

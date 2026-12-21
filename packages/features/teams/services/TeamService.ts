@@ -26,7 +26,11 @@ export class TeamService {
   constructor(private readonly deps: ITeamServiceDeps) {}
 
   async listForUser({ userId }: { userId: number }) {
-    return this.deps.teamRepository.findAllByUserIdIncludeMembership({ userId });
+    const rows = await this.deps.teamRepository.findAllByUserIdIncludeMembership({ userId });
+    return {
+      teams: rows.filter((row) => row.accepted),
+      pendingInvites: rows.filter((row) => !row.accepted),
+    };
   }
 
   async getForMember({ teamId, userId }: Actor) {

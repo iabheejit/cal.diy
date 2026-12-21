@@ -26,3 +26,40 @@ export function canAssignRole(actorRole: MembershipRole, role: MembershipRole): 
   if (actorRole === MembershipRole.ADMIN) return role !== MembershipRole.OWNER;
   return false;
 }
+
+export type MemberActions = {
+  canChangeRole: boolean;
+  canRemove: boolean;
+  canLeave: boolean;
+  assignableRoles: MembershipRole[];
+};
+
+const ALL_ROLES: MembershipRole[] = [MembershipRole.MEMBER, MembershipRole.ADMIN, MembershipRole.OWNER];
+
+/** What the UI may offer on one member row. The server enforces the same rules. */
+export function getMemberActions({
+  actorRole,
+  targetRole,
+  isSelf,
+}: {
+  actorRole: MembershipRole;
+  targetRole: MembershipRole;
+  isSelf: boolean;
+}): MemberActions {
+  if (isSelf) {
+    return { canChangeRole: false, canRemove: false, canLeave: true, assignableRoles: [] };
+  }
+  const canManage = canManageMember(actorRole, targetRole);
+  return {
+    canChangeRole: canManage,
+    canRemove: canManage,
+    canLeave: false,
+    assignableRoles: canManage ? ALL_ROLES.filter((role) => canAssignRole(actorRole, role)) : [],
+  };
+}
+
+/** Roles an actor may pick when inviting someone new. */
+export function getInvitableRoles(actorRole: MembershipRole): MembershipRole[] {
+  if (!hasAtLeastRole(actorRole, MembershipRole.ADMIN)) return [];
+  return ALL_ROLES.filter((role) => canAssignRole(actorRole, role));
+}

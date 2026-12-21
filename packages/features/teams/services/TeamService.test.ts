@@ -105,7 +105,11 @@ function setup() {
   const teamRepository = {
     findById: vi.fn(async ({ id }: { id: number }) => (id === TEAM_ID ? makeTeam() : null)),
     isSlugTaken: vi.fn(async ({ slug }: { slug: string }) => takenSlugs.has(slug)),
-    findAllByUserIdIncludeMembership: vi.fn(async () => []),
+    findAllByUserIdIncludeMembership: vi.fn(async ({ userId }: { userId: number }) =>
+      memberships
+        .filter((m) => m.userId === userId)
+        .map((m) => ({ ...makeTeam({ id: m.teamId }), role: m.role, accepted: m.accepted }))
+    ),
     createWithOwner: vi.fn(async ({ name, slug }: { name: string; slug: string }) =>
       makeTeam({ id: 99, name, slug })
     ),
@@ -215,6 +219,37 @@ describe("TeamService", () => {
       await expect(ctx.service.delete({ teamId: TEAM_ID, userId: ADMIN })).rejects.toThrow(/OWNER/);
       await ctx.service.delete({ teamId: TEAM_ID, userId: OWNER });
       expect(ctx.teamRepository.delete).toHaveBeenCalledWith({ id: TEAM_ID });
+    });
+  });
+
+  describe("listForUser", () => {
+    it("splits accepted teams from pending invites", async () => {
+      ctx.memberships.push({ teamId: 20, userId: MEMBER, role: MembershipRole.ADMIN, accepted: false });
+      const { teams, pendingInvites } = await ctx.service.listForUser({ userId: MEMBER });
+      expect(teams.map((t) => t.id)).toEqual([TEAM_ID]);
+      expect(pendingInvites).toEqual([expect.objectContaining({ id: 20, role: MembershipRole.ADMIN })]);
+    });
+
+    it("walks an existing user from invite to accepted member", async () => {
+      await ctx.service.inviteMember({
+        teamId: TEAM_ID,
+        userId: OWNER,
+        inviterName: "Owner",
+        email: "outsider@example.com",
+        role: MembershipRole.MEMBER,
+        locale: "en",
+      });
+      const before = await ctx.service.listForUser({ userId: OUTSIDER });
+      expect(before.teams).toEqual([]);
+      expect(before.pendingInvites.map((t) => t.id)).toEqual([TEAM_ID]);
+
+      await ctx.service.acceptInvite({ teamId: TEAM_ID, userId: OUTSIDER });
+      const after = await ctx.service.listForUser({ userId: OUTSIDER });
+      expect(after.teams.map((t) => t.id)).toEqual([TEAM_ID]);
+      expect(after.pendingInvites).toEqual([]);
+
+      const team = await ctx.service.getForMember({ teamId: TEAM_ID, userId: OUTSIDER });
+      expect(team.members).toContainEqual(expect.objectContaining({ id: OUTSIDER, accepted: true }));
     });
   });
 

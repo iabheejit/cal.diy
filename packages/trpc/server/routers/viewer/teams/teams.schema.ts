@@ -3,6 +3,12 @@ import { z } from "zod";
 
 const teamId = z.number().int().positive();
 const memberUserId = z.number().int().positive();
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Colour must be a hex value like #1a2b3c");
+// z.string().url() accepts javascript: and data: URLs, and the logo is rendered as an <img src>.
+const httpsUrl = z
+  .string()
+  .url()
+  .refine((value) => value.startsWith("https://"), "Logo URL must start with https://");
 
 export const ZTeamIdInputSchema = z.object({ teamId });
 export type TTeamIdInputSchema = z.infer<typeof ZTeamIdInputSchema>;
@@ -19,9 +25,9 @@ export const ZUpdateTeamInputSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   slug: z.string().trim().min(1).max(100).optional(),
   bio: z.string().max(1000).nullable().optional(),
-  logoUrl: z.string().url().nullable().optional(),
-  brandColor: z.string().max(20).nullable().optional(),
-  darkBrandColor: z.string().max(20).nullable().optional(),
+  logoUrl: httpsUrl.nullable().optional(),
+  brandColor: hexColor.nullable().optional(),
+  darkBrandColor: hexColor.nullable().optional(),
   theme: z.string().max(20).nullable().optional(),
   timeZone: z.string().optional(),
   weekStart: z.string().optional(),
