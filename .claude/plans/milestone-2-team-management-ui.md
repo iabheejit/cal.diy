@@ -68,3 +68,13 @@ Too much for one sitting, but right as one milestone. Work in three ordered slic
 3. Settings profile page, then members page.
 
 PR size is not split for size. The owner waived the 500-line cap for this hard fork.
+
+## Deviations recorded at the M2 audit (Kavitha)
+Logged against the plan as written. Each item is open unless marked otherwise.
+- **P2 not done.** `apps/web/pages/api/trpc/teams/[trpc].ts` still exists. `packages/trpc/react/shared.ts` routes the `teams` sub-router to `/api/trpc/teams`, so removing the mount breaks the client. `apps/web/playwright/lib/testUtils.ts` also calls `/api/trpc/teams/createInvite` directly. The owner's waiver covered the 500-line PR cap, not this item. Needs an owner decision: (a) drop `teams` from `shared.ts` and update the Playwright helper, then delete the mount, or (b) keep the mount and accept it as debt.
+- **Criterion 1, Pending invites empty state missing.** The section is hidden when empty. Skipped stub in `apps/web/modules/teams/views/teams-listing-view.test.tsx`.
+- **Criterion 3, last-owner error shown as a toast, not inline.** `apps/web/modules/teams/views/team-members-view.tsx`. Skipped stub in `apps/web/modules/teams/views/team-members-view.test.tsx`.
+- **Criterion 3, invite role select uses `getInvitableRoles`, not `getMemberActions.assignableRoles`.** Invites have no target row, so the helper does not apply. Accepted unless the owner objects.
+- **Unplanned in M2:** `requirePlainTeam` in `TeamService` (org and sub-team rejection, an extra lookup on every role check), `TeamSettingsTabs.tsx`, `getInvitableRoles`. Covered by tests, not by the plan.
+- **Coverage below the 80% rule.** Measured 47% statements over `apps/web/modules/teams`, `packages/features/teams` and the teams router. Untested: profile view, members view, `InviteMemberForm`, `NewTeamDialog`, `loadTeamSettingsPage`.
+- **Criterion 6 (Playwright smoke) deferred to M5** as planned.
