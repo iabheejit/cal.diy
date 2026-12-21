@@ -56,6 +56,55 @@ type UpdateOptions = {
   input: TUpdateInputSchema;
 };
 
+type HostResourceCheckInput = {
+  userId: number;
+  scheduleId?: number | null;
+  location?: { credentialId?: number | null } | null;
+};
+
+/**
+ * A host's schedule and conferencing credential must belong to that host; otherwise a team admin could
+ * attach another user's availability or OAuth-backed credential to an event they manage.
+ */
+async function assertHostResourcesOwnedByHosts({
+  prisma,
+  hosts,
+}: {
+  prisma: PrismaClient;
+  hosts: HostResourceCheckInput[];
+}) {
+  const scheduleOwnership = hosts
+    .filter((host) => host.scheduleId != null)
+    .map((host) => ({ id: host.scheduleId as number, userId: host.userId }));
+  if (scheduleOwnership.length > 0) {
+    const schedules = await prisma.schedule.findMany({
+      where: { OR: scheduleOwnership },
+      select: { id: true, userId: true },
+    });
+    const owned = new Set(schedules.map((schedule) => `${schedule.id}:${schedule.userId}`));
+    if (scheduleOwnership.some((check) => !owned.has(`${check.id}:${check.userId}`))) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "A host schedule is not owned by that host" });
+    }
+  }
+
+  const credentialOwnership = hosts
+    .filter((host) => host.location?.credentialId != null)
+    .map((host) => ({ id: host.location?.credentialId as number, userId: host.userId }));
+  if (credentialOwnership.length > 0) {
+    const credentials = await prisma.credential.findMany({
+      where: { OR: credentialOwnership },
+      select: { id: true, userId: true },
+    });
+    const owned = new Set(credentials.map((credential) => `${credential.id}:${credential.userId}`));
+    if (credentialOwnership.some((check) => !owned.has(`${check.id}:${check.userId}`))) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "A host conferencing credential is not owned by that host",
+      });
+    }
+  }
+}
+
 export type UpdateEventTypeReturn = Awaited<ReturnType<typeof updateHandler>>;
 
 export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
@@ -361,6 +410,16 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
   }
 
   if (instantMeetingSchedule) {
+    const ownsInstantMeetingSchedule = await ctx.prisma.schedule.findFirst({
+      where: {
+        userId: ctx.user.id,
+        id: instantMeetingSchedule,
+      },
+      select: { id: true },
+    });
+    if (!ownsInstantMeetingSchedule) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "The instant meeting schedule is not owned by you" });
+    }
     data.instantMeetingSchedule = {
       connect: {
         id: instantMeetingSchedule,
@@ -478,6 +537,10 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     eventType.schedulingType !== SchedulingType.COLLECTIVE;
 
   // MANAGED parents and untyped rows keep assignAllTeamMembers but must never get Host rows.
+  if (hosts?.length) {
+    await assertHostResourcesOwnedByHosts({ prisma: ctx.prisma, hosts });
+  }
+
   if (
     teamId &&
     isTeamSchedulingType(effectiveSchedulingType) &&

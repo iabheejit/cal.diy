@@ -1,9 +1,9 @@
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { HostRepository } from "@calcom/features/host/repositories/HostRepository";
 import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
-import type { PrismaClient } from "@calcom/prisma/client";
 import { ErrorWithCode } from "@calcom/lib/errors";
-
+import type { PrismaClient } from "@calcom/prisma/client";
+import { MembershipRole } from "@calcom/prisma/enums";
 import type {
   AssignmentChild,
   AssignmentHost,
@@ -109,13 +109,12 @@ export class EventTypeHostService implements IEventTypeHostService {
     limit: number;
     search?: string;
   }): Promise<PaginatedAssignmentChildrenResponse> {
-    const { items, nextCursor, hasMore } =
-      await this.hostRepository.findChildrenForAssignmentPaginated({
-        eventTypeId,
-        cursor,
-        limit,
-        search,
-      });
+    const { items, nextCursor, hasMore } = await this.hostRepository.findChildrenForAssignmentPaginated({
+      eventTypeId,
+      cursor,
+      limit,
+      search,
+    });
 
     const children: AssignmentChild[] = items
       .filter((item) => item.owner !== null)
@@ -150,9 +149,12 @@ export class EventTypeHostService implements IEventTypeHostService {
     search?: string | null;
     memberUserIds?: number[] | null;
   }): Promise<PaginatedTeamMembersResponse> {
-    const isMember = await this.membershipRepository.hasMembership({ teamId, userId });
-    if (!isMember) {
+    const role = await this.membershipRepository.findAcceptedRoleByUserIdAndTeamId({ userId, teamId });
+    if (!role) {
       throw ErrorWithCode.Factory.Forbidden("You are not a member of this team");
+    }
+    if (role !== MembershipRole.ADMIN && role !== MembershipRole.OWNER) {
+      throw ErrorWithCode.Factory.Forbidden("Only team admins can search team members");
     }
 
     const { memberships, nextCursor, hasMore } = await this.membershipRepository.searchMembers({

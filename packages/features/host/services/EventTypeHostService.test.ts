@@ -1,16 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import { MembershipRole } from "@calcom/prisma/enums";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock the repositories and external dependencies
 vi.mock("@calcom/features/host/repositories/HostRepository");
 vi.mock("@calcom/features/membership/repositories/MembershipRepository");
 vi.mock("@calcom/features/eventtypes/repositories/eventTypeRepository");
 
-import { EventTypeHostService } from "./EventTypeHostService";
+import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { HostRepository } from "@calcom/features/host/repositories/HostRepository";
 import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
-import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
+import { EventTypeHostService } from "./EventTypeHostService";
 
 const mockPrisma = {} as never;
 
@@ -268,7 +268,7 @@ describe("EventTypeHostService", () => {
       const service = createService();
       const membershipRepo = getMembershipRepoInstance();
 
-      vi.mocked(membershipRepo.hasMembership).mockResolvedValue(false);
+      vi.mocked(membershipRepo.findAcceptedRoleByUserIdAndTeamId).mockResolvedValue(null);
 
       await expect(
         service.searchTeamMembers({
@@ -287,11 +287,27 @@ describe("EventTypeHostService", () => {
       ).rejects.toMatchObject({ code: "forbidden_error" });
     });
 
+    it("should throw FORBIDDEN when the caller is a plain member", async () => {
+      const service = createService();
+      const membershipRepo = getMembershipRepoInstance();
+
+      vi.mocked(membershipRepo.findAcceptedRoleByUserIdAndTeamId).mockResolvedValue(MembershipRole.MEMBER);
+
+      await expect(
+        service.searchTeamMembers({
+          teamId: 1,
+          userId: 10,
+          limit: 10,
+        })
+      ).rejects.toMatchObject({ code: "forbidden_error" });
+      expect(membershipRepo.searchMembers).not.toHaveBeenCalled();
+    });
+
     it("should return mapped team members when user is authorized", async () => {
       const service = createService();
       const membershipRepo = getMembershipRepoInstance();
 
-      vi.mocked(membershipRepo.hasMembership).mockResolvedValue(true);
+      vi.mocked(membershipRepo.findAcceptedRoleByUserIdAndTeamId).mockResolvedValue(MembershipRole.ADMIN);
       vi.mocked(membershipRepo.searchMembers).mockResolvedValue({
         memberships: [
           {
@@ -332,7 +348,7 @@ describe("EventTypeHostService", () => {
       const service = createService();
       const membershipRepo = getMembershipRepoInstance();
 
-      vi.mocked(membershipRepo.hasMembership).mockResolvedValue(true);
+      vi.mocked(membershipRepo.findAcceptedRoleByUserIdAndTeamId).mockResolvedValue(MembershipRole.ADMIN);
       vi.mocked(membershipRepo.searchMembers).mockResolvedValue({
         memberships: [],
         nextCursor: undefined,

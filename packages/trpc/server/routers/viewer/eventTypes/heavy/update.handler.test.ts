@@ -155,6 +155,84 @@ describe("update.handler host persistence", () => {
   });
 });
 
+describe("update.handler host resource ownership", () => {
+  const buildOwnershipCtx = ({
+    schedules = [],
+    credentials = [],
+    ownsInstantSchedule = false,
+  }: {
+    schedules?: { id: number; userId: number }[];
+    credentials?: { id: number; userId: number }[];
+    ownsInstantSchedule?: boolean;
+  }) => {
+    const base = buildCtx({ teamId: 3, schedulingType: "ROUND_ROBIN" });
+    const scheduleFindMany = vi.fn().mockResolvedValue(schedules);
+    const scheduleFindFirst = vi.fn().mockResolvedValue(ownsInstantSchedule ? { id: 4 } : null);
+    const credentialFindMany = vi.fn().mockResolvedValue(credentials);
+    Object.assign(base.ctx.prisma, {
+      schedule: { findMany: scheduleFindMany, findFirst: scheduleFindFirst },
+      credential: { findMany: credentialFindMany },
+    });
+    return { ...base, scheduleFindMany, credentialFindMany, scheduleFindFirst };
+  };
+
+  beforeEach(() => {
+    listAcceptedTeamMemberIds.mockReset();
+    listAcceptedTeamMemberIds.mockResolvedValue([1, 2, 3]);
+  });
+
+  it("rejects a host schedule that belongs to another user", async () => {
+    const { ctx, update } = buildOwnershipCtx({ schedules: [] });
+
+    await expect(
+      updateHandler({
+        ctx,
+        input: { id: 5, hosts: [{ userId: 2, scheduleId: 9 }] },
+      } as unknown as Parameters<typeof updateHandler>[0])
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("accepts a host schedule owned by that host", async () => {
+    const { ctx, update, scheduleFindMany } = buildOwnershipCtx({ schedules: [{ id: 9, userId: 2 }] });
+
+    await updateHandler({
+      ctx,
+      input: { id: 5, hosts: [{ userId: 2, scheduleId: 9 }] },
+    } as unknown as Parameters<typeof updateHandler>[0]);
+
+    expect(scheduleFindMany).toHaveBeenCalledWith({
+      where: { OR: [{ id: 9, userId: 2 }] },
+      select: { id: true, userId: true },
+    });
+    expect(update).toHaveBeenCalled();
+  });
+
+  it("rejects a host conferencing credential that is not the host's own", async () => {
+    const { ctx, update } = buildOwnershipCtx({ credentials: [{ id: 77, userId: 99 }] });
+
+    await expect(
+      updateHandler({
+        ctx,
+        input: { id: 5, hosts: [{ userId: 2, location: { type: "integrations:zoom", credentialId: 77 } }] },
+      } as unknown as Parameters<typeof updateHandler>[0])
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects an instant meeting schedule the caller does not own", async () => {
+    const { ctx, update } = buildOwnershipCtx({ ownsInstantSchedule: false });
+
+    await expect(
+      updateHandler({
+        ctx,
+        input: { id: 5, instantMeetingSchedule: 4 },
+      } as unknown as Parameters<typeof updateHandler>[0])
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
 describe("update.handler", () => {
   describe("bookingFields null to Prisma.DbNull transformation", () => {
     function transformBookingFields(

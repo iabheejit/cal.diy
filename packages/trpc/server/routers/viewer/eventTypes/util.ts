@@ -43,6 +43,7 @@ export const eventOwnerProcedure = authedProcedure
         team: {
           select: {
             members: {
+              where: { accepted: true },
               select: {
                 userId: true,
                 role: true,
