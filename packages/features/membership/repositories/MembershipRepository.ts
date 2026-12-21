@@ -106,6 +106,31 @@ export class MembershipRepository {
     return !!membership;
   }
 
+  async findAcceptedRoleByUserIdAndTeamId({
+    userId,
+    teamId,
+  }: {
+    userId: number;
+    teamId: number;
+  }): Promise<MembershipRole | null> {
+    const membership = await this.prismaClient.membership.findFirst({
+      where: { userId, teamId, accepted: true },
+      select: { role: true },
+    });
+    return membership?.role ?? null;
+  }
+
+  async findAcceptedTeamRolesByUserId({
+    userId,
+  }: {
+    userId: number;
+  }): Promise<{ teamId: number; role: MembershipRole }[]> {
+    return this.prismaClient.membership.findMany({
+      where: { userId, accepted: true },
+      select: { teamId: true, role: true },
+    });
+  }
+
   async listAcceptedTeamMemberIds({ teamId }: { teamId: number }): Promise<number[]> {
     const memberships =
       (await this.prismaClient.membership.findMany({

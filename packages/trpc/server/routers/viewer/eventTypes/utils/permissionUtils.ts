@@ -1,10 +1,5 @@
 import { MembershipRole } from "@calcom/prisma/enums";
 
-const getResourcePermissions = async (..._args: unknown[]) => ({
-  canCreate: true, canEdit: true, canDelete: true, canRead: true
-});
-const Resource = { EventType: 'EventType' } as const;
-
 export interface TeamPermissions {
   canCreate: boolean;
   canEdit: boolean;
@@ -35,46 +30,11 @@ export function getEffectiveRole(
 }
 
 export async function getTeamPermissions(
-  userId: number,
-  teamId: number,
+  _userId: number,
+  _teamId: number,
   effectiveRole: MembershipRole
 ): Promise<TeamPermissions> {
-  try {
-    const permissions = await getResourcePermissions({
-      userId,
-      teamId,
-      resource: Resource.EventType,
-      userRole: effectiveRole,
-      fallbackRoles: {
-        read: {
-          roles: [MembershipRole.ADMIN, MembershipRole.OWNER, MembershipRole.MEMBER],
-        },
-        create: {
-          roles: [MembershipRole.ADMIN, MembershipRole.OWNER],
-        },
-        update: {
-          roles: [MembershipRole.ADMIN, MembershipRole.OWNER],
-        },
-        delete: {
-          roles: [MembershipRole.ADMIN, MembershipRole.OWNER],
-        },
-      },
-    });
-
-    return {
-      canCreate: permissions.canCreate,
-      canEdit: permissions.canEdit,
-      canDelete: permissions.canDelete,
-      canRead: permissions.canRead,
-    };
-  } catch (error) {
-    console.warn(
-      `PBAC check failed for user ${userId} on team ${teamId}, falling back to role check:`,
-      error
-    );
-
-    return getFallbackPermissions(effectiveRole);
-  }
+  return getFallbackPermissions(effectiveRole);
 }
 
 function getFallbackPermissions(role: MembershipRole): TeamPermissions {

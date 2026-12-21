@@ -7,4 +7,6 @@ export const TEAM_DI_TOKENS = {
   TEAM_INVITE_NOTIFIER_MODULE: Symbol("TeamInviteNotifierModule"),
   TEAM_SERVICE: Symbol("TeamService"),
   TEAM_SERVICE_MODULE: Symbol("TeamServiceModule"),
+  TEAM_PERMISSION_SERVICE: Symbol("TeamPermissionService"),
+  TEAM_PERMISSION_SERVICE_MODULE: Symbol("TeamPermissionServiceModule"),
 };

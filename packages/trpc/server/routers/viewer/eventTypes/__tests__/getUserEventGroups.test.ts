@@ -41,6 +41,22 @@ vi.mock("../teamAccessUseCase", () => ({
   }),
 }));
 
+const { rolesByTeam } = vi.hoisted(() => ({ rolesByTeam: new Map<number, string>() }));
+
+vi.mock("@calcom/features/teams/di/TeamPermissionService.container", async () => {
+  const { TeamPermissionService } = await import("@calcom/features/teams/services/TeamPermissionService");
+  const membershipRepository = {
+    findAcceptedRoleByUserIdAndTeamId: async ({ teamId }: { teamId: number }) => rolesByTeam.get(teamId) ?? null,
+    findAcceptedTeamRolesByUserId: async () => [],
+  };
+  return {
+    getTeamPermissionService: () =>
+      new TeamPermissionService({
+        membershipRepository,
+      } as unknown as ConstructorParameters<typeof TeamPermissionService>[0]),
+  };
+});
+
 vi.mock("@calcom/lib/getAvatarUrl", () => ({
   getUserAvatarUrl: vi.fn().mockReturnValue("https://avatar.com/user.jpg"),
 }));
@@ -79,6 +95,7 @@ describe("getUserEventGroups", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    rolesByTeam.clear();
   });
 
   describe("Basic functionality", () => {
@@ -171,28 +188,26 @@ describe("getUserEventGroups", () => {
   });
 
   describe("Permissions", () => {
-    it("should grant permissions for team members (stub always returns true)", async () => {
-      const { ProfileRepository } = await import("@calcom/features/profile/repositories/ProfileRepository");
-
-      const mockTeamMembership = {
-        id: 1,
-        teamId: 100,
+    const makeMembership = (teamId: number, role: MembershipRole, accepted: boolean) =>
+      ({
+        id: teamId,
+        teamId,
         userId: 1,
-        accepted: true,
-        role: MembershipRole.ADMIN,
+        accepted,
+        role,
         customRoleId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
         team: {
-          id: 100,
-          name: "Test Team",
-          slug: "test-team",
+          id: teamId,
+          name: `Team ${teamId}`,
+          slug: `team-${teamId}`,
           logoUrl: null,
           parentId: null,
           parent: null,
           metadata: {},
         },
-      } as unknown as NonNullable<
+      }) as unknown as NonNullable<
         Awaited<
           ReturnType<
             typeof import("@calcom/features/membership/repositories/MembershipRepository").MembershipRepository.findAllByUpIdIncludeTeam
@@ -200,18 +215,51 @@ describe("getUserEventGroups", () => {
         >
       >[0];
 
+    it("returns personal + accepted teams only, with create permission for ADMIN/OWNER only", async () => {
+      const { ProfileRepository } = await import("@calcom/features/profile/repositories/ProfileRepository");
+
+      const memberTeam = makeMembership(100, MembershipRole.MEMBER, true);
+      const adminTeam = makeMembership(200, MembershipRole.ADMIN, true);
+      const pendingTeam = makeMembership(300, MembershipRole.ADMIN, false);
+      rolesByTeam.set(100, MembershipRole.MEMBER);
+      rolesByTeam.set(200, MembershipRole.ADMIN);
+
       vi.mocked(ProfileRepository.findByUpIdWithAuth).mockResolvedValue(mockProfile);
-      mockFindAllByUpIdIncludeTeam.mockResolvedValue([mockTeamMembership]);
-      mockFilterTeamsByEventTypeReadPermission.mockResolvedValue([mockTeamMembership]);
+      // Mirrors the repository: the handler asks for accepted memberships only.
+      mockFindAllByUpIdIncludeTeam.mockImplementation(
+        async (_lookup: unknown, opts: { where?: { accepted?: boolean } }) =>
+          [memberTeam, adminTeam, pendingTeam].filter(
+            (m) => opts?.where?.accepted === undefined || m.accepted === opts.where.accepted
+          )
+      );
+      mockFilterTeamsByEventTypeReadPermission.mockImplementation(async (memberships: unknown[]) => memberships);
 
-      const result = await getUserEventGroups({
-        ctx: mockCtx,
-        input: null,
-      });
+      const result = await getUserEventGroups({ ctx: mockCtx, input: null });
 
-      expect(result.teamPermissions[100]).toMatchObject({
-        canCreateEventType: true,
-      });
+      expect(mockFindAllByUpIdIncludeTeam).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ where: { accepted: true } })
+      );
+      expect(result.eventTypeGroups).toHaveLength(3);
+      expect(result.eventTypeGroups.map((group) => group.teamId)).toEqual([null, 100, 200]);
+      expect(result.teamPermissions[100]).toEqual({ canCreateEventType: false });
+      expect(result.teamPermissions[200]).toEqual({ canCreateEventType: true });
+      expect(result.teamPermissions[300]).toBeUndefined();
+    });
+
+    it("grants create permission to an OWNER", async () => {
+      const { ProfileRepository } = await import("@calcom/features/profile/repositories/ProfileRepository");
+
+      const ownerTeam = makeMembership(400, MembershipRole.OWNER, true);
+      rolesByTeam.set(400, MembershipRole.OWNER);
+
+      vi.mocked(ProfileRepository.findByUpIdWithAuth).mockResolvedValue(mockProfile);
+      mockFindAllByUpIdIncludeTeam.mockResolvedValue([ownerTeam]);
+      mockFilterTeamsByEventTypeReadPermission.mockResolvedValue([ownerTeam]);
+
+      const result = await getUserEventGroups({ ctx: mockCtx, input: null });
+
+      expect(result.teamPermissions[400]).toEqual({ canCreateEventType: true });
     });
   });
 

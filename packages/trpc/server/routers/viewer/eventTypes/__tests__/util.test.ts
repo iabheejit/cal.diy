@@ -5,6 +5,32 @@ import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { authedProcedure } from "../../../procedures/authedProcedure";
 import { createEventPbacProcedure, ensureEmailOrPhoneNumberIsPresent } from "../util";
 
+type FakeMembership = { role: MembershipRole; accepted: boolean };
+const memberships = vi.hoisted(() => new Map<string, { role: string; accepted: boolean }>());
+
+vi.mock("@calcom/features/teams/di/TeamPermissionService.container", async () => {
+  const { TeamPermissionService: RealService } = await import(
+    "@calcom/features/teams/services/TeamPermissionService"
+  );
+  // Mirrors the real repository contract: pending memberships are invisible.
+  const membershipRepository = {
+    findAcceptedRoleByUserIdAndTeamId: async ({ userId, teamId }: { userId: number; teamId: number }) => {
+      const row = memberships.get(`${userId}:${teamId}`);
+      return row?.accepted ? row.role : null;
+    },
+    findAcceptedTeamRolesByUserId: async () => [],
+  };
+  return {
+    getTeamPermissionService: () =>
+      new RealService({ membershipRepository } as unknown as ConstructorParameters<typeof RealService>[0]),
+  };
+});
+
+const setMembership = (userId: number, teamId: number, membership: FakeMembership | null) => {
+  if (membership) memberships.set(`${userId}:${teamId}`, membership);
+  else memberships.delete(`${userId}:${teamId}`);
+};
+
 describe("createEventPbacProcedure", () => {
   const mockPrisma = {
     eventType: {
@@ -28,6 +54,8 @@ describe("createEventPbacProcedure", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    memberships.clear();
+    setMembership(1, 10, { role: MembershipRole.ADMIN, accepted: true });
   });
 
   describe("personal events", () => {
@@ -196,24 +224,62 @@ describe("createEventPbacProcedure", () => {
       ).resolves.not.toThrow();
     });
 
-    it("should allow org admin without team membership to access team event", async () => {
+    const runUpdate = (procedure: ReturnType<typeof createEventPbacProcedure>) =>
+      getMiddleware(procedure)({
+        ctx: mockCtx,
+        input: { id: 2 },
+        next: mockNext,
+        path: "test",
+        type: "mutation",
+        getRawInput: async () => ({}),
+        meta: undefined,
+      });
+
+    it("should allow an accepted ADMIN to update a team event", async () => {
       mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
 
-      const procedure = createEventPbacProcedure("eventType.update");
-      const middleware = getMiddleware(procedure);
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).resolves.not.toThrow();
+    });
 
-      // PermissionCheckService stub always returns true, so org admin access is always granted
-      await expect(
-        middleware({
-          ctx: mockCtx,
-          input: { id: 2 },
-          next: mockNext,
-          path: "test",
-          type: "mutation",
-          getRawInput: async () => ({}),
-          meta: undefined,
-        })
-      ).resolves.not.toThrow();
+    it("should allow an accepted OWNER to update a team event", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.OWNER, accepted: true });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).resolves.not.toThrow();
+    });
+
+    it("should return FORBIDDEN for a MEMBER updating a team event", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("should return FORBIDDEN for a non-member updating a team event", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, null);
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("should treat a pending (accepted=false) ADMIN invite as a non-member", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.ADMIN, accepted: false });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("should let a MEMBER through a .read permission", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).resolves.not.toThrow();
     });
   });
 
@@ -419,7 +485,6 @@ describe("createEventPbacProcedure", () => {
       const procedure = createEventPbacProcedure("eventType.delete");
       const middleware = getMiddleware(procedure);
 
-      // PermissionCheckService stub always returns true
       await expect(
         middleware({
           ctx: mockCtx,
@@ -436,10 +501,10 @@ describe("createEventPbacProcedure", () => {
     it("should allow access with custom fallback roles", async () => {
       mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
 
+      setMembership(1, 10, { role: MembershipRole.OWNER, accepted: true });
       const procedure = createEventPbacProcedure("eventType.create", [MembershipRole.OWNER]);
       const middleware = getMiddleware(procedure);
 
-      // PermissionCheckService stub always returns true
       await expect(
         middleware({
           ctx: mockCtx,
@@ -451,6 +516,28 @@ describe("createEventPbacProcedure", () => {
           meta: undefined,
         })
       ).resolves.not.toThrow();
+    });
+  });
+
+  describe("custom fallback roles exclude other roles", () => {
+    it("should deny an ADMIN when only OWNER is allowed", async () => {
+      mockPrisma.eventType.findUnique = vi
+        .fn()
+        .mockResolvedValue({ id: 2, userId: null, teamId: 10, users: [], team: { members: [{ userId: 1 }] } });
+
+      const middleware = getMiddleware(createEventPbacProcedure("eventType.create", [MembershipRole.OWNER]));
+
+      await expect(
+        middleware({
+          ctx: mockCtx,
+          input: { id: 2 },
+          next: mockNext,
+          path: "test",
+          type: "mutation",
+          getRawInput: async () => ({}),
+          meta: undefined,
+        })
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
 
