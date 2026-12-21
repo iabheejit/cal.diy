@@ -21,4 +21,5 @@
 **Next**:
 - Collect Priya/Arjun/Kavitha audits, merge fixes, CTO Consolidated, close M1
 - Implement M2 UI (teams.list split, /teams, settings team profile/members, nav)
-**Resume**: <!-- RESUME: M2 — wait Vikram READY, then split teams.list and build /teams + settings pages -->
+**Update**: M1 closed (all 5 audits merged, CTO Consolidated). M2 code done: teams.list split, getMemberActions, https/hex input rules, /teams page, New team dialog, nav item, sidebar section, /settings/teams/[id]/profile and /members. 60 tests pass; apps/web tsc 0 errors (after `cd packages/trpc && yarn build`).
+**Resume**: <!-- RESUME: M2 — manual check on Railway preview, then /mr-fox-milestone-complete audits -->
