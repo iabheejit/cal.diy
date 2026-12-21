@@ -9,7 +9,7 @@ import { MembershipRole } from "@calcom/prisma/enums";
 import type { ITeamInviteNotifier, TeamInviteNotification } from "../lib/TeamInviteNotifier";
 import { canAssignRole, canManageMember, hasAtLeastRole } from "../lib/teamRoles";
 import type { TeamInviteTokenRepository } from "../repositories/TeamInviteTokenRepository";
-import type { TeamRepository, TeamUpdateInput } from "../repositories/TeamRepository";
+import type { TeamDto, TeamRepository, TeamUpdateInput } from "../repositories/TeamRepository";
 
 type Actor = { teamId: number; userId: number };
 
@@ -32,23 +32,28 @@ export class TeamService {
     const rows = await this.deps.teamRepository.findAllByUserIdIncludeMembership({ userId });
     return {
       teams: rows.filter((row) => row.accepted),
-      pendingInvites: rows.filter((row) => !row.accepted),
+      // A team the user hasn't joined shouldn't leak its settings, only what the invite banner needs.
+      pendingInvites: rows
+        .filter((row) => !row.accepted)
+        .map(({ id, name, slug, logoUrl, role }) => ({ id, name, slug, logoUrl, role })),
     };
   }
 
-  async getForMember({ teamId, userId }: Actor) {
-    const role = await this.requireRole({ teamId, userId }, MembershipRole.MEMBER);
-    const team = await this.deps.teamRepository.findById({ id: teamId });
-    if (!team) throw ErrorWithCode.Factory.NotFound(`Team ${teamId} not found`);
+  async getViewerRole({ teamId, userId }: Actor) {
+    const { role } = await this.requireRole({ teamId, userId }, MembershipRole.MEMBER);
+    return role;
+  }
 
-    const memberships = await this.deps.membershipRepository.findMembershipsWithUserByTeamId({ teamId });
+  async getForMember({ teamId, userId }: Actor) {
+    const { role, team } = await this.requireRole({ teamId, userId }, MembershipRole.MEMBER);
+
+    const memberships = await this.deps.membershipRepository.findByTeamIdIncludeUser({ teamId });
     const members = memberships.map(({ role: memberRole, accepted, user }) => ({
       id: user.id,
       name: user.name,
       username: user.username,
       email: user.email,
       avatarUrl: user.avatarUrl,
-      timeZone: user.timeZone,
       role: memberRole,
       accepted,
     }));
@@ -105,7 +110,7 @@ export class TeamService {
     role,
     locale,
   }: Actor & { inviterName: string; email: string; role: MembershipRole; locale: string }) {
-    const actorRole = await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
+    const { role: actorRole } = await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
     if (!canAssignRole(actorRole, role)) {
       throw ErrorWithCode.Factory.Forbidden("Only team owners can invite other owners");
     }
@@ -194,7 +199,7 @@ export class TeamService {
     if (memberUserId === userId) {
       throw ErrorWithCode.Factory.BadRequest("Use leave team to remove yourself");
     }
-    const actorRole = await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
+    const { role: actorRole } = await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
     const target = await this.requireMembership({ teamId, userId: memberUserId });
 
     if (!canManageMember(actorRole, target.role)) {
@@ -208,7 +213,7 @@ export class TeamService {
   }
 
   async leave({ teamId, userId }: Actor) {
-    const role = await this.requireRole({ teamId, userId }, MembershipRole.MEMBER);
+    const { role } = await this.requireRole({ teamId, userId }, MembershipRole.MEMBER);
     if (role === MembershipRole.OWNER) {
       await this.assertNotLastOwner(teamId);
     }
@@ -221,7 +226,7 @@ export class TeamService {
     memberUserId,
     role,
   }: Actor & { memberUserId: number; role: MembershipRole }) {
-    const actorRole = await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
+    const { role: actorRole } = await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
     const target = await this.requireMembership({ teamId, userId: memberUserId });
 
     const isSelf = memberUserId === userId;
@@ -284,8 +289,11 @@ export class TeamService {
     return team;
   }
 
-  private async requireRole({ teamId, userId }: Actor, required: MembershipRole): Promise<MembershipRole> {
-    await this.requirePlainTeam(teamId);
+  private async requireRole(
+    { teamId, userId }: Actor,
+    required: MembershipRole
+  ): Promise<{ role: MembershipRole; team: TeamDto }> {
+    const team = await this.requirePlainTeam(teamId);
     const membership = await this.deps.membershipRepository.findUniqueByUserIdAndTeamId({ teamId, userId });
     // Pending invitees get the same answer as strangers so team existence isn't leaked.
     if (!membership || !membership.accepted) {
@@ -294,7 +302,7 @@ export class TeamService {
     if (!hasAtLeastRole(membership.role, required)) {
       throw ErrorWithCode.Factory.Forbidden(`This action requires the ${required} role in team ${teamId}`);
     }
-    return membership.role;
+    return { role: membership.role, team };
   }
 
   private async requirePendingInvite({ teamId, userId }: Actor) {

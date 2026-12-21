@@ -427,6 +427,27 @@ export class MembershipRepository {
     });
   }
 
+  // Accepted members first, then by role so owners lead (Postgres sorts enums in declaration order, MEMBER < ADMIN < OWNER), then name/email so the order is
+  // stable across requests (Postgres returns unordered rows otherwise).
+  async findByTeamIdIncludeUser({ teamId }: { teamId: number }) {
+    return this.prismaClient.membership.findMany({
+      where: { teamId },
+      select: {
+        role: true,
+        accepted: true,
+        user: {
+          select: { id: true, name: true, username: true, email: true, avatarUrl: true },
+        },
+      },
+      orderBy: [
+        { accepted: "desc" },
+        { role: "desc" },
+        { user: { name: "asc" } },
+        { user: { email: "asc" } },
+      ],
+    });
+  }
+
   async findAllMembershipsByUserIdForBilling({ userId }: { userId: number }) {
     return this.prismaClient.membership.findMany({
       where: { userId },

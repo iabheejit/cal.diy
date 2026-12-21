@@ -1,8 +1,21 @@
 import { MembershipRole } from "@calcom/prisma/enums";
 import { z } from "zod";
 
-const teamId = z.number().int().positive();
-const memberUserId = z.number().int().positive();
+// Postgres INT4 max; larger ids would otherwise surface as a 500 from the database.
+const MAX_POSTGRES_INT = 2147483647;
+const teamId = z.number().int().positive().max(MAX_POSTGRES_INT);
+const memberUserId = z.number().int().positive().max(MAX_POSTGRES_INT);
+
+const weekDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+const isIanaTimeZone = (value: string) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Colour must be a hex value like #1a2b3c");
 // z.string().url() accepts javascript: and data: URLs, and the logo is rendered as an <img src>.
 const httpsUrl = z
@@ -35,9 +48,13 @@ export const ZUpdateTeamInputSchema = z.object({
   logoUrl: httpsUrl.nullable().optional(),
   brandColor: hexColor.nullable().optional(),
   darkBrandColor: hexColor.nullable().optional(),
-  theme: z.string().max(20).nullable().optional(),
-  timeZone: z.string().optional(),
-  weekStart: z.string().optional(),
+  theme: z
+    .string()
+    .regex(/^[a-z-]{1,20}$/)
+    .nullable()
+    .optional(),
+  timeZone: z.string().refine(isIanaTimeZone, "Time zone must be a valid IANA name").optional(),
+  weekStart: z.enum(weekDays).optional(),
   timeFormat: z
     .union([z.literal(12), z.literal(24)])
     .nullable()

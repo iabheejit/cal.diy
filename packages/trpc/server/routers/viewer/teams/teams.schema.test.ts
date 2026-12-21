@@ -57,4 +57,24 @@ describe("teams schemas", () => {
     expect(parse("#1a2B3c")).toBe(true);
     expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, darkBrandColor: "url(x)" }).success).toBe(false);
   });
+
+  it("rejects ids above the Postgres INT4 range", () => {
+    expect(ZTeamIdInputSchema.safeParse({ teamId: 2147483647 }).success).toBe(true);
+    expect(ZTeamIdInputSchema.safeParse({ teamId: 2147483648 }).success).toBe(false);
+    expect(
+      ZChangeMemberRoleInputSchema.safeParse({ teamId: 1, memberUserId: 2147483648, role: "MEMBER" }).success
+    ).toBe(false);
+  });
+
+  it("validates weekStart, theme and timeZone on update", () => {
+    const parse = (data: Record<string, unknown>) => ZUpdateTeamInputSchema.safeParse({ teamId: 1, ...data });
+    expect(parse({ weekStart: "Monday" }).success).toBe(true);
+    expect(parse({ weekStart: "monday" }).success).toBe(false);
+    expect(parse({ theme: "dark" }).success).toBe(true);
+    expect(parse({ theme: null }).success).toBe(true);
+    expect(parse({ theme: "Dark!" }).success).toBe(false);
+    expect(parse({ theme: "a".repeat(21) }).success).toBe(false);
+    expect(parse({ timeZone: "Europe/London" }).success).toBe(true);
+    expect(parse({ timeZone: "Mars/Olympus" }).success).toBe(false);
+  });
 });

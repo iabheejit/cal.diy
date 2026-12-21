@@ -40,7 +40,7 @@ export class TeamInviteTokenRepository {
 
   async findAllByTeamId({ teamId }: { teamId: number }): Promise<TeamInviteTokenDto[]> {
     return this.prismaClient.verificationToken.findMany({
-      where: { teamId },
+      where: { teamId, expires: { gt: new Date() } },
       select: tokenSelect,
       orderBy: { createdAt: "desc" },
     });
