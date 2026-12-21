@@ -35,6 +35,7 @@ type ExistingHost = {
 type Existing = {
   schedulingType: string | null;
   teamId: number | null;
+  teamParentId?: number | null;
   assignAllTeamMembers?: boolean;
   hosts?: ExistingHost[];
 };
@@ -49,7 +50,9 @@ function buildCtx(existing: Existing) {
     fieldTranslations: [],
     schedulingType: existing.schedulingType,
     assignAllTeamMembers: existing.assignAllTeamMembers ?? false,
-    team: existing.teamId ? { id: existing.teamId, parentId: null, members: [] } : null,
+    team: existing.teamId
+      ? { id: existing.teamId, parentId: existing.teamParentId ?? null, members: [] }
+      : null,
   });
   const update = vi.fn().mockResolvedValue({ id: 5, slug: "s", schedulingType: existing.schedulingType });
   return {
@@ -79,7 +82,10 @@ describe("update.handler team scheduling type validation", () => {
     ["MANAGED existing with hosts change", { schedulingType: "MANAGED" }, { hosts: [] }],
     ["null existing with hosts change", { schedulingType: null }, { hosts: [{ userId: 1 }] }],
   ])("rejects team events with %s", async (_name, existing, input) => {
-    await expect(call({ teamId: 3, ...existing }, input)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(call({ teamId: 3, ...existing }, input)).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "team_event_type_requires_rr_or_collective",
+    });
   });
 });
 
@@ -152,6 +158,91 @@ describe("update.handler host persistence", () => {
       scheduleId: 9,
     });
     expect(data.hosts.update[1].data.isFixed).toBe(true);
+  });
+
+  it("makes every stored host non-fixed when switching from collective without sending hosts", async () => {
+    const data = await run(
+      {
+        teamId: 3,
+        schedulingType: "COLLECTIVE",
+        hosts: [storedHost(1, true), storedHost(2, true)],
+      },
+      { schedulingType: "ROUND_ROBIN" }
+    );
+
+    expect(data.hosts.deleteMany.OR).toEqual([]);
+    expect(data.hosts.create).toEqual([]);
+    expect(data.hosts.update).toHaveLength(2);
+    expect(data.hosts.update.every((u: { data: { isFixed: boolean } }) => u.data.isFixed === false)).toBe(
+      true
+    );
+  });
+
+  it("rejects a host who is not an accepted team member even when the team has an org parent", async () => {
+    await expect(
+      run({ teamId: 3, teamParentId: 8, schedulingType: "ROUND_ROBIN" }, { hosts: [{ userId: 99 }] })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "host_not_team_member" });
+  });
+
+  it("dedupes duplicate host userIds instead of failing", async () => {
+    const data = await run(
+      { teamId: 3, schedulingType: "ROUND_ROBIN" },
+      {
+        hosts: [
+          { userId: 1, priority: 1 },
+          { userId: 1, priority: 3 },
+        ],
+      }
+    );
+
+    expect(data.hosts.create).toHaveLength(1);
+    expect(data.hosts.create[0].priority).toBe(3);
+  });
+});
+
+describe("update.handler ownership immutability", () => {
+  beforeEach(() => {
+    listAcceptedTeamMemberIds.mockReset();
+    listAcceptedTeamMemberIds.mockResolvedValue([1, 2, 3]);
+  });
+
+  const attempt = (existing: Existing, input: Record<string, unknown>) => {
+    const { ctx, update } = buildCtx(existing);
+    const promise = updateHandler({ ctx, input: { id: 5, ...input } } as unknown as Parameters<
+      typeof updateHandler
+    >[0]);
+    return { promise, update };
+  };
+
+  it("rejects moving a personal event type into a team", async () => {
+    const { promise, update } = attempt(
+      { teamId: null, schedulingType: null },
+      { teamId: 7, schedulingType: "ROUND_ROBIN", hosts: [{ userId: 1 }] }
+    );
+
+    await expect(promise).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects moving a team event type to a different team", async () => {
+    const { promise, update } = attempt({ teamId: 3, schedulingType: "ROUND_ROBIN" }, { teamId: 7 });
+
+    await expect(promise).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("never writes ownership fields and validates hosts against the stored team", async () => {
+    const { promise, update } = attempt(
+      { teamId: 3, schedulingType: "ROUND_ROBIN" },
+      { teamId: 3, userId: 42, profileId: 9, parentId: 11, hosts: [{ userId: 1 }] }
+    );
+    await promise;
+
+    const data = update.mock.calls[0][0].data;
+    for (const key of ["teamId", "userId", "profileId", "parentId", "team", "owner", "parent", "profile"]) {
+      expect(data).not.toHaveProperty(key);
+    }
+    expect(listAcceptedTeamMemberIds).toHaveBeenCalledWith({ teamId: 3 });
   });
 });
 
@@ -230,6 +321,28 @@ describe("update.handler host resource ownership", () => {
       } as unknown as Parameters<typeof updateHandler>[0])
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("accepts an instant meeting schedule the caller owns", async () => {
+    const { ctx, update } = buildOwnershipCtx({ ownsInstantSchedule: true });
+
+    await updateHandler({
+      ctx,
+      input: { id: 5, instantMeetingSchedule: 4 },
+    } as unknown as Parameters<typeof updateHandler>[0]);
+
+    expect(update.mock.calls[0][0].data.instantMeetingSchedule).toEqual({ connect: { id: 4 } });
+  });
+
+  it("does not connect an event-level schedule the caller does not own", async () => {
+    const { ctx, update } = buildOwnershipCtx({});
+
+    await updateHandler({
+      ctx,
+      input: { id: 5, schedule: 12 },
+    } as unknown as Parameters<typeof updateHandler>[0]);
+
+    expect(update.mock.calls[0][0].data.schedule).toBeUndefined();
   });
 });
 

@@ -9,7 +9,6 @@ const baseParams = {
   acceptedMemberIds: [1, 2, 3],
   assignAllTeamMembers: false,
   eventTypeId: 10,
-  isOrgChildTeam: false,
 };
 
 function run(overrides: Partial<Parameters<typeof buildHostsWrite>[0]>) {
@@ -69,17 +68,24 @@ describe("buildHostsWrite", () => {
     expect(result).toEqual({ ok: false, code: "HOST_NOT_TEAM_MEMBER" });
   });
 
-  // Open gap (Kavitha audit M3, AC4): buildHostsWrite does not dedupe input, so a duplicate userId
-  // becomes two create rows and the unique (userId, eventTypeId) constraint rejects the save.
-  it.skip("writes one Host row per user when the submitted list repeats a userId", () => {
+  it("writes one Host row per user when the submitted list repeats a userId, last wins", () => {
     const { write } = run({ inputHosts: [{ userId: 1 }, { userId: 1, priority: 4 }] });
 
     expect(write.create.map((h) => h.userId)).toEqual([1]);
+    expect(write.create[0].priority).toBe(4);
   });
 
-  it("skips the membership check for org child teams", () => {
-    const { write } = run({ isOrgChildTeam: true, inputHosts: [{ userId: 99 }] });
-    expect(write.create.map((h) => h.userId)).toEqual([99]);
+  it("dedupes repeated userIds for existing hosts into a single update", () => {
+    const { write } = run({
+      existingHosts: [{ userId: 1 }],
+      inputHosts: [
+        { userId: 1, priority: 1 },
+        { userId: 1, priority: 3 },
+      ],
+    });
+
+    expect(write.update).toHaveLength(1);
+    expect(write.update[0].data.priority).toBe(3);
   });
 
   it("writes locations on create and upsert, and reports location deletions", () => {
@@ -151,20 +157,6 @@ describe("buildHostsWrite", () => {
     it("ignores input hosts that are not accepted members instead of rejecting", () => {
       const { write } = run({ assignAllTeamMembers: true, inputHosts: [{ userId: 99 }] });
       expect(write.create.map((h) => h.userId)).toEqual([1, 2, 3]);
-    });
-
-    it("drops non sub-team members on org child teams when assigning all members", () => {
-      const { write } = run({
-        assignAllTeamMembers: true,
-        isOrgChildTeam: true,
-        inputHosts: [{ userId: 99 }],
-      });
-      expect(write.create.map((h) => h.userId)).toEqual([1, 2, 3]);
-    });
-
-    it("keeps non sub-team members on org child teams without assignAll", () => {
-      const { write } = run({ isOrgChildTeam: true, inputHosts: [{ userId: 99 }] });
-      expect(write.create.map((h) => h.userId)).toEqual([99]);
     });
 
     it("forces isFixed for collective", () => {
