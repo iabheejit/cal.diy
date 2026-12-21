@@ -4771,5 +4771,9 @@
   "team_slug_placeholder": "my-team",
   "teams_page_description": "Create teams, manage members and answer invites.",
   "type_team_name_to_confirm": "Type {{teamName}} to confirm",
+  "change_role_for": "Change role for {{name}}",
+  "invalid_hex_color": "Enter a colour like #292929",
+  "no_pending_invites": "No pending invites",
+  "team_logo_url_https_error": "Logo URL must start with https://",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }
