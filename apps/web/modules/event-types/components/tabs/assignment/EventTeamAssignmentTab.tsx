@@ -1,8 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { Controller, useFormContext } from "react-hook-form";
-
 import AssignAllTeamMembers from "@calcom/features/eventtypes/components/AssignAllTeamMembers";
 import type { CheckedSelectOption } from "@calcom/features/eventtypes/components/CheckedTeamSelect";
 import { CheckedTeamSelect } from "@calcom/features/eventtypes/components/CheckedTeamSelect";
@@ -10,10 +7,11 @@ import type { EventTypeSetupProps, FormValues } from "@calcom/features/eventtype
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { SchedulingType } from "@calcom/prisma/enums";
 import classNames from "@calcom/ui/classNames";
-import { SettingsToggle } from "@calcom/ui/components/form";
-
-import type { TeamMembers } from "../../EventType";
+import { SettingsToggle } from "@calcom/ui/components/form/switch/SettingsToggle";
+import type { Dispatch, SetStateAction } from "react";
+import { Controller, useFormContext } from "react-hook-form";
 import {
+  type AssignmentMember,
   hostsForAllMembers,
   hostsToOptions,
   optionsToHosts,
@@ -28,24 +26,36 @@ export type EventTeamAssignmentTabCustomClassNames = {
 
 export type EventTeamAssignmentTabProps = {
   orgId?: number | null;
-  teamMembers: TeamMembers;
-  team: EventTypeSetupProps["team"];
-  eventType: EventTypeSetupProps["eventType"];
+  teamMembers: AssignmentMember[];
+  team?: EventTypeSetupProps["team"];
+  eventType?: EventTypeSetupProps["eventType"];
   customClassNames?: EventTeamAssignmentTabCustomClassNames;
 };
 
 const SCHEDULING_TYPE_CHOICES = [
-  { value: SchedulingType.COLLECTIVE, labelKey: "collective", descriptionKey: "assignment_collective_description" },
-  { value: SchedulingType.ROUND_ROBIN, labelKey: "round_robin", descriptionKey: "assignment_round_robin_description" },
+  {
+    value: SchedulingType.COLLECTIVE,
+    labelKey: "collective",
+    descriptionKey: "assignment_collective_description",
+  },
+  {
+    value: SchedulingType.ROUND_ROBIN,
+    labelKey: "round_robin",
+    descriptionKey: "assignment_round_robin_description",
+  },
 ] as const;
 
 const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssignmentTabProps) => {
   const { t } = useLocale();
-  const { watch, setValue, getValues } = useFormContext<FormValues>();
+  const { watch, setValue } = useFormContext<FormValues>();
   const schedulingType = watch("schedulingType");
   const hosts = watch("hosts") ?? [];
   const isRRWeightsEnabled = watch("isRRWeightsEnabled");
-  const [assignAllTeamMembers, setAssignAllTeamMembers] = useState(!!getValues("assignAllTeamMembers"));
+  const assignAllTeamMembers = !!watch("assignAllTeamMembers");
+  const setAssignAllTeamMembers: Dispatch<SetStateAction<boolean>> = (next) =>
+    setValue("assignAllTeamMembers", typeof next === "function" ? next(assignAllTeamMembers) : next, {
+      shouldDirty: true,
+    });
 
   const setHosts = (next: FormValues["hosts"]) => setValue("hosts", next, { shouldDirty: true });
 
@@ -58,6 +68,8 @@ const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssi
   }
 
   const isCollective = schedulingType === SchedulingType.COLLECTIVE;
+  // Org child teams can list pending members here (getEventTypeById); the server validates hosts on save
+  // and org teams are out of scope for this fork, so the picker does not filter by acceptance.
   const memberOptions = teamMembers.map(toMemberOption);
 
   const onSchedulingTypeChange = (next: SchedulingType) => {
@@ -74,7 +86,9 @@ const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssi
   };
 
   const onAssignAllActive = () => {
-    setHosts(hostsForAllMembers({ members: teamMembers, existingHosts: hosts, isFixedByDefault: isCollective }));
+    setHosts(
+      hostsForAllMembers({ members: teamMembers, existingHosts: hosts, isFixedByDefault: isCollective })
+    );
   };
 
   const fixedHosts = hosts.filter((host) => host.isFixed);
@@ -87,11 +101,16 @@ const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssi
 
   const onListChange = (listIsFixed: boolean, selected: readonly CheckedSelectOption[]) => {
     const otherList = hosts.filter((host) => host.isFixed !== listIsFixed);
-    setHosts([...otherList, ...optionsToHosts({ options: selected, isFixed: listIsFixed, existingHosts: hosts })]);
+    setHosts([
+      ...otherList,
+      ...optionsToHosts({ options: selected, isFixed: listIsFixed, existingHosts: hosts }),
+    ]);
   };
 
   return (
-    <div className={classNames("flex flex-col gap-6", customClassNames?.container)} data-testid="team-assignment-tab">
+    <div
+      className={classNames("flex flex-col gap-6", customClassNames?.container)}
+      data-testid="team-assignment-tab">
       <div className={classNames("flex flex-col gap-2", customClassNames?.schedulingTypeContainer)}>
         <p className="text-emphasis text-sm font-medium">{t("scheduling_type")}</p>
         <div role="radiogroup" aria-label={t("scheduling_type")} className="flex flex-col gap-2 sm:flex-row">

@@ -1,8 +1,14 @@
-import { describe, it, expect } from "vitest";
-
 import type { ChildrenEventType } from "@calcom/features/eventtypes/lib/childrenEventType";
 import { stripChildrenForPayload } from "@calcom/features/eventtypes/lib/childrenEventType";
-import { MembershipRole } from "@calcom/prisma/enums";
+import type { EventTypeSetupProps, FormValues } from "@calcom/features/eventtypes/lib/types";
+import { MembershipRole, SchedulingType } from "@calcom/prisma/enums";
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { useEventTypeForm } from "./useEventTypeForm";
+
+vi.mock("@calcom/lib/hooks/useLocale", () => ({
+  useLocale: () => ({ t: (key: string) => key }),
+}));
 
 describe("useEventTypeForm - children payload stripping", () => {
   it("should strip avatar, profile, username, and membership from children payload", () => {
@@ -147,5 +153,53 @@ describe("useEventTypeForm - children payload stripping", () => {
     const children: ChildrenEventType[] = [];
     const stripped = stripChildrenForPayload(children);
     expect(stripped).toEqual([]);
+  });
+});
+
+describe("useEventTypeForm - hosts payload", () => {
+  const makeHost = (userId: number): FormValues["hosts"][number] => ({
+    userId,
+    isFixed: false,
+    priority: 2,
+    weight: 100,
+    groupId: null,
+    scheduleId: null,
+  });
+
+  const makeEventType = (hosts: FormValues["hosts"]) =>
+    ({
+      id: 7,
+      title: "Team event",
+      slug: "team-event",
+      hosts,
+      hostGroups: [],
+      hashedLink: [],
+      children: [],
+      bookingFields: [],
+      locations: [],
+      schedulingType: SchedulingType.ROUND_ROBIN,
+      isRRWeightsEnabled: false,
+      seatsPerTimeSlot: null,
+      recurringEvent: null,
+      metadata: null,
+    }) as unknown as EventTypeSetupProps["eventType"];
+
+  it("sends the shrunk host list when trailing hosts are removed", async () => {
+    const onSubmit = vi.fn();
+    const eventType = makeEventType([makeHost(1), makeHost(2), makeHost(3)]);
+    const { result } = renderHook(() => useEventTypeForm({ eventType, onSubmit }));
+
+    act(() => {
+      result.current.form.register("hosts.0.priority");
+      result.current.form.register("hosts.1.priority");
+      result.current.form.register("hosts.2.priority");
+      result.current.form.setValue("hosts", [makeHost(1), makeHost(2)], { shouldDirty: true });
+    });
+    await act(async () => {
+      await result.current.form.handleSubmit(result.current.handleSubmit)();
+    });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].hosts).toHaveLength(2);
   });
 });

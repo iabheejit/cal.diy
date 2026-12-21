@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-
 import { buildHost, hostsForAllMembers, optionsToHosts } from "./assignmentHosts";
 
 describe("assignmentHosts", () => {
@@ -12,7 +11,9 @@ describe("assignmentHosts", () => {
       scheduleId: 5,
       groupId: null,
     });
-    expect(buildHost({ userId: 1, isFixed: true, existing: { priority: 4, weight: 30, scheduleId: 9 } })).toMatchObject({
+    expect(
+      buildHost({ userId: 1, isFixed: true, existing: { priority: 4, weight: 30, scheduleId: 9 } })
+    ).toMatchObject({
       priority: 4,
       weight: 30,
       scheduleId: 9,
@@ -33,18 +34,33 @@ describe("assignmentHosts", () => {
     expect(hosts[1]).toMatchObject({ userId: 2, priority: 2, weight: 100, scheduleId: 7 });
   });
 
-  it("hostsForAllMembers keeps existing isFixed and defaults the rest", () => {
+  const allMembers = [
+    { id: 1, name: "A", email: "a@x.com", avatar: "" },
+    { id: 2, name: "B", email: "b@x.com", avatar: "" },
+  ];
+  const existingRoundRobinHost = { userId: 1, isFixed: false, priority: 3, weight: 10, groupId: null };
+
+  it("hostsForAllMembers forces every host fixed for Collective while keeping priority and weight", () => {
     const hosts = hostsForAllMembers({
-      members: [
-        { id: 1, name: "A", email: "a@x.com", avatar: "" },
-        { id: 2, name: "B", email: "b@x.com", avatar: "" },
-      ],
-      existingHosts: [{ userId: 1, isFixed: false, priority: 3, weight: 10, groupId: null }],
+      members: allMembers,
+      existingHosts: [existingRoundRobinHost],
       isFixedByDefault: true,
     });
     expect(hosts).toMatchObject([
-      { userId: 1, isFixed: false, priority: 3, weight: 10 },
+      { userId: 1, isFixed: true, priority: 3, weight: 10 },
       { userId: 2, isFixed: true, priority: 2, weight: 100 },
+    ]);
+  });
+
+  it("hostsForAllMembers keeps existing isFixed and defaults the rest to non-fixed for round robin", () => {
+    const hosts = hostsForAllMembers({
+      members: allMembers,
+      existingHosts: [{ ...existingRoundRobinHost, userId: 2, isFixed: true }],
+      isFixedByDefault: false,
+    });
+    expect(hosts).toMatchObject([
+      { userId: 1, isFixed: false, priority: 2, weight: 100 },
+      { userId: 2, isFixed: true, priority: 3, weight: 10 },
     ]);
   });
 });
