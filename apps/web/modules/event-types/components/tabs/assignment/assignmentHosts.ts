@@ -18,6 +18,8 @@ export const toMemberOption = (member: AssignmentMember): CheckedSelectOption =>
   groupId: null,
 });
 
+// An existing host's scheduleId (including an explicit null) is the admin's choice; only new hosts
+// get the member's default schedule.
 export const buildHost = ({
   userId,
   isFixed,
@@ -33,8 +35,8 @@ export const buildHost = ({
   isFixed,
   priority: existing?.priority ?? DEFAULT_HOST_PRIORITY,
   weight: existing?.weight ?? DEFAULT_HOST_WEIGHT,
-  scheduleId: existing?.scheduleId ?? scheduleId ?? null,
-  groupId: null,
+  scheduleId: existing?.scheduleId !== undefined ? existing.scheduleId : (scheduleId ?? null),
+  groupId: existing?.groupId ?? null,
 });
 
 export const hostsToOptions = (hosts: Host[], members: AssignmentMember[]): CheckedSelectOption[] => {

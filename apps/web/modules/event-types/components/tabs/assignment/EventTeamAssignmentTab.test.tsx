@@ -1,7 +1,7 @@
-import type { FormValues } from "@calcom/features/eventtypes/lib/types";
+import type { EventTypeSetupProps, FormValues } from "@calcom/features/eventtypes/lib/types";
 import { SchedulingType } from "@calcom/prisma/enums";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type DefaultValues, FormProvider, useForm } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 import type { AssignmentMember } from "./assignmentHosts";
@@ -19,10 +19,6 @@ vi.mock("@calcom/lib/hooks/useLocale", () => ({
 }));
 vi.mock("@formkit/auto-animate/react", () => ({ useAutoAnimate: () => [vi.fn()] }));
 vi.mock("@calcom/atoms/hooks/useIsPlatform", () => ({ useIsPlatform: () => false }));
-vi.mock("@calcom/features/eventtypes/components/dialogs/HostEditDialogs", () => ({
-  PriorityDialog: () => null,
-  WeightDialog: () => null,
-}));
 
 const members: AssignmentMember[] = [
   { id: 1, name: "Alice", email: "alice@example.com", avatar: "", defaultScheduleId: 11 },
@@ -42,7 +38,13 @@ const host = (userId: number, isFixed: boolean): Host => ({
 
 let formRef: ReturnType<typeof useForm<FormValues>>;
 
-const renderTab = (defaults: DefaultValues<FormValues>) => {
+const eventTypeForTeam = (teamId: number) =>
+  ({ team: { id: teamId } }) as unknown as EventTypeSetupProps["eventType"];
+
+const renderTab = (
+  defaults: DefaultValues<FormValues>,
+  { teamMembers = members, teamId }: { teamMembers?: AssignmentMember[]; teamId?: number } = {}
+) => {
   const Wrapper = () => {
     const form = useForm<FormValues>({
       defaultValues: {
@@ -58,7 +60,12 @@ const renderTab = (defaults: DefaultValues<FormValues>) => {
     return (
       <TooltipProvider>
         <FormProvider {...form}>
-          <EventTeamAssignmentTab orgId={null} teamMembers={members} team={null} />
+          <EventTeamAssignmentTab
+            orgId={null}
+            teamMembers={teamMembers}
+            team={null}
+            eventType={teamId ? eventTypeForTeam(teamId) : undefined}
+          />
         </FormProvider>
       </TooltipProvider>
     );
@@ -155,13 +162,66 @@ describe("EventTeamAssignmentTab", () => {
     expect(optionLabels(fixed)).not.toContain("Bob");
   });
 
-  // Open gap (Kavitha audit M3, AC3): PriorityDialog is mocked to null above, so the priority control
-  // has no RTL coverage. Unskip once the dialog is rendered (or driven) in this harness.
-  it.skip("priority: a round-robin host keeps its stored priority and the control is rendered", () => {
+  it("priority: the control shows the stored priority and changing it updates the host in the form", async () => {
     renderTab({ hosts: [host(1, true), host(2, false)] });
     const rr = screen.getByTestId("round-robin-hosts");
     expect(formRef.getValues("hosts").find((h) => h.userId === 2)?.priority).toBe(2);
-    expect(within(rr).getAllByText("Bob").length).toBeGreaterThan(0);
+    fireEvent.click(within(rr).getByRole("button", { name: "medium" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const input = within(dialog).getByRole("combobox");
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: "ArrowDown", keyCode: 40 });
+    fireEvent.click(await screen.findByRole("option", { name: "highest" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "confirm" }));
+
+    await waitFor(() => {
+      expect(formRef.getValues("hosts").find((h) => h.userId === 2)?.priority).toBe(4);
+    });
+    expect(formRef.getValues("hosts").find((h) => h.userId === 2)?.isFixed).toBe(false);
+    expect(formRef.getValues("hosts").find((h) => h.userId === 1)).toMatchObject({ isFixed: true });
+  });
+
+  it("labels each host picker with its heading", () => {
+    renderTab({ hosts: [] });
+    expect(screen.getByRole("combobox", { name: "fixed_hosts" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "round_robin_hosts" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "hosts" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("scheduling-type-COLLECTIVE"));
+    expect(screen.getByRole("combobox", { name: "hosts" })).toBeInTheDocument();
+  });
+
+  it("names the scheduling type radio group", () => {
+    renderTab({});
+    expect(screen.getByRole("radiogroup", { name: "scheduling_type" })).toBeInTheDocument();
+  });
+
+  it("warns that the event is not bookable when there are no hosts", () => {
+    renderTab({ hosts: [] });
+    expect(screen.getByTestId("no-hosts-notice")).toHaveTextContent("no_hosts_assigned_event_not_bookable");
+  });
+
+  it("hides the no-hosts notice once a host exists or assign-all is on", () => {
+    renderTab({ hosts: [host(1, false)] });
+    expect(screen.queryByTestId("no-hosts-notice")).not.toBeInTheDocument();
+    cleanup();
+    renderTab({ hosts: [], assignAllTeamMembers: true });
+    expect(screen.queryByTestId("no-hosts-notice")).not.toBeInTheDocument();
+  });
+
+  it("links to the team members settings when the team has no members to assign", () => {
+    renderTab({ hosts: [] }, { teamMembers: [], teamId: 9 });
+    expect(screen.getByTestId("no-team-members-hint")).toBeInTheDocument();
+    expect(screen.getByTestId("invite-team-members-link")).toHaveAttribute(
+      "href",
+      "/settings/teams/9/members"
+    );
+  });
+
+  it("shows no member hint when the team has members", () => {
+    renderTab({ hosts: [] }, { teamId: 9 });
+    expect(screen.queryByTestId("no-team-members-hint")).not.toBeInTheDocument();
   });
 
   it("toggles rescheduleWithSameRoundRobinHost for round robin only", () => {

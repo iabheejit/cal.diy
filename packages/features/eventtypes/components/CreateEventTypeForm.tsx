@@ -1,20 +1,17 @@
-import type { ReactNode } from "react";
-import { useState } from "react";
-import type { UseFormReturn } from "react-hook-form";
-
 import { useIsPlatform } from "@calcom/atoms/hooks/useIsPlatform";
+import type { createEventTypeInput } from "@calcom/features/eventtypes/lib/types";
 import { MAX_EVENT_DURATION_MINUTES, MIN_EVENT_DURATION_MINUTES } from "@calcom/lib/constants";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { md } from "@calcom/lib/markdownIt";
 import slugify from "@calcom/lib/slugify";
 import turndown from "@calcom/lib/turndownService";
 import { Editor } from "@calcom/ui/components/editor";
-import { Form } from "@calcom/ui/components/form";
-import { TextAreaField } from "@calcom/ui/components/form";
-import { TextField } from "@calcom/ui/components/form";
+import { Form, TextAreaField, TextField } from "@calcom/ui/components/form";
 import { Tooltip } from "@calcom/ui/components/tooltip";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import type { UseFormReturn } from "react-hook-form";
 import type { z } from "zod";
-import { createEventTypeInput } from "@calcom/features/eventtypes/lib/types";
 
 type CreateEventTypeFormValues = z.infer<typeof createEventTypeInput>;
 
@@ -25,6 +22,7 @@ export default function CreateEventTypeForm({
   pageSlug,
   isPending,
   urlPrefix,
+  hideUrlPrefix = false,
   SubmitButton,
 }: {
   form: UseFormReturn<CreateEventTypeFormValues>;
@@ -33,6 +31,8 @@ export default function CreateEventTypeForm({
   pageSlug?: string;
   isPending: boolean;
   urlPrefix?: string;
+  // Team booking pages are not public yet, so a personal-style prefix would show a URL that does not resolve.
+  hideUrlPrefix?: boolean;
   SubmitButton: (isPending: boolean) => ReactNode;
 }) {
   const isPlatform = useIsPlatform();
@@ -60,7 +60,17 @@ export default function CreateEventTypeForm({
           }}
         />
 
-        {urlPrefix && urlPrefix.length >= 21 ? (
+        {hideUrlPrefix ? (
+          <TextField
+            label={t("url")}
+            required
+            data-testid="event-type-slug"
+            {...register("slug")}
+            onChange={(e) => {
+              form.setValue("slug", slugify(e?.target.value), { shouldTouch: true });
+            }}
+          />
+        ) : urlPrefix && urlPrefix.length >= 21 ? (
           <div>
             <TextField
               label={isPlatform ? "Slug" : `${t("url")}: ${urlPrefix}`}

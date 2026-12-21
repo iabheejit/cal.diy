@@ -24,6 +24,7 @@ export function NewEventTypeButton({ profileOptions }: { profileOptions: Profile
     return (
       <Button
         data-testid="new-event-type"
+        StartIcon="plus"
         href={profileOptions[0] ? buildNewEventTypeHref(profileOptions[0]) : "?dialog=new"}>
         {t("new")}
       </Button>
@@ -33,7 +34,7 @@ export function NewEventTypeButton({ profileOptions }: { profileOptions: Profile
   return (
     <Dropdown>
       <DropdownMenuTrigger asChild>
-        <Button data-testid="new-event-type" StartIcon="plus">
+        <Button data-testid="new-event-type" StartIcon="plus" EndIcon="chevron-down">
           {t("new")}
         </Button>
       </DropdownMenuTrigger>
@@ -43,7 +44,7 @@ export function NewEventTypeButton({ profileOptions }: { profileOptions: Profile
             <DropdownItem
               href={buildNewEventTypeHref(option)}
               data-testid={option.teamId ? `new-event-type-team-${option.teamId}` : "new-event-type-personal"}
-              CustomStartIcon={<Avatar alt={option.label ?? ""} imageSrc={option.image} size="xs" />}>
+              CustomStartIcon={<Avatar alt="" imageSrc={option.image} size="xs" />}>
               {option.teamId ? option.label : t("personal")}
             </DropdownItem>
           </DropdownMenuItem>

@@ -159,6 +159,7 @@ export function CreateEventTypeDialog({ profileOptions }: { profileOptions: Prof
             )}
             <CreateEventTypeForm
               urlPrefix={urlPrefix}
+              hideUrlPrefix={!!teamProfile}
               isPending={createMutation.isPending}
               form={form}
               isManagedEventType={isManagedEventType}

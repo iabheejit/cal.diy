@@ -58,12 +58,14 @@ vi.mock("@calcom/features/eventtypes/components/CreateEventTypeForm", () => ({
     form,
     handleSubmit,
     SubmitButton,
+    hideUrlPrefix,
   }: {
+    hideUrlPrefix?: boolean;
     form: UseFormReturn<Record<string, unknown>>;
     handleSubmit: (values: Record<string, unknown>) => void;
     SubmitButton: (isPending: boolean) => React.ReactNode;
   }) => (
-    <form onSubmit={form.handleSubmit(handleSubmit)}>
+    <form onSubmit={form.handleSubmit(handleSubmit)} data-hide-url-prefix={String(!!hideUrlPrefix)}>
       <input data-testid="title" {...form.register("title")} />
       <input data-testid="slug" {...form.register("slug")} />
       {SubmitButton(false)}
@@ -114,6 +116,25 @@ describe("NewEventTypeButton", () => {
       "?dialog=new&eventPage=team/acme&teamId=7"
     );
     expect(screen.getByText("Acme")).toBeInTheDocument();
+  });
+
+  it("shows a plus icon on the single-owner link", () => {
+    const { container } = render(<NewEventTypeButton profileOptions={[personal]} />);
+    expect(container.querySelector("svg, i")).not.toBeNull();
+  });
+
+  it("marks the multi-owner trigger as a menu with a plus and chevron icon", () => {
+    render(<NewEventTypeButton profileOptions={[personal, team]} />);
+    const trigger = screen.getByTestId("new-event-type");
+    expect(trigger.querySelectorAll("svg").length).toBe(2);
+  });
+
+  it("gives menu item avatars an empty alt so the label is not read twice", () => {
+    render(<NewEventTypeButton profileOptions={[personal, team]} />);
+    fireEvent.pointerDown(screen.getByTestId("new-event-type"), { button: 0, ctrlKey: false });
+    fireEvent.keyDown(screen.getByTestId("new-event-type"), { key: "Enter" });
+    expect(screen.queryByAltText("Acme")).not.toBeInTheDocument();
+    expect(screen.queryByAltText("Me")).not.toBeInTheDocument();
   });
 
   it("keeps a plain link when there is a single option", () => {
@@ -181,6 +202,44 @@ describe("CreateEventTypeDialog", () => {
       "aria-describedby",
       error.id
     );
+  });
+
+  it("does not show a personal-style URL prefix for a team event type", () => {
+    queryData = { teamId: 7 };
+    const { container } = render(<CreateEventTypeDialog profileOptions={[personal, team]} />);
+    expect(container.querySelector("form")).toHaveAttribute("data-hide-url-prefix", "true");
+  });
+
+  it("keeps the URL prefix for a personal event type", () => {
+    const { container } = render(<CreateEventTypeDialog profileOptions={[personal, team]} />);
+    expect(container.querySelector("form")).toHaveAttribute("data-hide-url-prefix", "false");
+  });
+
+  it("does not repeat the team name through the owner avatar alt text", () => {
+    queryData = { teamId: 7 };
+    render(<CreateEventTypeDialog profileOptions={[personal, team]} />);
+    expect(screen.queryByAltText("Acme")).not.toBeInTheDocument();
+    expect(screen.getByTestId("event-type-owner")).toHaveTextContent("Acme");
+  });
+
+  it("gives each scheduling type radio a short name and a separate description", () => {
+    queryData = { teamId: 7 };
+    render(<CreateEventTypeDialog profileOptions={[personal, team]} />);
+    const collective = screen.getByRole("radio", { name: "collective" });
+    const roundRobin = screen.getByRole("radio", { name: "round_robin" });
+    expect(collective).toHaveAccessibleDescription("collective_description");
+    expect(roundRobin).toHaveAccessibleDescription("round_robin_description");
+  });
+
+  it("does not nest block paragraphs inside the radio labels or use a dangling label caption", () => {
+    queryData = { teamId: 7 };
+    const { container } = render(<CreateEventTypeDialog profileOptions={[personal, team]} />);
+    const radioRoot = container.querySelector('[data-testid="scheduling-type-radio"]');
+    expect(radioRoot?.querySelectorAll("label p")).toHaveLength(0);
+    const labelsWithoutControl = Array.from(radioRoot?.querySelectorAll("label") ?? []).filter(
+      (label) => !label.htmlFor
+    );
+    expect(labelsWithoutControl).toHaveLength(0);
   });
 
   it("never offers managed as a scheduling type", () => {
