@@ -51,3 +51,8 @@
 - Checks: 1484 tests pass, apps/web tsc 0, features tsc 89 (baseline), Biome clean on changed files (UserRepository import order is pre-existing).
 - Domains: Railway custom domain cal.reinglobal.org attached; UnitPost sending domain mail.reinglobal.org created. DNS records not yet added (no Cloudflare DNS tool connected).
 **Resume**: <!-- RESUME: confirm v3.0.1 deploy; add Cloudflare DNS records (user yes); switch NEXT_PUBLIC_WEBAPP_URL/NEXTAUTH_URL; verify UnitPost domain; SMTP vars; record v3.0.1 in versions/changelog -->
+
+## 2026-12-21 | Milestone 4 | COMPLETED (v4.0.0)
+- Built as 5 PRs (Sonnet implement, Opus review, Sonnet fix), merged on milestone/4-public-team-booking; 5 audits, fixes merged; gates G1–G3 passed.
+- Checks: 4,634 tests, web tsc 0, features tsc 89, Biome clean.
+**Resume**: <!-- RESUME: confirm M4 deploy + production smoke (team page, booking RR/collective, emails); then /mr-fox-plan M5 with M4 carry list -->

@@ -346,3 +346,27 @@
   - Added Gates G1–G3 with SQL, Security Considerations section, Sizing section, PR5 (logo), expanded Out of Scope and Dependencies.
   - Corrected `findAssignAllEventTypesByTeamId` source (HostRepository), `findBySlug` wording (new, not re-added), removed dead-ended "fallback" wording from A.
 **Escalated**: None — clear to start coding. Non-blocking owner calls: (1) split M4 into M4a/M4b (Sizing); (2) confirm Vikram defaults for zero-host rule (AC 6), logo limits (AC 10) and MEMBER permission mapping (AC 9). Gates G1 (slug case and duplicates), G2 (username `team`) and G3 (webapp URL) must pass before PR1 merge and PR3 deploy; G1 stops and goes to the owner if slugs are not lowercase.
+
+### CTO Consolidated — Milestone 4
+**Date**: 2026-12-21 | **Branch**: milestone/4-public-team-booking (merged via PR #3) | **Version**: v4.0.0
+
+**Verdicts**: Priya WARN · Kavitha DRIFTED · Rajan REVIEW_NEEDED · Arjun REFACTOR · Sanjay OPERATIONAL_RISK. No FAIL / NOT_SHIPPABLE.
+
+**Resolved before merge**
+- Priya: team logo purged on team delete (20baf11); sharp `limitInputPixels` 25 MP cap against decompression bombs (c8c6ad3).
+- Arjun: shared public slug lookup + named team-avatar user id (fe6f3cb, 71b9bc1); slug type narrowing regression fixed (9194dd9).
+- Sanjay: NOT_FOUND logging on team slot lookup + release runbook `.claude/docs/runbooks/public-team-booking-m4.md` (917827b).
+- Arjun/Sanjay/Priya migration escalation: Gate G1 run by owner on prod (0 duplicate root slugs); partial index documented in schema.prisma so `migrate dev` drift is never accepted (5337723). G2: `/team` returned 404 (no user named `team`). G3: NEXT_PUBLIC_WEBAPP_URL = https://cal.reinglobal.org.
+- Kavitha AC8: false positive — listing copy-link gets `team/` from `createTeamSlug` (filterUtils.ts:43). Her todo-stub branch not merged.
+- Kavitha AC10 deviation accepted: `logoUrl` removed from `teams.update` input (stripped, not BAD_REQUEST); logos only via `uploadLogo`.
+- Stale test `next-config.test.ts` updated: `/team/*` is a real route (f79636d).
+
+**Checks**: 4,634 tests pass (full suite), apps/web tsc 0, features tsc 89 (baseline), Biome clean on changed files.
+
+**Carry to M5**
+1. Rajan: slots `util.ts` local loose `QualifiedHostsService` type → import the real type; QualifiedHosts DI via moduleLoader.
+2. Rajan: `TeamService.uploadLogo` two writes without a transaction.
+3. Sanjay: real QualifiedHostsService now applies to all bookings — watch personal bookings after deploy; team routes query twice (generateMetadata + page) → request-level cache; no rate limit on public routes (Unkey decision).
+4. Priya: reschedule/bookingUid props on team route follow the pre-existing user-route model (attendee data to UID holders) — design review; avatar Cache-Control 24h after logo removal; reserved slug list could grow (forms, routing, docs, pricing, legal).
+5. Arjun: slots path resolves team by `findBySlug` directly, skipping TeamPublicService normalisation — single entry point; QualifiedHostsService unit case for zero-host guard.
+6. AC 5(b) wording: one busy collective host raises `FixedHostsUnavailableForBooking` (existing behaviour), not `NoAvailableUsersFound`.
