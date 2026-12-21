@@ -4,6 +4,8 @@ export type TGetInputSchema = {
   id: number;
 };
 
-export const ZGetInputSchema: z.ZodType<TGetInputSchema> = z.object({
-  id: z.number(),
-});
+export const ZGetInputSchema: z.ZodType<TGetInputSchema> = z
+  .object({
+    id: z.number(),
+  })
+  .strict();

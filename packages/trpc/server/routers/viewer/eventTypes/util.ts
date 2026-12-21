@@ -16,80 +16,6 @@ type PermissionString = string;
 
 type EventType = Awaited<ReturnType<EventTypeRepository["findAllByUpId"]>>[number];
 
-export const eventOwnerProcedure = authedProcedure
-  .input(
-    z
-      .object({
-        id: z.number().optional(),
-        eventTypeId: z.number().optional(),
-        users: z.array(z.number()).optional().default([]),
-      })
-      .refine((data) => data.id !== undefined || data.eventTypeId !== undefined, {
-        message: "At least one of 'id' or 'eventTypeId' must be present",
-        path: ["id", "eventTypeId"],
-      })
-  )
-  .use(async ({ ctx, input, next }) => {
-    const id = input.eventTypeId ?? input.id;
-    // Prevent non-owners to update/delete a team event
-    const event = await ctx.prisma.eventType.findUnique({
-      where: { id },
-      include: {
-        users: {
-          select: {
-            id: true,
-          },
-        },
-        team: {
-          select: {
-            members: {
-              where: { accepted: true },
-              select: {
-                userId: true,
-                role: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (!event) {
-      throw new TRPCError({ code: "NOT_FOUND" });
-    }
-
-    const isAuthorized = (() => {
-      if (event.team) {
-        const teamMember = event.team.members.find((member) => member.userId === ctx.user.id);
-        const isOwnerOrAdmin = teamMember?.role === "ADMIN" || teamMember?.role === "OWNER";
-
-        return isOwnerOrAdmin;
-      }
-      return event.userId === ctx.user.id || event.users.find((user) => user.id === ctx.user.id);
-    })();
-
-    if (!isAuthorized) {
-      throw new TRPCError({ code: "FORBIDDEN" });
-    }
-
-    const isAllowed = (() => {
-      if (event.team) {
-        const allTeamMembers = event.team.members.map((member) => member.userId);
-        return input.users.every((userId: number) => allTeamMembers.includes(userId));
-      }
-      return input.users.every((userId: number) => userId === ctx.user.id);
-    })();
-
-    if (!isAllowed) {
-      console.warn(
-        `User ${ctx.user.id} attempted to an create an event for users ${input.users.join(", ")}.`
-      );
-      throw new TRPCError({ code: "FORBIDDEN" });
-    }
-
-    return next();
-  });
-
 /**
  * Creates an event admin procedure with configurable permissions
  * @param permission - The specific permission required (e.g., "eventType.manage", "eventType.update")
@@ -114,6 +40,11 @@ export const createEventPbacProcedure = (
         })
     )
     .use(async ({ ctx, input, next }) => {
+      // tRPC merges every .input() parser over the same payload, so a handler schema reading `id`
+      // could otherwise act on a different event than the one authorized via `eventTypeId`.
+      if (input.id !== undefined && input.eventTypeId !== undefined && input.id !== input.eventTypeId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "id and eventTypeId must match" });
+      }
       const id = input.eventTypeId ?? input.id;
 
       const event = await ctx.prisma.eventType.findUnique({

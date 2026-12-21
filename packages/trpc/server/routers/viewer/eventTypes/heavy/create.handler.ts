@@ -109,14 +109,14 @@ export const createHandler = async ({ ctx, input }: CreateOptions) => {
 
     if (!isSystemAdmin && !hasCreatePermission) {
       logger.warn(`Event type create denied: user ${userId} lacks eventType.create on team ${teamId}`);
-      throw new TRPCError({ code: "UNAUTHORIZED" });
+      throw new TRPCError({ code: "FORBIDDEN" });
     }
 
     // Team events are assigned to hosts, so they need a scheduling type; MANAGED is out of scope.
     if (!schedulingType || schedulingType === SchedulingType.MANAGED) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: "Team event types must be Collective or Round Robin",
+        message: "team_event_type_requires_rr_or_collective",
       });
     }
 

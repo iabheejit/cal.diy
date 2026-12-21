@@ -72,7 +72,7 @@ describe("createHandler team permissions", () => {
         ctx: makeCtx(),
         input: makeInput({ teamId: TEAM_ID, schedulingType: SchedulingType.ROUND_ROBIN }),
       })
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -82,7 +82,7 @@ describe("createHandler team permissions", () => {
         ctx: makeCtx(),
         input: makeInput({ teamId: TEAM_ID, schedulingType: SchedulingType.COLLECTIVE }),
       })
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -94,7 +94,7 @@ describe("createHandler team permissions", () => {
         ctx: makeCtx({ organizationId: 500 }),
         input: makeInput({ teamId: TEAM_ID, schedulingType: SchedulingType.ROUND_ROBIN }),
       })
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it.each([
@@ -136,7 +136,7 @@ describe("createHandler team permissions", () => {
 
     await expect(
       createHandler({ ctx: makeCtx(), input: makeInput({ teamId: TEAM_ID }) })
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "team_event_type_requires_rr_or_collective" });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -148,7 +148,7 @@ describe("createHandler team permissions", () => {
         ctx: makeCtx(),
         input: makeInput({ teamId: TEAM_ID, schedulingType: SchedulingType.MANAGED }),
       })
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "team_event_type_requires_rr_or_collective" });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
