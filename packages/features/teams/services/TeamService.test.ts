@@ -199,7 +199,7 @@ describe("TeamService", () => {
     });
 
     it("rejects a slug that is already taken", async () => {
-      await expect(ctx.service.create({ userId: OUTSIDER, name: "Acme" })).rejects.toThrow(/already taken/);
+      await expect(ctx.service.create({ userId: OUTSIDER, name: "Acme" })).rejects.toThrow("slug_taken");
     });
   });
 

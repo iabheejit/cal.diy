@@ -213,7 +213,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
       </div>
       {update.error && !hasRenderedFieldErrors && (
         <p className="text-error text-sm" role="alert">
-          {update.error.message}
+          {t(update.error.message)}
         </p>
       )}
       {canEdit && (

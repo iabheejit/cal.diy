@@ -279,7 +279,7 @@ export class TeamService {
     if (!slug) throw ErrorWithCode.Factory.BadRequest("Team URL can't be empty");
     if (isReservedTeamSlug(slug)) throw ErrorWithCode.Factory.BadRequest("team_slug_reserved");
     if (await this.deps.teamRepository.isSlugTaken({ slug, excludeTeamId })) {
-      throw ErrorWithCode.Factory.BadRequest(`The team URL "${slug}" is already taken`);
+      throw ErrorWithCode.Factory.BadRequest("slug_taken");
     }
     return slug;
   }

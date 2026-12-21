@@ -6,7 +6,7 @@ import type { TeamRepository } from "../repositories/TeamRepository";
 
 export interface ITeamPublicServiceDeps {
   teamRepository: Pick<TeamRepository, "findBySlug" | "findPublicEventTypesByTeamId">;
-  membershipRepository: Pick<MembershipRepository, "findByTeamIdIncludeUser">;
+  membershipRepository: Pick<MembershipRepository, "findAcceptedByTeamIdIncludePublicUser">;
 }
 
 export class TeamPublicService {
@@ -23,7 +23,9 @@ export class TeamPublicService {
     const membersVisible = !team.isPrivate && !team.hideBookATeamMember;
     const [eventTypes, memberships] = await Promise.all([
       this.deps.teamRepository.findPublicEventTypesByTeamId({ teamId: team.id }),
-      membersVisible ? this.deps.membershipRepository.findByTeamIdIncludeUser({ teamId: team.id }) : [],
+      membersVisible
+        ? this.deps.membershipRepository.findAcceptedByTeamIdIncludePublicUser({ teamId: team.id })
+        : [],
     ]);
 
     return TeamPublicProfileDtoSchema.parse({
@@ -37,10 +39,11 @@ export class TeamPublicService {
       darkBrandColor: team.darkBrandColor,
       isPrivate: team.isPrivate,
       membersVisible,
-      // Pending invitees are not members yet, and email is deliberately not part of the DTO.
-      members: memberships
-        .filter((membership) => membership.accepted)
-        .map(({ user }) => ({ name: user.name, username: user.username, avatarUrl: user.avatarUrl })),
+      members: memberships.map(({ user }) => ({
+        name: user.name,
+        username: user.username,
+        avatarUrl: user.avatarUrl,
+      })),
       eventTypes: eventTypes.map(({ id, slug: eventSlug, title, description, length, schedulingType }) => ({
         id,
         slug: eventSlug,

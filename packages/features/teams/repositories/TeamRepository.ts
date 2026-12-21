@@ -71,9 +71,20 @@ export type PublicTeamEventTypeDto = {
   schedulingType: SchedulingType | null;
 };
 
-// The index only ever rejects a second root team with the same slug, so a P2002 here always means "taken".
+// Only map conflicts on a slug index: a future unique constraint on another column must not be reported as a taken URL.
+// Postgres reports either the column list or the index name (e.g. Team_slug_root_key) as the target.
+function isSlugConflict(error: Prisma.PrismaClientKnownRequestError): boolean {
+  const target = error.meta?.target;
+  const targets = Array.isArray(target) ? target : [target];
+  return targets.some((entry) => typeof entry === "string" && entry.includes("slug"));
+}
+
 function mapSlugConflict(error: unknown): never {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002" &&
+    isSlugConflict(error)
+  ) {
     throw ErrorWithCode.Factory.BadRequest("slug_taken");
   }
   throw error;

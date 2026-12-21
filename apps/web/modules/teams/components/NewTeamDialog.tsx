@@ -88,7 +88,7 @@ function NewTeamForm({ onCancel }: { onCancel: () => void }) {
       />
       {createTeam.error && (
         <p className="text-error text-sm" role="alert">
-          {createTeam.error.message}
+          {t(createTeam.error.message)}
         </p>
       )}
       <DialogFooter>

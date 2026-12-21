@@ -19,7 +19,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useParams: () => ({}),
 }));
 vi.mock("@calcom/lib/hooks/useLocale", () => ({
-  useLocale: () => ({ t: (key: string) => key }),
+  useLocale: () => ({ t: (key: string) => (key === "slug_taken" ? "URL taken" : key) }),
 }));
 vi.mock("@calcom/ui/components/toast", () => ({ showToast: vi.fn() }));
 vi.mock("@calcom/trpc/react", () => ({
@@ -155,6 +155,12 @@ describe("TeamProfileForm", () => {
     };
     render(<TeamProfileForm team={team} canEdit />);
     expect(screen.getByText("Invalid input")).toBeInTheDocument();
+  });
+
+  it("translates a server error that is an i18n key", () => {
+    updateError = { message: "slug_taken" };
+    render(<TeamProfileForm team={team} canEdit />);
+    expect(screen.getByText("URL taken")).toBeInTheDocument();
   });
 
   it("shows the generic message when there are no field errors", () => {

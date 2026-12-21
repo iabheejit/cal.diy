@@ -22,25 +22,14 @@ const eventTypes = [
   { id: 10, slug: "rr", title: "RR", description: null, length: 30, schedulingType: "ROUND_ROBIN" as const },
 ];
 
-const memberships = [
-  {
-    role: "OWNER" as const,
-    accepted: true,
-    user: { id: 1, name: "Ann", username: "ann", email: "ann@x.com", avatarUrl: null },
-  },
-  {
-    role: "MEMBER" as const,
-    accepted: false,
-    user: { id: 2, name: "Pending", username: "p", email: "p@x.com", avatarUrl: null },
-  },
-];
+const memberships = [{ user: { name: "Ann", username: "ann", avatarUrl: null } }];
 
 function setup(team: PublicTeamDto | null) {
   const teamRepository = {
     findBySlug: vi.fn(async () => team),
     findPublicEventTypesByTeamId: vi.fn(async () => eventTypes),
   };
-  const membershipRepository = { findByTeamIdIncludeUser: vi.fn(async () => memberships) };
+  const membershipRepository = { findAcceptedByTeamIdIncludePublicUser: vi.fn(async () => memberships) };
   return {
     teamRepository,
     membershipRepository,
@@ -62,7 +51,7 @@ describe("TeamPublicService.getPublicProfile", () => {
     expect(dto?.membersVisible).toBe(visible);
     expect(dto?.members).toEqual(visible ? [{ name: "Ann", username: "ann", avatarUrl: null }] : []);
     // A hidden member list must never even be read, let alone leak.
-    expect(membershipRepository.findByTeamIdIncludeUser).toHaveBeenCalledTimes(visible ? 1 : 0);
+    expect(membershipRepository.findAcceptedByTeamIdIncludePublicUser).toHaveBeenCalledTimes(visible ? 1 : 0);
   });
 
   it("returns the profile and event types without member emails", async () => {

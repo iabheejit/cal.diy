@@ -11,10 +11,11 @@ function setup() {
   return { prisma, repository: new TeamRepository(prisma as unknown as PrismaClient) };
 }
 
-function p2002() {
+function p2002(target: unknown = ["slug"]) {
   return new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
     code: "P2002",
     clientVersion: "test",
+    meta: { target },
   });
 }
 
@@ -80,6 +81,29 @@ describe("TeamRepository", () => {
         code: "bad_request_error",
         message: "slug_taken",
       });
+    });
+
+    it("maps a conflict reported by index name", async () => {
+      const { prisma, repository } = setup();
+      prisma.team.update.mockRejectedValue(p2002("Team_slug_root_key"));
+
+      await expect(repository.update({ id: 1, data: { slug: "a" } })).rejects.toMatchObject({
+        message: "slug_taken",
+      });
+    });
+
+    it.each([
+      ["name"],
+      [null],
+      [["name"]],
+    ])("rethrows a P2002 that is not on the slug (target %j)", async (target) => {
+      const { prisma, repository } = setup();
+      const conflict = p2002(target);
+      prisma.team.update.mockRejectedValue(conflict);
+      prisma.team.create.mockRejectedValue(conflict);
+
+      await expect(repository.update({ id: 1, data: {} })).rejects.toBe(conflict);
+      await expect(repository.createWithOwner({ name: "A", slug: "a", ownerId: 1 })).rejects.toBe(conflict);
     });
 
     it("rethrows unrelated errors untouched", async () => {
