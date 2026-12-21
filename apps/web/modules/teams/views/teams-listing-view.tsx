@@ -26,16 +26,18 @@ export function TeamsListing({ teams, pendingInvites }: TeamsList) {
   const { t } = useLocale();
   return (
     <div className="space-y-8">
-      {pendingInvites.length > 0 && (
-        <section>
-          <h2 className="mb-3 font-semibold text-emphasis">{t("pending_invites")}</h2>
+      <section>
+        <h2 className="mb-3 font-semibold text-emphasis">{t("pending_invites")}</h2>
+        {pendingInvites.length === 0 ? (
+          <p className="text-sm text-subtle">{t("no_pending_invites")}</p>
+        ) : (
           <ul className="divide-y divide-subtle rounded-lg border border-subtle">
             {pendingInvites.map((invite) => (
               <PendingInviteRow key={invite.id} invite={invite} />
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
 
       <section>
         <h2 className="mb-3 font-semibold text-emphasis">{t("my_teams")}</h2>

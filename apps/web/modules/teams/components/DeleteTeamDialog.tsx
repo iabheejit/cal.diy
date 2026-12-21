@@ -37,7 +37,7 @@ export function DeleteTeamDialog({
         }}>
         <DialogContent type="creation" title={t("delete_team")} description={t("delete_team_confirmation")}>
           <TextField
-            label={t("type_team_name_to_confirm", { teamName })}
+            label={t("type_team_name_to_confirm", { teamName, interpolation: { escapeValue: false } })}
             name="confirmTeamName"
             autoComplete="off"
             value={typedName}

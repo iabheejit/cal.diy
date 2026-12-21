@@ -25,6 +25,7 @@ export function MemberRow({
   actorRole,
   isSelf,
   isPending,
+  roleError,
   onChangeRole,
   onRemove,
   onLeave,
@@ -33,13 +34,33 @@ export function MemberRow({
   actorRole: MembershipRole;
   isSelf: boolean;
   isPending: boolean;
+  roleError?: string;
   onChangeRole: (role: MembershipRole) => void;
-  onRemove: () => void;
-  onLeave: () => void;
+  onRemove: () => Promise<unknown> | void;
+  onLeave: () => Promise<unknown> | void;
 }) {
   const { t } = useLocale();
   const [confirming, setConfirming] = useState<"remove" | "leave" | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
   const isLeaving = confirming === "leave";
+  const displayName = member.name || member.email;
+  const closeConfirm = () => {
+    setConfirming(null);
+    setConfirmError(null);
+  };
+  const confirm = async () => {
+    setConfirmError(null);
+    setIsConfirming(true);
+    try {
+      await (isLeaving ? onLeave() : onRemove());
+      closeConfirm();
+    } catch (err) {
+      setConfirmError(err instanceof Error ? err.message : t("something_went_wrong"));
+    } finally {
+      setIsConfirming(false);
+    }
+  };
   const actions = getMemberActions({ actorRole, targetRole: member.role, isSelf });
   const roleOptions = useRoleOptions(actions.assignableRoles);
 
@@ -60,6 +81,7 @@ export function MemberRow({
           <div className="w-36" data-testid="member-role-select">
             <Select<RoleOption>
               isDisabled={isPending}
+              aria-label={t("change_role_for", { name: displayName, interpolation: { escapeValue: false } })}
               options={roleOptions}
               value={roleOptions.find((option) => option.value === member.role)}
               onChange={(option) => option && option.value !== member.role && onChangeRole(option.value)}
@@ -83,21 +105,30 @@ export function MemberRow({
           </Button>
         )}
       </div>
-      <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+      {roleError && (
+        <p className="w-full text-error text-sm" role="alert">
+          {roleError}
+        </p>
+      )}
+      <Dialog open={confirming !== null} onOpenChange={(open) => !open && !isConfirming && closeConfirm()}>
         <ConfirmationDialogContent
           variety="danger"
           title={t(isLeaving ? "leave_team" : "remove_member")}
           confirmBtnText={t(isLeaving ? "leave_team" : "remove_member")}
-          isPending={isPending}
+          isPending={isPending || isConfirming}
           onConfirm={(event) => {
             event.preventDefault();
-            if (isLeaving) onLeave();
-            else onRemove();
-            setConfirming(null);
+            void confirm();
           }}>
           {t(isLeaving ? "leave_team_confirmation" : "remove_member_confirmation", {
-            name: member.name || member.email,
+            name: displayName,
+            interpolation: { escapeValue: false },
           })}
+          {confirmError && (
+            <p className="mt-2 text-error text-sm" role="alert">
+              {confirmError}
+            </p>
+          )}
         </ConfirmationDialogContent>
       </Dialog>
     </li>

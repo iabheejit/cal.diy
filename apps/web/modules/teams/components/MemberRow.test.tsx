@@ -1,5 +1,5 @@
 import { MembershipRole } from "@calcom/prisma/enums";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MemberRow, type TeamMember } from "./MemberRow";
 
@@ -11,13 +11,23 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useParams: () => ({}),
 }));
 vi.mock("@calcom/lib/hooks/useLocale", () => ({
-  useLocale: () => ({ t: (key: string) => key }),
+  useLocale: () => ({
+    t: (key: string, opts?: { name?: string; interpolation?: { escapeValue?: boolean } }) => {
+      if (!opts?.name) return key;
+      const name = opts.interpolation?.escapeValue === false ? opts.name : opts.name.replace(/'/g, "&#39;");
+      return `${key} ${name}`;
+    },
+  }),
 }));
 
 const { OWNER, ADMIN, MEMBER } = MembershipRole;
 
 function renderRow(actorRole: MembershipRole, member: Partial<TeamMember>, isSelf = false) {
-  const handlers = { onChangeRole: vi.fn(), onRemove: vi.fn(), onLeave: vi.fn() };
+  const handlers = {
+    onChangeRole: vi.fn(),
+    onRemove: vi.fn().mockResolvedValue(undefined),
+    onLeave: vi.fn().mockResolvedValue(undefined),
+  };
   render(
     <ul>
       <MemberRow
@@ -67,6 +77,27 @@ describe("MemberRow", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "remove_member" }));
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it("labels the role select with the member name, rendered literally", () => {
+    renderRow(OWNER, { role: ADMIN, name: "O'Brien" });
+    expect(screen.getByLabelText("change_role_for O'Brien")).toBeInTheDocument();
+  });
+
+  it("keeps the dialog open and shows the server error inline when removal fails", async () => {
+    const { onRemove } = renderRow(OWNER, { role: MEMBER });
+    onRemove.mockRejectedValueOnce(new Error("Cannot remove the last owner"));
+    fireEvent.click(screen.getByLabelText("remove_member"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "remove_member" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot remove the last owner");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("closes the dialog on success", async () => {
+    renderRow(OWNER, { role: MEMBER });
+    fireEvent.click(screen.getByLabelText("remove_member"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "remove_member" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("leaves only after confirmation when the viewer leaves", () => {

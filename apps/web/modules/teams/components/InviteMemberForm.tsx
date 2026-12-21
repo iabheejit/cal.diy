@@ -27,6 +27,7 @@ export function InviteMemberForm({ teamId, actorRole }: { teamId: number; actorR
             : "team_invite_sent_new_user",
           {
             email,
+            interpolation: { escapeValue: false },
           }
         ),
         "success"
@@ -61,8 +62,9 @@ export function InviteMemberForm({ teamId, actorRole }: { teamId: number; actorR
           />
         </div>
         <div className="sm:w-40">
-          <Label>{t("role")}</Label>
+          <Label htmlFor="invite-role">{t("role")}</Label>
           <Select<RoleOption>
+            inputId="invite-role"
             options={roleOptions}
             value={roleOptions.find((option) => option.value === role)}
             onChange={(option) => option && setRole(option.value)}

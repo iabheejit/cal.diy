@@ -25,20 +25,19 @@ export default function TeamMembersView({ teamId, viewerId, initialRole }: Props
   const refresh = () => utils.viewer.teams.get.invalidate({ teamId });
   const onError = (err: { message: string }) => showToast(err.message, "error");
 
-  const changeRole = trpc.viewer.teams.changeMemberRole.useMutation({ onSuccess: refresh, onError });
+  // Remove/leave/role-change errors render inline next to the control, so they skip the toast.
+  const changeRole = trpc.viewer.teams.changeMemberRole.useMutation({ onSuccess: refresh });
   const removeMember = trpc.viewer.teams.removeMember.useMutation({
     onSuccess: async () => {
       showToast(t("member_removed"), "success");
       await refresh();
     },
-    onError,
   });
   const leave = trpc.viewer.teams.leave.useMutation({
     onSuccess: async () => {
       await utils.viewer.teams.list.invalidate();
       router.push("/teams");
     },
-    onError,
   });
   const cancelSignup = trpc.viewer.teams.cancelPendingSignup.useMutation({ onSuccess: refresh, onError });
   const busy = changeRole.isPending || removeMember.isPending || leave.isPending;
@@ -63,11 +62,16 @@ export default function TeamMembersView({ teamId, viewerId, initialRole }: Props
                   actorRole={role}
                   isSelf={member.id === viewerId}
                   isPending={busy}
+                  roleError={
+                    changeRole.error && changeRole.variables?.memberUserId === member.id
+                      ? changeRole.error.message
+                      : undefined
+                  }
                   onChangeRole={(newRole) =>
                     changeRole.mutate({ teamId, memberUserId: member.id, role: newRole })
                   }
-                  onRemove={() => removeMember.mutate({ teamId, memberUserId: member.id })}
-                  onLeave={() => leave.mutate({ teamId })}
+                  onRemove={() => removeMember.mutateAsync({ teamId, memberUserId: member.id })}
+                  onLeave={() => leave.mutateAsync({ teamId })}
                 />
               ))}
             </ul>
