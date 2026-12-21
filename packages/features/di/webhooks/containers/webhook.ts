@@ -1,4 +1,3 @@
-import { moduleLoader as teamPermissionServiceModuleLoader } from "@calcom/features/teams/di/TeamPermissionService.module";
 import type { WebhookFeature } from "@calcom/features/webhooks/lib/facade/WebhookFeature";
 import type { IWebhookRepository } from "@calcom/features/webhooks/lib/interface/IWebhookRepository";
 import type {
@@ -31,7 +30,6 @@ const webhookContainer: Container = createContainer();
 loggerModuleLoader.loadModule(webhookContainer);
 prismaModuleLoader.loadModule(webhookContainer);
 bookingRepositoryModuleLoader.loadModule(webhookContainer);
-teamPermissionServiceModuleLoader.loadModule(webhookContainer);
 webhookContainer.load(SHARED_TOKENS.TASKER, taskerServiceModule);
 
 // Load webhook module (includes cross-table repositories + all webhook services)

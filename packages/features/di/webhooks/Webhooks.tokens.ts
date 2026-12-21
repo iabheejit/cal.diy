@@ -16,6 +16,7 @@ export const WEBHOOK_TOKENS = {
   // Repositories
   WEBHOOK_REPOSITORY: Symbol("IWebhookRepository"),
   WEBHOOK_EVENT_TYPE_REPOSITORY: Symbol("IEventTypeRepository"),
+  WEBHOOK_TEAM_PERMISSION_SERVICE: Symbol("WebhookTeamPermissionService"),
 
   // Producer/Consumer
   WEBHOOK_PRODUCER_SERVICE: Symbol("IWebhookProducerService"),
