@@ -18,11 +18,8 @@ export class TeamPublicService {
   constructor(private readonly deps: ITeamPublicServiceDeps) {}
 
   async getPublicSummary({ slug }: { slug: string }): Promise<TeamPublicSummary | null> {
-    const normalizedSlug = slug.toLowerCase();
-    if (isReservedTeamSlug(normalizedSlug)) return null;
-
-    const team = await this.deps.teamRepository.findBySlug({ slug: normalizedSlug });
-    if (!team || !team.slug) return null;
+    const team = await this.findPublicTeamBySlug(slug);
+    if (!team) return null;
 
     return {
       id: team.id,
@@ -37,12 +34,8 @@ export class TeamPublicService {
   }
 
   async getPublicProfile({ slug }: { slug: string }): Promise<TeamPublicProfileDto | null> {
-    const normalizedSlug = slug.toLowerCase();
-    // The reserved check runs before any query so a reserved path never touches the database.
-    if (isReservedTeamSlug(normalizedSlug)) return null;
-
-    const team = await this.deps.teamRepository.findBySlug({ slug: normalizedSlug });
-    if (!team || !team.slug) return null;
+    const team = await this.findPublicTeamBySlug(slug);
+    if (!team) return null;
 
     const membersVisible = !team.isPrivate && !team.hideBookATeamMember;
     const [eventTypes, memberships] = await Promise.all([
@@ -77,5 +70,15 @@ export class TeamPublicService {
         schedulingType,
       })),
     });
+  }
+
+  // Reserved paths return before any query so they never touch the database.
+  private async findPublicTeamBySlug(slug: string): Promise<PublicTeamDto | null> {
+    const normalizedSlug = slug.toLowerCase();
+    if (isReservedTeamSlug(normalizedSlug)) return null;
+
+    const team = await this.deps.teamRepository.findBySlug({ slug: normalizedSlug });
+    if (!team || !team.slug) return null;
+    return team;
   }
 }
