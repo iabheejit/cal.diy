@@ -45,3 +45,9 @@
 - Close checks: 556 tests pass, apps/web tsc 0, features tsc 89 (baseline), Biome 0 errors.
 - CTO Consolidated written; owner decisions and M4/M5 carries listed there.
 **Resume**: <!-- RESUME: owner decisions pending; next is /mr-fox-plan for M4 (public team booking pages) -->
+
+## 2026-12-21 | Hotfix v3.0.1 | Permission stubs replaced, merged (PR #2)
+- Always-allow PermissionCheckService stubs replaced with TeamPermissionService (bookings, webhooks, pbac, misc); webhook DI regression fixed (340ee04).
+- Checks: 1484 tests pass, apps/web tsc 0, features tsc 89 (baseline), Biome clean on changed files (UserRepository import order is pre-existing).
+- Domains: Railway custom domain cal.reinglobal.org attached; UnitPost sending domain mail.reinglobal.org created. DNS records not yet added (no Cloudflare DNS tool connected).
+**Resume**: <!-- RESUME: confirm v3.0.1 deploy; add Cloudflare DNS records (user yes); switch NEXT_PUBLIC_WEBAPP_URL/NEXTAUTH_URL; verify UnitPost domain; SMTP vars; record v3.0.1 in versions/changelog -->
