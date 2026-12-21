@@ -5,9 +5,28 @@ import {
   ZCreateTeamInputSchema,
   ZInviteMemberInputSchema,
   ZTeamIdInputSchema,
+  ZUpdateTeamInputSchema,
 } from "./teams.schema";
 
 describe("teams schemas", () => {
+  it("accepts only http(s) logo URLs", () => {
+    expect(
+      ZUpdateTeamInputSchema.safeParse({ teamId: 1, logoUrl: "https://cdn.example.com/logo.png" }).success
+    ).toBe(true);
+    expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, logoUrl: "javascript:alert(1)" }).success).toBe(
+      false
+    );
+    expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, logoUrl: "data:text/html,hi" }).success).toBe(false);
+  });
+
+  it("accepts only hex brand colors", () => {
+    expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, brandColor: "#292929" }).success).toBe(true);
+    expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, darkBrandColor: "#fff" }).success).toBe(true);
+    expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, brandColor: "red;background:url(x)" }).success).toBe(
+      false
+    );
+  });
+
   it("rejects an empty or whitespace-only team name", () => {
     expect(ZCreateTeamInputSchema.safeParse({ name: "" }).success).toBe(false);
     expect(ZCreateTeamInputSchema.safeParse({ name: "   " }).success).toBe(false);
