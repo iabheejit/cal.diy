@@ -3,6 +3,7 @@ import type { MembershipRepository } from "@calcom/features/membership/repositor
 import type { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { ErrorWithCode } from "@calcom/lib/errors";
+import logger from "@calcom/lib/logger";
 import slugify from "@calcom/lib/slugify";
 import { MembershipRole } from "@calcom/prisma/enums";
 import type { ITeamInviteNotifier, TeamInviteNotification } from "../lib/TeamInviteNotifier";
@@ -11,6 +12,8 @@ import type { TeamInviteTokenRepository } from "../repositories/TeamInviteTokenR
 import type { TeamRepository, TeamUpdateInput } from "../repositories/TeamRepository";
 
 type Actor = { teamId: number; userId: number };
+
+const log = logger.getSubLogger({ prefix: ["[TeamService]"] });
 
 export const TEAM_INVITE_EXPIRY_DAYS = 7;
 
@@ -239,7 +242,15 @@ export class TeamService {
     try {
       await this.deps.inviteNotifier.sendInvite(notification);
     } catch (error) {
-      await rollback();
+      try {
+        await rollback();
+      } catch (rollbackError) {
+        log.error("Invite rollback failed, an orphaned invite row may remain", {
+          isExistingUser: notification.isExistingUser,
+          rollbackError,
+        });
+      }
+      log.error("Team invite email failed", { isExistingUser: notification.isExistingUser, error });
       throw error;
     }
   }
