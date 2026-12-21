@@ -39,3 +39,9 @@
 - M3 built (permissions, host persistence, create UI, Assignment tab); 5 audits + independent review merged; m3fix round merged; per-user cache keys fixed (6282c85).
 - Final fix workflow (schedule-id bypass, wiring tests, accept-invite, client error helper) running on m3final/* branches.
 **Resume**: <!-- RESUME: merge m3final/* branches, add reported i18n keys, run trpc build + web tsc + tests + Biome, write M3 CTO Consolidated, close M3 (v3.0.0) -->
+
+## 2026-12-21 | Milestone 3 | COMPLETED (v3.0.0)
+- Final fix round (m3final/update, wiring, teams, client) merged plus direct review fixes (a03062d).
+- Close checks: 556 tests pass, apps/web tsc 0, features tsc 89 (baseline), Biome 0 errors.
+- CTO Consolidated written; owner decisions and M4/M5 carries listed there.
+**Resume**: <!-- RESUME: owner decisions pending; next is /mr-fox-plan for M4 (public team booking pages) -->

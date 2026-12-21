@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.0.0 — 2026-12-21 — Team event types and host assignment (M3)
+- Team admins and owners can create event types for a team from the **New** menu, choosing **Collective** (everyone attends) or **Round robin** (one host per booking).
+- New **Assignment** tab: pick hosts or assign all team members, and set priority and weight for round robin. New members join "assign all" events automatically.
+- Only accepted members can be hosts. An event type cannot be moved between users and teams, and you can only attach schedules you own.
+- Private teams no longer show their members on public booking pages to outsiders. Webhook secrets are hidden from plain team members.
+- Fixed a caching bug where the event types, availability and event type editor pages could show one user's data to another.
+
 ## v2.0.0 — 2026-12-21 — Team management UI (M2)
 - New **Teams** page in the main navigation: your teams, plus pending invites you can accept or decline.
 - Team settings (`/settings/teams/{id}/profile` and `/members`): edit name, URL, bio, logo and colours; invite by email with a role; change roles, remove members, leave a team; cancel pending signup links. Owners can delete a team after typing its name.

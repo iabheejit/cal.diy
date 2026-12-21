@@ -285,3 +285,30 @@
 - Confirmed medium: private-team member list exposed on the public booker through the `getPublicEvent` stub; host/instant-meeting `scheduleId` ownership not checked.
 - Confirmed low: COLLECTIVE→ROUND_ROBIN switch leaves hosts fixed; editing hosts pins `scheduleId: null` hosts to their current default schedule; unlabelled host pickers; no zero-hosts warning; scheduling-type errors not localised and mislabelled as "URL exists"; personal-style URL prefix shown for team events; duplicated avatar alt text; invalid label/paragraph markup in the scheduling-type radio; inconsistent New button.
 - All taken into the M3 audit fix pass.
+
+### CTO Consolidated — Milestone 3
+**Date**: 2026-12-21 | **Verdict**: COMPLETE with tracked debt
+- Plan review (Vikram, REFINE applied) → four-group Sonnet build with Opus review (two rounds) → five audits (Priya FAIL, Rajan REVIEW_NEEDED, Kavitha DRIFTED, Arjun NEEDS_WORK auto-fixed, Sanjay OPERATIONAL_RISK) plus an independent Opus review (12/15 confirmed) → three fix rounds (m3fix/*, m3final/*, direct fixes), all merged into `claude/kind-fermi-te1gkd`.
+- Verified at close: 556 tests pass across 56 files (event types, teams, membership, host, signup, getLuckyUser 19, computeTeamData 9); `apps/web` tsc 0 errors after `packages/trpc` build; `packages/features` tsc 89 (pre-existing baseline, none in M3 files); Biome 0 errors on changed files.
+- **Priya criticals, all closed**:
+  - get/delete IDOR: `createEventPbacProcedure` rejects mismatched `id`/`eventTypeId`; get/delete schemas are `.strict()`; test pinned.
+  - Personal event moved into a team: owner fields (teamId, userId, profileId, parentId) stripped; any teamId change → `event_type_owner_cannot_change`, including a null stored team.
+  - `getPublicEvent` stub: real `TeamPermissionService`; private-team member lists masked for non-members, anonymous and pending members; lookup skipped for public teams. Wiring tests added.
+- **Also fixed**:
+  - Schedule ownership: relation and raw scalar spellings (`schedule`, `scheduleId`, `instantMeetingSchedule`, `instantMeetingScheduleId`) all checked; any foreign id → FORBIDDEN, no write. Host schedule and conferencing credential ownership checked.
+  - Webhook secrets masked for non-ADMIN team viewers in `getEventTypeById` (wiring test).
+  - Cross-user `unstable_cache` leaks (pre-existing upstream bugs): event-types listing, availability page and event-type editor page are now keyed on user id. The editor leak exposed webhook secrets.
+  - Create FORBIDDEN for non-admins; `searchTeamMembers` ADMIN/OWNER only; duplicate handler accepted-only; `eventOwnerProcedure` removed.
+  - Assign-all events: new members become hosts on invite accept (`TeamEventHostSyncService`) and on signup-token join; sync failure is logged and never undoes the accept.
+  - Scheduling-type switch rewrites hosts and drops ex-members; `.read` procedures default to all accepted members.
+  - UI: hosts-shrink dirty-field fix, aria labels, empty-hosts notice, translated server rejections for create and update (one shared key list).
+- **Accepted deviations**:
+  - Event and instant-meeting schedules must be owned by the editor, with no exception for team members. The UI only lists your own schedules, so this has no effect there; an API caller passing another member's schedule id now gets 403.
+  - `restrictionScheduleId` still allows a team member's schedule.
+  - Unplanned scope (cache fixes, signup host sync) accepted.
+- **Carry to M4**: public team pages and booking; unique slug index (schema change, owner approval); team URL prefix in the create dialog; host sync for the parent org when orgs return; move `findAssignAllEventTypesByTeamId` to EventTypeRepository.
+- **Carry to M5**: 13 permission stubs outside event types. Riskiest is `procedures/pbacProcedures.ts`, behind `bookings.getWrongAssignmentReports`, which lets every user through. Also SMTP, first backup/restore test, green CI before merging to main.
+- **Owner decisions**:
+  - Who may see webhook secrets (now ADMIN/OWNER only).
+  - Owner-only event schedules vs allowing team members' schedules.
+  - Earlier items: Fox OS hook, SMTP credentials, `UNKEY_ROOT_KEY`, invite status enumeration, slug index, merge to `main`.
