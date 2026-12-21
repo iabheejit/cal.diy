@@ -312,3 +312,37 @@
   - Who may see webhook secrets (now ADMIN/OWNER only).
   - Owner-only event schedules vs allowing team members' schedules.
   - Earlier items: Fox OS hook, SMTP credentials, `UNKEY_ROOT_KEY`, invite status enumeration, slug index, merge to `main`.
+
+### Plan Review — Milestone 4
+**Reviewer**: Vikram (Principal EM, 15yr)
+**Status**: REFINE — fixes applied in the plan doc; clear to start coding
+**Objective Clarity**: clear. One sentence, tied to team round-robin and collective booking on the public URL.
+**Acceptance Criteria Assessment**:
+  - AC 1 team profile page: AMBIGUOUS — "branding" and "member list hidden" not testable as written. Rewritten with the visibility matrix and a DOM-absence check.
+  - AC 2 Booker page: AMBIGUOUS — relied on smoke S2 and "masked" host avatars undefined. Rewritten with three getServerSideProps cases (public, private anonymous, private member).
+  - AC 3 slots by slug: VERIFIABLE after adding the personal-username-with-isTeamEvent NOT_FOUND case and the unchanged personal path.
+  - AC 4 round robin: AMBIGUOUS — "organizer email" and "lucky-user choice" undefined. Rewritten as assertions on organizer, calendar host list and email recipients.
+  - AC 5 collective: VERIFIABLE after naming the error code instead of a message.
+  - AC 6 host resolution: AMBIGUOUS — zero-host-rows behaviour "asserted in a test" with no expected result. Set to fail closed (Vikram decision, owner may override).
+  - AC 7 404s: VERIFIABLE after adding the personal-event and sub-team/org cases; smoke S4 demoted to post-deploy.
+  - AC 8 permalink: AMBIGUOUS — relied on smoke S3 only. Rewritten as a builder unit test; the builder is not located yet (scout reports absent), flagged for the coder.
+  - AC 9 editor 404: AMBIGUOUS — "cannot read" undefined, React #441 not testable. Rewritten with explicit viewer roles and expected permission flags.
+  - AC 10 logo: AMBIGUOUS — no type or size limits, no authz, "smoke shows the logo". Rewritten with magic-byte types, 512 KB cap (proposed), SVG rejected, ADMIN/OWNER only, schema regex.
+  - AC 11 carry items: AMBIGUOUS — "closed by the index or by the fallback" and "works or is removed". Rewritten to the approved decisions only; moved-method caller check added.
+**Scope Integrity**: Out of Scope present and now complete (added org host sync carry, username enforcement, logo migration, rate limiting, slots schema, M5 pbacProcedures risk). Criteria drift: the `findAssignAllEventTypesByTeamId` move was a carry in Approach only; now AC 11. Logo upload (C) had no PR; added PR5.
+**Missing Elements**:
+  - Dependencies: M3 is on `claude/kind-fermi-te1gkd`, not `main`; the plan now says so. Gates added: G1 duplicate-slug SQL plus lowercase slugify check (index is exact-match; approved A assumes lowercase), G2 username `team` shadowing check (B does not cover usernames), G3 `NEXT_PUBLIC_WEBAPP_URL`.
+  - Test specs: added permalink builder, teams.schema, team update handler, MEMBER FORBIDDEN, zero-host-rows cases; manual 375px and keyboard checks split out as non-gating.
+  - Design considerations: kept; team-public-view RTL now covers logo alt text and absent member section. Divya is not in the active backend profile, so the self-check stays.
+  - Security considerations: section added (public routes, visibility and enumeration, logo upload, reserved slugs, error responses, rate limiting accepted risk with 48h watch).
+  - Index note: Postgres NULL semantics explain why `@@unique([slug, parentId])` does not cover root teams; migration-only index, schema.prisma untouched.
+  - Scout reports named in the plan (`m4-scout-*.md`) are not in the scratchpad; the plan's "scouts confirmed" claims are now tests to run, not facts.
+  - Permalink builder and `getPublicEvent` signature not located by grep; coder to confirm first.
+**Milestone Sizing**: oversized — three milestones in one (public read path; booking correctness; hardening with migration and upload). Recommended split M4a (AC 1–8) and M4b (AC 9–11); owner decision. If kept whole, PR order is PR1 → PR2 → PR3, PR4 and PR5 independent.
+**Fundability Framing**: clear asset. Reworded to "teams go from configurable to bookable"; the "first time" claim removed as unverifiable.
+**Auto-Fixed**:
+  - Rewrote AC 1–11 with verify lines; smoke steps demoted to post-deploy evidence.
+  - Added AC 6 fail-closed rule, AC 10 upload limits and authz, AC 11 carry scope.
+  - Added Gates G1–G3 with SQL, Security Considerations section, Sizing section, PR5 (logo), expanded Out of Scope and Dependencies.
+  - Corrected `findAssignAllEventTypesByTeamId` source (HostRepository), `findBySlug` wording (new, not re-added), removed dead-ended "fallback" wording from A.
+**Escalated**: None — clear to start coding. Non-blocking owner calls: (1) split M4 into M4a/M4b (Sizing); (2) confirm Vikram defaults for zero-host rule (AC 6), logo limits (AC 10) and MEMBER permission mapping (AC 9). Gates G1 (slug case and duplicates), G2 (username `team`) and G3 (webapp URL) must pass before PR1 merge and PR3 deploy; G1 stops and goes to the owner if slugs are not lowercase.
