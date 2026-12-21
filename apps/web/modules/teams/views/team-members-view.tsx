@@ -89,6 +89,7 @@ export default function TeamMembersView({ teamId, viewerId, initialRole }: Props
                             date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
                               new Date(signup.expires)
                             ),
+                            interpolation: { escapeValue: false },
                           })}
                         </p>
                       </div>

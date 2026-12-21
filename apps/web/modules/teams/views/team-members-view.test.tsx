@@ -1,29 +1,50 @@
 import { MembershipRole } from "@calcom/prisma/enums";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import TeamMembersView from "./team-members-view";
 
 const VIEWER_ID = 1;
 
+type TestMember = {
+  id: number;
+  name: string;
+  email: string;
+  role: MembershipRole;
+  accepted: boolean;
+};
+
+type TestTeamData = {
+  role: MembershipRole;
+  team: { id: number; name: string };
+  members: TestMember[];
+  pendingSignups: { email: string; expires: string }[];
+};
+
 const mocks = vi.hoisted(() => ({
   leaveMutateAsync: vi.fn(),
   changeRoleError: null as { message: string } | null,
+  teamData: null as unknown,
 }));
 
-const teamData = {
-  role: MembershipRole.ADMIN as MembershipRole,
+const buildTeamData = (viewerRole: MembershipRole): TestTeamData => ({
+  role: viewerRole,
   team: { id: 7, name: "Acme" },
   members: [
     {
       id: VIEWER_ID,
       name: "Viewer",
       email: "viewer@example.com",
-      role: MembershipRole.ADMIN,
+      role: viewerRole,
       accepted: true,
     },
     { id: 2, name: "Other", email: "other@example.com", role: MembershipRole.MEMBER, accepted: true },
   ],
   pendingSignups: [],
+});
+
+const renderView = (viewerRole: MembershipRole) => {
+  mocks.teamData = buildTeamData(viewerRole);
+  return render(<TeamMembersView teamId={7} viewerId={VIEWER_ID} initialRole={viewerRole} />);
 };
 
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -47,7 +68,7 @@ vi.mock("@calcom/trpc/react", () => ({
     useUtils: () => ({ viewer: { teams: { get: { invalidate: vi.fn() }, list: { invalidate: vi.fn() } } } }),
     viewer: {
       teams: {
-        get: { useQuery: () => ({ data: teamData, isPending: false, error: null }) },
+        get: { useQuery: () => ({ data: mocks.teamData, isPending: false, error: null }) },
         changeMemberRole: {
           useMutation: () => ({
             mutate: vi.fn(),
@@ -69,8 +90,14 @@ vi.mock("@calcom/trpc/react", () => ({
 }));
 
 describe("TeamMembersView", () => {
+  beforeEach(() => {
+    mocks.leaveMutateAsync.mockReset();
+    mocks.changeRoleError = null;
+    mocks.teamData = null;
+  });
+
   it("shows no remove or role-change controls on the viewer's own row", () => {
-    render(<TeamMembersView teamId={7} viewerId={VIEWER_ID} initialRole={MembershipRole.ADMIN} />);
+    renderView(MembershipRole.ADMIN);
     const ownRow = screen.getByTestId(`member-row-${VIEWER_ID}`);
     expect(ownRow).toHaveTextContent("leave_team");
     expect(ownRow.querySelector('[data-testid="member-role-select"]')).toBeNull();
@@ -78,10 +105,8 @@ describe("TeamMembersView", () => {
   });
 
   it("shows a last-owner error inline inside the leave dialog and keeps it open", async () => {
-    teamData.role = MembershipRole.OWNER;
-    teamData.members[0].role = MembershipRole.OWNER;
     mocks.leaveMutateAsync.mockRejectedValue(new Error("You are the last owner"));
-    render(<TeamMembersView teamId={7} viewerId={VIEWER_ID} initialRole={MembershipRole.OWNER} />);
+    renderView(MembershipRole.OWNER);
 
     fireEvent.click(screen.getByRole("button", { name: "leave_team" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "leave_team" }));
@@ -92,12 +117,10 @@ describe("TeamMembersView", () => {
 
   it("shows a role-change error persistently on the affected row", () => {
     mocks.changeRoleError = { message: "Cannot demote the last owner" };
-    teamData.role = MembershipRole.OWNER;
-    render(<TeamMembersView teamId={7} viewerId={VIEWER_ID} initialRole={MembershipRole.OWNER} />);
+    renderView(MembershipRole.OWNER);
     expect(within(screen.getByTestId("member-row-2")).getByRole("alert")).toHaveTextContent(
       "Cannot demote the last owner"
     );
     expect(within(screen.getByTestId(`member-row-${VIEWER_ID}`)).queryByRole("alert")).toBeNull();
-    mocks.changeRoleError = null;
   });
 });
