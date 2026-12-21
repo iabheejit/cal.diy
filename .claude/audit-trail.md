@@ -166,3 +166,33 @@
 - Criteria rewritten to be testable (plan updated). Added AC0: every event-type permission check is a stub returning true, so any signed-in user can create/update team event types; real role checks are a prerequisite.
 - Flagged: Assignment tab stub lives in `EventTypeWebWrapper.tsx:48` (planned dir did not exist); dangling platform type import `EventTeamAssignmentTabCustomClassNames`; no host-write unit tests; `searchTeamMembers` returns emails to any member.
 - Recommended splitting into M3a/M3b. CTO decision: keep one milestone (owner asked end to end; no PR-size limit on this fork), built as four parallel file groups.
+
+### PM Audit — Milestone 3
+**Auditor**: Kavitha (Sr. TPM, 14yr)
+**Status**: DRIFTED
+**Criteria Scorecard** (checked at 820bd69; M3 targeted tests re-run in an isolated worktree: 145 pass across 13 files, including getLuckyUser and computeTeamData):
+  - AC0 real permissions: PASS for the five listed paths — util.test.ts covers MEMBER and non-member FORBIDDEN on eventType.update, ADMIN and OWNER pass, pending ADMIN denied; permissionUtils and teamAccessUseCase use TeamPermissionService. Caveat: stub PermissionCheckService still live in packages/features/eventtypes/lib/getEventTypesByViewer.ts and getPublicEvent.ts (event-type domain, not in the AC0 list), plus a listOtherTeamHandler stub in getActiveOnOptions.handler.ts.
+  - AC1 create dialog and handler: PASS — CreateEventTypeDialog.test covers team gating, required scheduling type, MANAGED never offered; create.handler.test covers MEMBER, non-member, pending invite, MANAGED, missing type.
+  - AC2 getUserEventGroups: PASS — getUserEventGroups.test (217) asserts personal + accepted teams only, pending excluded, create for ADMIN/OWNER only; EventGroupBuilder queries accepted:true.
+  - AC3 assignment tab: FAIL — scheduling type, assign-all, fixed/RR lists, picker exclusion, weights toggle all have RTL tests. Priority control has none: PriorityDialog is mocked to null in the test. Skipped stub added (ee18dbd).
+  - AC4 host persistence: FAIL on the strict contract — Collective forces fixed, assignAll expands server-side, MANAGED/null rejected, buildHostsWrite is pure and tested. But a repeated userId in submitted hosts is not deduped and would hit the unique constraint. UI picker cannot produce it; a direct API caller can. Skipped stub added (ee18dbd).
+  - AC5 getLuckyUser (19) and computeTeamData (9): PASS.
+**Scope Creep**: About 3h unplanned: rescheduleWithSameRoundRobinHost toggle and its test (~1h); revalidateEventTypesList() calls in NewTeamDialog, team-members-view and teams-listing-view (~1h); rate limit added to getUserEventGroups (~0.5h); removal of dangling ./add-members-switch/AddMembersWithSwitchPlatformWrapper export in packages/platform/atoms/package.json (~0.5h). Disclosed in the plan's Deviations section (ee18dbd).
+**Missed Deliverables**: AC3 priority RTL test; AC4 duplicate-host dedupe (server defect); stub PermissionCheckService on the event-type listing path (getEventTypesByViewer) means team profiles on the legacy getByViewer list come back readOnly. Downstream: M4 public team booking depends on correct host rows, so the duplicate defect should be closed before M4 starts. The main event-types page uses getUserEventGroups and is not affected.
+**Technical Debt Introduced**:
+  - Duplicate userId in host save causes a unique-constraint failure, not a clean 400 (med).
+  - Stub PermissionCheckService in getEventTypesByViewer.ts and getPublicEvent.ts; the plan's "13 files outside event-type paths" note is wrong for these two (med).
+  - listOtherTeamHandler stub returns [] in getActiveOnOptions (low).
+  - Unused i18n key team_event_type_requires_rr_or_collective in common.json; server message is an English literal (low).
+  - Update handler loads every team member with their eventTypes slugs on each save, O(members x eventTypes) (med at team scale).
+  - Create handler skips the team permission check for system ADMIN by design (low, intended).
+  - hostGroups transaction runs outside the main update, so a failure can leave partial state (low, pre-existing).
+**Demo/Report Readiness**: Yes for a funder demo of creating a team round-robin or collective event and choosing hosts, as long as the demo avoids the legacy getByViewer bulk list (team profiles show read-only there) and does not script a raw duplicate-host API call. Not yet for claiming the M3 contract is complete: the priority control and the duplicate-host defect are open, and the plan's stub disclosure was inaccurate.
+**Auto-Fixed**: Branch `audit/fix-kavitha-m3` from 820bd69, commit ee18dbd (not pushed). Added two skipped stubs with stated assertions (priority RTL in EventTeamAssignmentTab.test.tsx; duplicate-userId write in buildHostsWrite.test.ts). Appended a Deviations section to .claude/plans/milestone-3-team-event-types.md. No source behaviour changed.
+**Escalated**:
+  1. Owner: close the duplicate-userId defect before M4 (fix in buildHostsWrite or the update handler, unskip the stub).
+  2. Owner: decide whether to replace the stub PermissionCheckService in packages/features/eventtypes/lib/getEventTypesByViewer.ts and getPublicEvent.ts with TeamPermissionService in M3 or M4, and whether listOtherTeamHandler gets real data.
+  3. Owner: accept or revert the unplanned items (about 3h, listed above).
+  4. Owner: remove the unused i18n key team_event_type_requires_rr_or_collective (common.json not edited in this audit).
+  5. Owner: the M3 plan's "13 files outside event-type paths" disclosure was wrong. Corrected in the plan's Deviations section.
+**Next Session Should Start With**: Fix the duplicate-userId dedupe in buildHostsWrite and unskip its stub. Then write the priority RTL test by unmocking PriorityDialog in EventTeamAssignmentTab.test.tsx and unskip that stub. Then replace the stub PermissionCheckService in getEventTypesByViewer.ts with getTeamPermissionService and rerun the eventtypes and getByViewer tests. Re-audit M3 before starting M4.
