@@ -69,6 +69,8 @@ function FieldError({ message }: { message?: string }) {
   );
 }
 
+const RENDERED_FIELDS = ["name", "slug", "bio", "logoUrl", "brandColor", "darkBrandColor"] as const;
+
 export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolean }) {
   const { t } = useLocale();
   const utils = trpc.useUtils();
@@ -117,8 +119,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
   const fieldErrors = getZodFieldErrors(update.error?.data);
   const serverError = (field: string) => fieldErrors[field]?.[0];
   // Errors on fields this form does not render would otherwise vanish, so they keep the generic message visible.
-  const renderedFields = ["name", "slug", "bio", "logoUrl", "brandColor", "darkBrandColor"];
-  const hasRenderedFieldErrors = renderedFields.some((field) => fieldErrors[field]?.length);
+  const hasRenderedFieldErrors = RENDERED_FIELDS.some((field) => fieldErrors[field]?.length);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();

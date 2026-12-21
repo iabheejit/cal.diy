@@ -1,5 +1,5 @@
 import { MembershipRole } from "@calcom/prisma/enums";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InviteMemberForm } from "./InviteMemberForm";
 
@@ -67,7 +67,9 @@ describe("InviteMemberForm", () => {
     render(<InviteMemberForm teamId={7} actorRole={MembershipRole.OWNER} />);
     fireEvent.change(screen.getByLabelText("email"), { target: { value: "o'brien@example.com" } });
 
-    await (mocks.latestOptions as InviteOptions).onSuccess({ status });
+    await act(async () => {
+      await (mocks.latestOptions as InviteOptions).onSuccess({ status });
+    });
 
     expect(mocks.showToast).toHaveBeenCalledWith(`${key}:o'brien@example.com`, "success");
     expect(mocks.invalidate).toHaveBeenCalledWith({ teamId: 7 });

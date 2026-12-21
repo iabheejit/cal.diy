@@ -7,15 +7,21 @@ const memberUserId = z.number().int().positive().max(MAX_POSTGRES_INT);
 
 const weekDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
-// Intl accepts offsets ("+05:00") and any casing ("europe/london"), but only canonical names
-// round-trip through resolvedOptions, so that is what we store.
+// Intl accepts offsets ("+05:00") and any casing ("europe/london"), so those are rejected. An exact
+// round-trip through resolvedOptions is too strict: ICU maps current names back to legacy aliases
+// (Asia/Kolkata -> Asia/Calcutta), so a name that resolves to a different zone is accepted as long
+// as it is cased the IANA way.
+const ianaSegments = /^[A-Z][A-Za-z0-9_+-]*(\/[A-Z][A-Za-z0-9_+-]*)*$/;
 const isIanaTimeZone = (value: string) => {
   if (value.startsWith("+") || value.startsWith("-")) return false;
+  let resolved: string;
   try {
-    return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone === value;
+    resolved = new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone;
   } catch {
     return false;
   }
+  if (resolved.toLowerCase() === value.toLowerCase()) return resolved === value;
+  return ianaSegments.test(value);
 };
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Colour must be a hex value like #1a2b3c");
 // z.string().url() accepts javascript: and data: URLs, and the logo is rendered as an <img src>.

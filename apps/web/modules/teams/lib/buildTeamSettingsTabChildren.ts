@@ -1,4 +1,4 @@
-import type { VerticalTabItemProps } from "@calcom/ui/components/navigation";
+import type { VerticalTabItemProps } from "@calcom/ui/components/navigation/tabs/VerticalTabItem";
 
 export const TEAMS_SETTINGS_HREF = "/settings/teams";
 

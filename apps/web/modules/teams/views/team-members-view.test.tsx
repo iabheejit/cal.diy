@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   leaveMutateAsync: vi.fn(),
   changeRoleError: null as { message: string } | null,
   teamData: null as unknown,
+  t: vi.fn((key: string) => key),
 }));
 
 const buildTeamData = (viewerRole: MembershipRole): TestTeamData => ({
@@ -55,7 +56,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useParams: () => ({}),
 }));
 vi.mock("@calcom/lib/hooks/useLocale", () => ({
-  useLocale: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
+  useLocale: () => ({ t: mocks.t, i18n: { language: "en" } }),
 }));
 vi.mock("@calcom/ui/components/toast", () => ({ showToast: vi.fn() }));
 vi.mock("@calcom/features/settings/appDir/SettingsHeader", () => ({
@@ -94,6 +95,19 @@ describe("TeamMembersView", () => {
     mocks.leaveMutateAsync.mockReset();
     mocks.changeRoleError = null;
     mocks.teamData = null;
+    mocks.t.mockClear();
+  });
+
+  it("renders the invite expiry date without HTML-escaping it", () => {
+    mocks.teamData = {
+      ...buildTeamData(MembershipRole.ADMIN),
+      pendingSignups: [{ email: "new@example.com", expires: "2027-01-05T00:00:00.000Z" }],
+    };
+    render(<TeamMembersView teamId={7} viewerId={VIEWER_ID} initialRole={MembershipRole.ADMIN} />);
+    expect(mocks.t).toHaveBeenCalledWith(
+      "invite_expires_on",
+      expect.objectContaining({ interpolation: { escapeValue: false } })
+    );
   });
 
   it("shows no remove or role-change controls on the viewer's own row", () => {

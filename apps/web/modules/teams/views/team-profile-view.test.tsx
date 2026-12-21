@@ -141,12 +141,9 @@ describe("TeamProfileForm", () => {
       data: { zodError: { fieldErrors: { brandColor: ["Invalid colour"] } } },
     };
     render(<TeamProfileForm team={team} canEdit />);
-    const brandColorField = screen.getByLabelText("brand_color").closest("[data-testid='field-brandColor']");
-    expect(brandColorField).not.toBeNull();
-    expect(within(brandColorField as HTMLElement).getByText("Invalid colour")).toBeInTheDocument();
-    const darkField = screen
-      .getByLabelText("dark_brand_color")
-      .closest("[data-testid='field-darkBrandColor']") as HTMLElement;
+    const brandColorField = screen.getByTestId("field-brandColor");
+    expect(within(brandColorField).getByText("Invalid colour")).toBeInTheDocument();
+    const darkField = screen.getByTestId("field-darkBrandColor");
     expect(within(darkField).queryByText("Invalid colour")).not.toBeInTheDocument();
     expect(screen.queryByText("Invalid input")).not.toBeInTheDocument();
   });
