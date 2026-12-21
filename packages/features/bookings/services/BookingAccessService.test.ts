@@ -1,3 +1,4 @@
+import { TeamPermissionService } from "@calcom/features/teams/services/TeamPermissionService";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import type { PrismaClient } from "@calcom/prisma";
 import { MembershipRole } from "@calcom/prisma/enums";
@@ -7,14 +8,31 @@ import { BookingAccessService } from "./BookingAccessService";
 
 vi.mock("../repositories/BookingRepository");
 vi.mock("@calcom/features/users/repositories/UserRepository");
+vi.mock("@calcom/features/teams/di/TeamPermissionService.container", () => ({
+  getTeamPermissionService: vi.fn(),
+}));
 
 vi.mock("@calcom/prisma", () => ({
   default: {},
   prisma: {},
 }));
 
+type FakeMembership = { userId: number; teamId: number; role: MembershipRole; accepted: boolean };
+
+// Mirrors the real repository contract: only accepted memberships are ever returned.
+const buildPermissionService = (memberships: FakeMembership[]) =>
+  new TeamPermissionService({
+    membershipRepository: {
+      findAcceptedRoleByUserIdAndTeamId: async ({ userId, teamId }) =>
+        memberships.find((m) => m.userId === userId && m.teamId === teamId && m.accepted)?.role ?? null,
+      findAcceptedTeamRolesByUserId: async ({ userId }) =>
+        memberships
+          .filter((m) => m.userId === userId && m.accepted)
+          .map(({ teamId, role }) => ({ teamId, role })),
+    },
+  });
+
 describe("BookingAccessService", () => {
-  let service: BookingAccessService;
   let mockPrismaClient: PrismaClient;
   let mockBookingRepo: {
     findByUidIncludeEventType: ReturnType<typeof vi.fn>;
@@ -22,9 +40,9 @@ describe("BookingAccessService", () => {
   let mockUserRepo: {
     getUserOrganizationAndTeams: ReturnType<typeof vi.fn>;
   };
-  let mockPermissionCheckService: {
-    checkPermission: ReturnType<typeof vi.fn>;
-  };
+
+  const buildService = (memberships: FakeMembership[] = []) =>
+    new BookingAccessService(mockPrismaClient, buildPermissionService(memberships));
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -39,20 +57,12 @@ describe("BookingAccessService", () => {
       getUserOrganizationAndTeams: vi.fn(),
     };
 
-    mockPermissionCheckService = {
-      checkPermission: vi.fn(),
-    };
-
     vi.mocked(BookingRepository).mockImplementation(function () {
-      return mockBookingRepo as any;
+      return mockBookingRepo as unknown as BookingRepository;
     });
     vi.mocked(UserRepository).mockImplementation(function () {
-      return mockUserRepo as any;
+      return mockUserRepo as unknown as UserRepository;
     });
-
-    service = new BookingAccessService(mockPrismaClient);
-
-    (service as any).permissionCheckService = mockPermissionCheckService;
   });
 
   describe("doesUserIdHaveAccessToBooking", () => {
@@ -66,7 +76,7 @@ describe("BookingAccessService", () => {
 
         mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
 
-        const result = await service.doesUserIdHaveAccessToBooking({
+        const result = await buildService().doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
@@ -87,7 +97,7 @@ describe("BookingAccessService", () => {
         mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
         mockUserRepo.getUserOrganizationAndTeams.mockResolvedValue(null);
 
-        const result = await service.doesUserIdHaveAccessToBooking({
+        const result = await buildService().doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
@@ -113,7 +123,7 @@ describe("BookingAccessService", () => {
 
         mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
 
-        const result = await service.doesUserIdHaveAccessToBooking({
+        const result = await buildService().doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
@@ -137,7 +147,7 @@ describe("BookingAccessService", () => {
 
         mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
 
-        const result = await service.doesUserIdHaveAccessToBooking({
+        const result = await buildService().doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
@@ -159,7 +169,7 @@ describe("BookingAccessService", () => {
         mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
         mockUserRepo.getUserOrganizationAndTeams.mockResolvedValue(null);
 
-        const result = await service.doesUserIdHaveAccessToBooking({
+        const result = await buildService().doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
@@ -169,51 +179,65 @@ describe("BookingAccessService", () => {
     });
 
     describe("Case 3: Team Event Access", () => {
-      it("should return true when user has booking.readTeamBookings permission", async () => {
-        const mockBooking = {
-          userId: 456,
-          eventType: {
-            teamId: 100,
-          },
-          attendees: [],
-        };
-
-        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
-        mockPermissionCheckService.checkPermission.mockResolvedValue(true);
-
-        const result = await service.doesUserIdHaveAccessToBooking({
+      const teamBooking = { userId: 456, eventType: { teamId: 100 }, attendees: [] };
+      const check = (memberships: FakeMembership[]) =>
+        buildService(memberships).doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
 
-        expect(result).toBe(true);
-        expect(mockPermissionCheckService.checkPermission).toHaveBeenCalledWith({
-          userId: 123,
-          teamId: 100,
-          permission: "booking.readTeamBookings",
-          fallbackRoles: [MembershipRole.OWNER, MembershipRole.ADMIN],
-        });
+      beforeEach(() => {
+        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(teamBooking);
       });
 
-      it("should return false when user lacks booking.readTeamBookings permission", async () => {
-        const mockBooking = {
-          userId: 456,
-          eventType: {
-            teamId: 100,
-          },
-          attendees: [],
-        };
+      it("denies a user who is not a member of the team", async () => {
+        expect(await check([])).toBe(false);
+      });
 
-        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
-        mockPermissionCheckService.checkPermission.mockResolvedValue(false);
+      it("denies an admin of a different team", async () => {
+        expect(await check([{ userId: 123, teamId: 999, role: MembershipRole.ADMIN, accepted: true }])).toBe(
+          false
+        );
+      });
 
-        const result = await service.doesUserIdHaveAccessToBooking({
+      it("denies a plain MEMBER of the team", async () => {
+        expect(await check([{ userId: 123, teamId: 100, role: MembershipRole.MEMBER, accepted: true }])).toBe(
+          false
+        );
+      });
+
+      it("denies an ADMIN whose invite is still pending", async () => {
+        expect(await check([{ userId: 123, teamId: 100, role: MembershipRole.ADMIN, accepted: false }])).toBe(
+          false
+        );
+      });
+
+      it("allows an accepted ADMIN", async () => {
+        expect(await check([{ userId: 123, teamId: 100, role: MembershipRole.ADMIN, accepted: true }])).toBe(
+          true
+        );
+      });
+
+      it("allows an accepted OWNER", async () => {
+        expect(await check([{ userId: 123, teamId: 100, role: MembershipRole.OWNER, accepted: true }])).toBe(
+          true
+        );
+      });
+
+      it("still allows the booking organizer without any membership", async () => {
+        expect(
+          await buildService().doesUserIdHaveAccessToBooking({ userId: 456, bookingUid: "test-booking-uid" })
+        ).toBe(true);
+      });
+
+      it("asks for booking.readTeamBookings restricted to OWNER and ADMIN", async () => {
+        const permissionService = buildPermissionService([]);
+        const spy = vi.spyOn(permissionService, "checkPermission");
+        await new BookingAccessService(mockPrismaClient, permissionService).doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
-
-        expect(result).toBe(false);
-        expect(mockPermissionCheckService.checkPermission).toHaveBeenCalledWith({
+        expect(spy).toHaveBeenCalledWith({
           userId: 123,
           teamId: 100,
           permission: "booking.readTeamBookings",
@@ -223,124 +247,73 @@ describe("BookingAccessService", () => {
     });
 
     describe("Case 4: Org Admin Access (Personal Bookings)", () => {
-      it("should return true when user has booking.readOrgBookings permission", async () => {
-        const mockBooking = {
+      beforeEach(() => {
+        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue({
           userId: 456,
           eventType: null,
           attendees: [],
-        };
-
-        const mockBookingOwner = {
-          organizationId: 200,
-          teams: [],
-        };
-
-        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
-        mockUserRepo.getUserOrganizationAndTeams.mockResolvedValue(mockBookingOwner);
-        mockPermissionCheckService.checkPermission.mockResolvedValue(true);
-
-        const result = await service.doesUserIdHaveAccessToBooking({
-          userId: 123,
-          bookingUid: "test-booking-uid",
         });
-
-        expect(result).toBe(true);
-        expect(mockPermissionCheckService.checkPermission).toHaveBeenCalledWith({
-          userId: 123,
-          teamId: 200,
-          permission: "booking.readOrgBookings",
-          fallbackRoles: [MembershipRole.OWNER, MembershipRole.ADMIN],
-        });
+        mockUserRepo.getUserOrganizationAndTeams.mockResolvedValue({ organizationId: 200, teams: [] });
       });
 
-      it("should return false when user lacks booking.readOrgBookings permission", async () => {
-        const mockBooking = {
-          userId: 456,
-          eventType: null,
-          attendees: [],
-        };
+      it("allows an accepted admin of the organizer's organization", async () => {
+        const result = await buildService([
+          { userId: 123, teamId: 200, role: MembershipRole.ADMIN, accepted: true },
+        ]).doesUserIdHaveAccessToBooking({ userId: 123, bookingUid: "test-booking-uid" });
+        expect(result).toBe(true);
+      });
 
-        const mockBookingOwner = {
-          organizationId: 200,
-          teams: [],
-        };
-
-        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
-        mockUserRepo.getUserOrganizationAndTeams.mockResolvedValue(mockBookingOwner);
-        mockPermissionCheckService.checkPermission.mockResolvedValue(false);
-
-        const result = await service.doesUserIdHaveAccessToBooking({
+      it("denies a user outside the organization", async () => {
+        const result = await buildService().doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
-
         expect(result).toBe(false);
       });
     });
 
     describe("Case 5: Team Admin Access (Personal Bookings)", () => {
-      it("should return true when user has booking.readTeamBookings on ANY team", async () => {
-        const mockBooking = {
-          userId: 456,
-          eventType: null,
-          attendees: [],
-        };
-
-        const mockBookingOwner = {
-          organizationId: null,
-          teams: [{ teamId: 300 }, { teamId: 400 }],
-        };
-
-        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
-        mockUserRepo.getUserOrganizationAndTeams.mockResolvedValue(mockBookingOwner);
-        mockPermissionCheckService.checkPermission
-          .mockResolvedValueOnce(false) // Team 300 - no permission
-          .mockResolvedValueOnce(true); // Team 400 - has permission
-
-        const result = await service.doesUserIdHaveAccessToBooking({
+      const personalBooking = { userId: 456, eventType: null, attendees: [] };
+      const check = (memberships: FakeMembership[]) =>
+        buildService(memberships).doesUserIdHaveAccessToBooking({
           userId: 123,
           bookingUid: "test-booking-uid",
         });
 
-        expect(result).toBe(true);
-        expect(mockPermissionCheckService.checkPermission).toHaveBeenCalledTimes(2);
-        expect(mockPermissionCheckService.checkPermission).toHaveBeenNthCalledWith(1, {
-          userId: 123,
-          teamId: 300,
-          permission: "booking.readTeamBookings",
-          fallbackRoles: [MembershipRole.OWNER, MembershipRole.ADMIN],
-        });
-        expect(mockPermissionCheckService.checkPermission).toHaveBeenNthCalledWith(2, {
-          userId: 123,
-          teamId: 400,
-          permission: "booking.readTeamBookings",
-          fallbackRoles: [MembershipRole.OWNER, MembershipRole.ADMIN],
+      beforeEach(() => {
+        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(personalBooking);
+        mockUserRepo.getUserOrganizationAndTeams.mockResolvedValue({
+          organizationId: null,
+          teams: [{ teamId: 300 }, { teamId: 400 }],
         });
       });
 
-      it("should return false when user lacks permission on all teams", async () => {
-        const mockBooking = {
-          userId: 456,
-          eventType: null,
-          attendees: [],
-        };
+      it("allows an admin of a team the organizer belongs to", async () => {
+        expect(await check([{ userId: 123, teamId: 400, role: MembershipRole.ADMIN, accepted: true }])).toBe(
+          true
+        );
+      });
 
-        const mockBookingOwner = {
-          organizationId: null,
-          teams: [{ teamId: 300 }, { teamId: 400 }],
-        };
+      it("denies an admin of a team the organizer does not belong to", async () => {
+        expect(await check([{ userId: 123, teamId: 999, role: MembershipRole.ADMIN, accepted: true }])).toBe(
+          false
+        );
+      });
 
-        mockBookingRepo.findByUidIncludeEventType.mockResolvedValue(mockBooking);
-        mockUserRepo.getUserOrganizationAndTeams.mockResolvedValue(mockBookingOwner);
-        mockPermissionCheckService.checkPermission.mockResolvedValue(false);
+      it("denies a plain MEMBER of the organizer's team", async () => {
+        expect(await check([{ userId: 123, teamId: 300, role: MembershipRole.MEMBER, accepted: true }])).toBe(
+          false
+        );
+      });
 
-        const result = await service.doesUserIdHaveAccessToBooking({
-          userId: 123,
-          bookingUid: "test-booking-uid",
-        });
+      it("denies a user with no memberships", async () => {
+        expect(await check([])).toBe(false);
+      });
 
-        expect(result).toBe(false);
-        expect(mockPermissionCheckService.checkPermission).toHaveBeenCalledTimes(2);
+      it("denies an admin whose invite is still pending", async () => {
+        expect(await check([{ userId: 123, teamId: 300, role: MembershipRole.ADMIN, accepted: false }])).toBe(
+          false
+        );
       });
     });
   });
