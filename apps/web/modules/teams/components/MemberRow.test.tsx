@@ -1,5 +1,5 @@
 import { MembershipRole } from "@calcom/prisma/enums";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MemberRow, type TeamMember } from "./MemberRow";
 
@@ -61,10 +61,20 @@ describe("MemberRow", () => {
   });
 
   it("removes only after confirmation", () => {
-    const { onRemove } = renderRow(OWNER, { role: MEMBER });
+    const { onRemove, onLeave } = renderRow(OWNER, { role: MEMBER });
     fireEvent.click(screen.getByLabelText("remove_member"));
     expect(onRemove).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByText("remove_member").at(-1) as HTMLElement);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "remove_member" }));
     expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it("leaves only after confirmation when the viewer leaves", () => {
+    const { onLeave, onRemove } = renderRow(MEMBER, { role: MEMBER }, true);
+    fireEvent.click(screen.getByRole("button", { name: "leave_team" }));
+    expect(onLeave).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "leave_team" }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onRemove).not.toHaveBeenCalled();
   });
 });
