@@ -1,4 +1,8 @@
-const SERVER_ERROR_KEYS = ["team_event_type_requires_rr_or_collective", "host_not_team_member"] as const;
+const SERVER_ERROR_KEYS = [
+  "team_event_type_requires_rr_or_collective",
+  "host_not_team_member",
+  "event_type_owner_cannot_change",
+] as const;
 
 export type ServerErrorKey = (typeof SERVER_ERROR_KEYS)[number];
 

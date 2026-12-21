@@ -70,8 +70,9 @@ const makeRawEventType = ({ team, viewerRole }: { team: boolean; viewerRole?: Me
         id: 10,
         parentId: null,
         members: [
-          { role: viewerRole, accepted: true, user: makeUser(VIEWER_ID) },
+          // Another OWNER comes first so the role must come from the viewer's own row, not members[0].
           { role: MembershipRole.OWNER, accepted: true, user: makeUser(2) },
+          { role: viewerRole, accepted: true, user: makeUser(VIEWER_ID) },
         ],
       }
     : null,

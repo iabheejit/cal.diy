@@ -40,8 +40,9 @@ export const useCreateEventType = (
       }
 
       if (err.data?.code === "BAD_REQUEST") {
-        const serverErrorKey = getServerErrorKey(err.message);
-        if (!err.message || err.message === err.data.code) {
+        const trimmedMessage = err.message?.trim();
+        const serverErrorKey = trimmedMessage ? getServerErrorKey(trimmedMessage) : null;
+        if (!trimmedMessage || trimmedMessage === err.data.code) {
           error = `${err.data.code}: ${t("unexpected_error_try_again")}`;
         } else if (serverErrorKey) {
           error = `${err.data.code}: ${t(serverErrorKey)}`;

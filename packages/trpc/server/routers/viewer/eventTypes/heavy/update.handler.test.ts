@@ -268,7 +268,7 @@ describe("update.handler ownership immutability", () => {
   it("never writes ownership fields and validates hosts against the stored team", async () => {
     const { promise, update } = attempt(
       { teamId: 3, schedulingType: "ROUND_ROBIN" },
-      { teamId: 3, userId: 42, profileId: 9, parentId: 11, scheduleId: undefined, hosts: [{ userId: 1 }] }
+      { teamId: 3, userId: 42, profileId: 9, parentId: 11, hosts: [{ userId: 1 }] }
     );
     await promise;
 
@@ -421,6 +421,46 @@ describe("update.handler host resource ownership", () => {
     const data = update.mock.calls[0][0].data;
     expect(data.instantMeetingSchedule).toEqual({ connect: { id: 4 } });
     expect(data).not.toHaveProperty("instantMeetingScheduleId");
+  });
+
+  it.each([
+    ["owned schedule + foreign scheduleId", { schedule: 4, scheduleId: 12 }],
+    ["foreign schedule + owned scheduleId", { schedule: 12, scheduleId: 4 }],
+    [
+      "owned instantMeetingSchedule + foreign scalar",
+      { instantMeetingSchedule: 4, instantMeetingScheduleId: 12 },
+    ],
+  ])("rejects a mixed pair (%s) because every spelling is checked", async (_name, input) => {
+    const { ctx, update } = buildOwnershipCtx({ ownedScheduleIds: [4] });
+
+    await expect(
+      updateHandler({ ctx, input: { id: 5, ...input } } as unknown as Parameters<typeof updateHandler>[0])
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("disconnects only the event schedule for scheduleId: null", async () => {
+    const { ctx, update } = buildOwnershipCtx({});
+
+    await updateHandler({
+      ctx,
+      input: { id: 5, scheduleId: null },
+    } as unknown as Parameters<typeof updateHandler>[0]);
+
+    const data = update.mock.calls[0][0].data;
+    expect(data.schedule).toEqual({ disconnect: true });
+    expect(data).not.toHaveProperty("instantMeetingSchedule");
+  });
+
+  it("disconnects the instant meeting schedule for instantMeetingScheduleId: null", async () => {
+    const { ctx, update } = buildOwnershipCtx({});
+
+    await updateHandler({
+      ctx,
+      input: { id: 5, instantMeetingScheduleId: null },
+    } as unknown as Parameters<typeof updateHandler>[0]);
+
+    expect(update.mock.calls[0][0].data.instantMeetingSchedule).toEqual({ disconnect: true });
   });
 
   it("connects an owned relation-path schedule", async () => {

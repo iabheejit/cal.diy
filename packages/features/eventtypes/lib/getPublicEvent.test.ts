@@ -116,6 +116,16 @@ describe("getPublicEvent private team masking", () => {
   it("returns no users or hosts to an anonymous viewer of a private team", async () => {
     const result = await fetchEvent(makeEvent({ isPrivate: true }), undefined);
     expect(result?.users).toEqual([]);
+    expect(result?.subsetOfUsers).toEqual([]);
+    expect(result?.hosts).toEqual([]);
+    expect(result?.subsetOfHosts).toEqual([]);
+    expect(mocks.membershipLookups).toEqual([]);
+  });
+
+  it("returns no users or hosts to a pending (unaccepted) member of a private team", async () => {
+    mocks.memberships.set(`4:${TEAM_ID}`, { role: MembershipRole.ADMIN, accepted: false });
+    const result = await fetchEvent(makeEvent({ isPrivate: true }), 4);
+    expect(result?.users).toEqual([]);
     expect(result?.hosts).toEqual([]);
     expect(result?.subsetOfHosts).toEqual([]);
   });

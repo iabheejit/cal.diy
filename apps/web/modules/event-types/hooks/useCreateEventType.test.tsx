@@ -57,6 +57,7 @@ describe("useCreateEventType error mapping", () => {
   it("falls back to a generic message when a bad request has no usable message", () => {
     expect(fail("", "BAD_REQUEST")).toBe("BAD_REQUEST: t:unexpected_error_try_again");
     expect(fail("BAD_REQUEST", "BAD_REQUEST")).toBe("BAD_REQUEST: t:unexpected_error_try_again");
+    expect(fail("   ", "BAD_REQUEST")).toBe("BAD_REQUEST: t:unexpected_error_try_again");
   });
 
   it("maps FORBIDDEN and UNAUTHORIZED to the unauthorized-create message", () => {

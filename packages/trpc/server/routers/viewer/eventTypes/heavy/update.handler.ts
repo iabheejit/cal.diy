@@ -426,7 +426,7 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
 
   if (effectiveInstantMeetingSchedule) {
     data.instantMeetingSchedule = { connect: { id: effectiveInstantMeetingSchedule } };
-  } else if (effectiveSchedule === null || effectiveInstantMeetingSchedule === null) {
+  } else if (schedule === null || effectiveInstantMeetingSchedule === null) {
     data.instantMeetingSchedule = { disconnect: true };
   }
 

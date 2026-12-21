@@ -7,6 +7,7 @@ describe("getServerErrorKey", () => {
       "team_event_type_requires_rr_or_collective"
     );
     expect(getServerErrorKey("host_not_team_member")).toBe("host_not_team_member");
+    expect(getServerErrorKey("event_type_owner_cannot_change")).toBe("event_type_owner_cannot_change");
   });
 
   it("returns null for anything else", () => {
