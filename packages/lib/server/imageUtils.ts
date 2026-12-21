@@ -37,7 +37,11 @@ export const convertSvgToPng = async (data: string) => {
   return data;
 };
 
-export const convertImageToPng = async (buffer: Buffer): Promise<Buffer> => sharp(buffer).png().toBuffer();
+// A 512 KB upload can declare a huge canvas; cap decoded pixels well below sharp's ~268 MP default.
+const LOGO_MAX_INPUT_PIXELS = 25_000_000;
+
+export const convertImageToPng = async (buffer: Buffer): Promise<Buffer> =>
+  sharp(buffer, { limitInputPixels: LOGO_MAX_INPUT_PIXELS }).png().toBuffer();
 
 /**
  * Detect content type from image buffer.
