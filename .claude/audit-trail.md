@@ -141,3 +141,19 @@
 
 ### Independent Review — Milestone 2 (Opus, 3 lenses + adversarial verify)
 - 14 findings, 13 confirmed, 1 refuted (sentinel — already fixed by Arjun). Confirmed: profile slug state/normalisation and silent empty slug; Zod field messages hidden by errorFormatter; no client validation for colours/logo; sidebar translating team names (twice, incl. VerticalTabItem); HTML-escaped interpolation of names; unlabelled role Selects; remove/leave dialog closes before server error; no Pending-invites empty state; expired invite tokens listed; team id > INT4 → 500. All taken into the M2 fix pass.
+
+### CTO Consolidated — Milestone 2
+**Date**: 2026-12-21 | **Verdict**: COMPLETE with tracked debt
+- Five audits + an independent Opus review (13/14 findings confirmed) merged; then two Sonnet-implement / Opus-review fix rounds, all merged into `claude/kind-fermi-te1gkd`.
+- Verified at close: 116 tests pass across teams/membership/trpc/ui-navigation (0 skipped — both Kavitha stubs now live); `apps/web` tsc 0 errors after `packages/trpc` build; Biome 0 errors.
+- **Fixed in the fix pass**:
+  - Backend: role-only page gate (`getViewerRole`), single `findById` per call, lean ordered member query (`findByTeamIdIncludeUser`), `pendingInvites` narrowed to `{id,name,slug,logoUrl,role}`, expired invite tokens hidden, ids capped at INT4 (`packages/lib/postgresInt.ts`), weekStart enum / theme pattern / timeZone normalised to the ICU-resolved name (fixes casing, matches the app pickers; offsets rejected).
+  - Profile: slugify on input, empty slug blocked only when changed, server field errors shown inline per field, client hex/https checks on changed values, partial update payload, delete error restored in DangerZone.
+  - Members: unescaped interpolation for names/emails/dates, labelled role selects, confirm dialog stays open with inline error, persistent inline role-change error, always-visible Pending invites with empty state (C1, C3 closed).
+  - Sidebar: team names rendered verbatim (`skipTranslation`) via tested `buildTeamSettingsTabChildren`.
+- **Rejected**: removing `/api/trpc/teams` (Kavitha P2) — client routing depends on the mount, same pattern as every viewer sub-router.
+- **Accepted deviation**: client validation runs only on changed values so a legacy stored value cannot block an unrelated edit.
+- **Carry to M3**: transactional last-owner check; calcomSignupHandler token/email binding; invite role preserved on signup; inviterName escaping in invite email; DTOs in `packages/lib/dto`; consistent mutation returns; expired-token cleanup; coverage toward 80% (NewTeamDialog, sidebar wiring render test).
+- **Carry to M4**: unique slug index (schema change, owner approval) + `findBySlug`; reserved slug list; CSP img-src for logos.
+- **Carry to M5**: SMTP on Railway; first backup + restore test; green CI before merging to main; sidebar `staleTime`.
+- **Owner decisions**: Fox OS auto-update hook (pin/vendor/accept); SMTP credentials; `UNKEY_ROOT_KEY` on Railway (rate limits fail open without it); invite status account enumeration vs plan AC3; slug index schema change; merge to `main` to deploy. Divya (UX) not in the backend team profile — consider adding for M4/M5.

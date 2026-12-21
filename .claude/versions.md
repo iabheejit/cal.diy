@@ -4,3 +4,4 @@
 <!-- v{major}.{minor}.{patch}: major=milestone, minor=progress, patch=fix -->
 | v0.0.0 | 2026-12-21 | — | Baseline: upstream Cal.diy fork, deployed to Railway | — |
 | v1.0.0 | 2026-12-21 | M1 | Teams backend: TeamService, repositories, viewer.teams tRPC, role rules; audit fixes (org scope, invite rate limit, token-email binding, health route) | packages/features/teams, packages/trpc/.../teams, selfHostedHandler, scripts/start.sh |
+| v2.0.0 | 2026-12-21 | M2 | Team management UI: /teams listing + pending invites, team profile and members settings, nav + settings sidebar; audit fix pass (lean queries, input validation, inline errors, a11y) | apps/web/modules/teams, apps/web/app/.../teams, packages/features/teams, packages/trpc/.../teams, packages/ui VerticalTabItem, common.json |

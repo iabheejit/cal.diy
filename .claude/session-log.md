@@ -28,3 +28,9 @@
 - M2 audits merged (Arjun, Priya, Kavitha, Sanjay) at 51feec7; audit sections + independent review appended to audit-trail (ed1a26a).
 - Fix-pass workflow (backend/profile/members/sidebar, Sonnet implement + Opus review) running on branches fix/m2-*.
 **Resume**: <!-- RESUME: merge fix/m2-* branches, add reported i18n keys above sentinel, run tests/trpc build/web tsc, write M2 CTO Consolidated, close M2 (v2.0.0) -->
+
+## 2026-12-21 | Milestone 2 | COMPLETED (v2.0.0)
+- Audits (5) + independent Opus review → two Sonnet-implement/Opus-review fix rounds, all merged.
+- Close checks: 116 tests pass (0 skipped), apps/web tsc 0 errors, Biome 0 errors.
+- Owner decisions and M3–M5 carries listed in the M2 CTO Consolidated.
+**Resume**: <!-- RESUME: owner decisions pending; next is /mr-fox-plan-review for M3 (team event types) -->

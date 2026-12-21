@@ -74,18 +74,23 @@ describe("teams schemas", () => {
     expect(parse({ theme: null }).success).toBe(true);
     expect(parse({ theme: "Dark!" }).success).toBe(false);
     expect(parse({ theme: "a".repeat(21) }).success).toBe(false);
-    expect(parse({ timeZone: "Europe/London" }).success).toBe(true);
-    expect(parse({ timeZone: "UTC" }).success).toBe(true);
-    expect(parse({ timeZone: "America/New_York" }).success).toBe(true);
-    expect(parse({ timeZone: "Asia/Kolkata" }).success).toBe(true);
-    expect(parse({ timeZone: "Europe/Kyiv" }).success).toBe(true);
-    expect(parse({ timeZone: "Asia/Ho_Chi_Minh" }).success).toBe(true);
-    expect(parse({ timeZone: "America/Argentina/Buenos_Aires" }).success).toBe(true);
-    expect(parse({ timeZone: "europe/london" }).success).toBe(false);
-    expect(parse({ timeZone: "Europe/london" }).success).toBe(false);
-    expect(parse({ timeZone: "utc" }).success).toBe(false);
-    expect(parse({ timeZone: "+05:00" }).success).toBe(false);
-    expect(parse({ timeZone: "-05:00" }).success).toBe(false);
+    const zone = (value: string) => {
+      const result = parse({ timeZone: value });
+      return result.success ? result.data.timeZone : null;
+    };
+    expect(zone("Europe/London")).toBe("Europe/London");
+    expect(zone("UTC")).toBe("UTC");
+    expect(zone("America/New_York")).toBe("America/New_York");
+    // Mis-cased names are stored in ICU's casing, never verbatim.
+    expect(zone("europe/london")).toBe("Europe/London");
+    expect(zone("utc")).toBe("UTC");
+    // Current names ICU knows under an older alias are stored as that alias, like the app's pickers send.
+    const kolkata = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata" }).resolvedOptions().timeZone;
+    expect(zone("Asia/Kolkata")).toBe(kolkata);
+    expect(zone("Asia/KOLKATA")).toBe(kolkata);
+    expect(zone("+05:00")).toBeNull();
+    expect(zone("-05:00")).toBeNull();
+    expect(zone(" UTC")).toBeNull();
     expect(parse({ timeZone: "Mars/Olympus" }).success).toBe(false);
   });
 });
