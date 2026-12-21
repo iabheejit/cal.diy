@@ -54,7 +54,6 @@
       "types": "./dist/index.d.ts",
       "require": "./dist/cal-atoms.umd.cjs"
     },
-    "./add-members-switch/AddMembersWithSwitchPlatformWrapper": "./add-members-switch/AddMembersWithSwitchPlatformWrapper.tsx",
     "./availability/AvailabilitySettings": "./availability/AvailabilitySettings.tsx",
     "./booker/types": "./booker/types.ts",
     "./selected-calendars/SelectedCalendarsSettings": "./selected-calendars/SelectedCalendarsSettings.tsx",
