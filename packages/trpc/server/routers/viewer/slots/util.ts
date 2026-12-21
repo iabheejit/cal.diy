@@ -45,6 +45,7 @@ import getSlots from "@calcom/features/schedules/lib/slots";
 import type { ScheduleRepository } from "@calcom/features/schedules/repositories/ScheduleRepository";
 import type { ISelectedSlotRepository } from "@calcom/features/selectedSlots/repositories/ISelectedSlotRepository";
 import type { NoSlotsNotificationService } from "@calcom/features/slots/handleNotificationWhenNoSlots";
+import type { TeamRepository } from "@calcom/features/teams/repositories/TeamRepository";
 import type { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { withSelectedCalendars } from "@calcom/features/users/repositories/UserRepository";
 import { filterBlockedHosts } from "@calcom/features/watchlist/operations/filter-blocked-hosts.controller";
@@ -93,6 +94,7 @@ export interface IAvailableSlotsService {
   userRepo: UserRepository;
   bookingRepo: BookingRepository;
   eventTypeRepo: EventTypeRepository;
+  teamRepo: TeamRepository;
   checkBookingLimitsService: CheckBookingLimitsService;
   userAvailabilityService: UserAvailabilityService;
   busyTimesService: BusyTimesService;
@@ -355,6 +357,7 @@ export class AvailableSlotsService {
   private async getEventTypeId({
     slug,
     eventTypeSlug,
+    isTeamEvent,
     organizationDetails,
   }: {
     slug?: string;
@@ -363,6 +366,32 @@ export class AvailableSlotsService {
     organizationDetails?: { currentOrgDomain: string | null; isValidOrgDomain: boolean };
   }) {
     if (!eventTypeSlug || !slug) return null;
+
+    if (isTeamEvent) {
+      const team = await this.dependencies.teamRepo.findBySlug({ slug });
+      if (!team) {
+        logger.warn({
+          message: "Slots: team event requested for unknown team slug",
+          teamSlug: slug,
+          eventTypeSlug,
+        });
+        throw new TRPCError({ code: "NOT_FOUND" });
+      }
+      const teamEventType = await this.dependencies.eventTypeRepo.findFirstEventTypeId({
+        slug: eventTypeSlug,
+        teamId: team.id,
+      });
+      if (!teamEventType) {
+        logger.warn({
+          message: "Slots: team event type not found",
+          teamSlug: slug,
+          eventTypeSlug,
+          teamId: team.id,
+        });
+        throw new TRPCError({ code: "NOT_FOUND" });
+      }
+      return teamEventType.id;
+    }
 
     const userId = await this.getUserIdFromUsername(
       slug,
@@ -569,7 +598,10 @@ export class AvailableSlotsService {
 
             const selectedDuration = (duration || eventType.length) ?? 0;
 
-            const { title: durationTitle, source: durationSource } = LimitSources.eventDurationLimit({ limit, unit });
+            const { title: durationTitle, source: durationSource } = LimitSources.eventDurationLimit({
+              limit,
+              unit,
+            });
 
             if (selectedDuration > limit) {
               limitManager.addBusyTime({

@@ -733,6 +733,10 @@ describe("Webhook Producer – BOOKING_REQUESTED", () => {
                 schedulingType: SchedulingType.COLLECTIVE,
                 length: 15,
                 users: [{ id: 101 }, { id: 102 }],
+                hosts: [
+                  { userId: 101, isFixed: true },
+                  { userId: 102, isFixed: true },
+                ],
                 schedule: TestData.schedules.IstMorningShift,
                 destinationCalendar: {
                   integration: TestData.apps["google-calendar"].type,

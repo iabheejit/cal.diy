@@ -28,3 +28,18 @@ describe("MembershipRepository.findByTeamIdIncludeUser", () => {
     });
   });
 });
+
+describe("MembershipRepository.findAcceptedByTeamIdIncludePublicUser", () => {
+  it("only reads accepted memberships and never selects email", async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const repository = new MembershipRepository({ membership: { findMany } } as unknown as PrismaClient);
+
+    await repository.findAcceptedByTeamIdIncludePublicUser({ teamId: 7 });
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: { teamId: 7, accepted: true },
+      select: { user: { select: { name: true, username: true, avatarUrl: true } } },
+      orderBy: [{ role: "desc" }, { user: { name: "asc" } }, { user: { username: "asc" } }],
+    });
+  });
+});

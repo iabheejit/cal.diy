@@ -1,5 +1,16 @@
 # Changelog
 
+## v4.0.0 — 2026-12-21 — Public team booking pages (M4)
+- Every team now has a public page at `/team/<slug>` with its logo, bio and event types. Members are shown unless the team is private or hides them.
+- Clients can book team events at `/team/<slug>/<event>`. Round robin assigns one free host; collective books everyone.
+- Team logos are uploaded images (PNG, JPEG or WebP, up to 512 KB); outside image links are no longer accepted.
+- Team URLs are unique, and app paths such as `settings` or `api` can't be used as team URLs.
+- Opening an event type you can't access now shows a 404 instead of an error page.
+
+## v3.0.1 — 2026-12-21 — Permission hotfix
+- Replaced placeholder permission checks that allowed everyone with real team permission checks (bookings, webhooks).
+- Production moved to cal.reinglobal.org with email from cal@mail.reinglobal.org.
+
 ## v3.0.0 — 2026-12-21 — Team event types and host assignment (M3)
 - Team admins and owners can create event types for a team from the **New** menu, choosing **Collective** (everyone attends) or **Round robin** (one host per booking).
 - New **Assignment** tab: pick hosts or assign all team members, and set priority and weight for round robin. New members join "assign all" events automatically.

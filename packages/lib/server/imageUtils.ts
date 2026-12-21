@@ -37,6 +37,12 @@ export const convertSvgToPng = async (data: string) => {
   return data;
 };
 
+// A 512 KB upload can declare a huge canvas; cap decoded pixels well below sharp's ~268 MP default.
+const LOGO_MAX_INPUT_PIXELS = 25_000_000;
+
+export const convertImageToPng = async (buffer: Buffer): Promise<Buffer> =>
+  sharp(buffer, { limitInputPixels: LOGO_MAX_INPUT_PIXELS }).png().toBuffer();
+
 /**
  * Detect content type from image buffer.
  * Simplified version of Next.js image optimizer's detectContentType function (https://github.com/vercel/next.js/blob/9436dce61f1a3ff9478261dc2eba47e0527acf3d/packages/next/src/server/image-optimizer.ts#L160).

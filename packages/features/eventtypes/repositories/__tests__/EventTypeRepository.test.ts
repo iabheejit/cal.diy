@@ -1,7 +1,6 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { readonlyPrisma } from "@calcom/prisma";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@calcom/prisma", () => ({
   readonlyPrisma: {
@@ -192,6 +191,23 @@ describe("EventTypeRepository", () => {
             user: mockUser,
           })
         ).rejects.toThrow("User is not part of a team/org");
+      });
+    });
+  });
+
+  describe("findAssignAllEventTypesByTeamId", () => {
+    it("selects only assign-all round-robin and collective event types of the team", async () => {
+      vi.mocked(readonlyPrisma.eventType.findMany).mockResolvedValue([]);
+
+      await eventTypeRepository.findAssignAllEventTypesByTeamId({ teamId: 7 });
+
+      expect(readonlyPrisma.eventType.findMany).toHaveBeenCalledWith({
+        where: {
+          teamId: 7,
+          assignAllTeamMembers: true,
+          schedulingType: { in: ["ROUND_ROBIN", "COLLECTIVE"] },
+        },
+        select: { id: true, schedulingType: true },
       });
     });
   });

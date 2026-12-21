@@ -645,6 +645,9 @@ model Team {
   seatChangeLogs    SeatChangeLog[]
   monthlyProrations MonthlyProration[]
 
+  // Root teams (parentId NULL) also have a partial unique index "Team_slug_root_key" created in migration
+  // 20261221120000_team_slug_unique_root. Prisma cannot model partial indexes, so `migrate dev` may propose
+  // dropping it: never accept that drop.
   @@unique([slug, parentId])
   @@index([parentId])
 }

@@ -1,13 +1,15 @@
 import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
+import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
 import { eventTypesRouter } from "@calcom/trpc/server/routers/viewer/eventTypes/_router";
 import { EventTypeWebWrapper } from "@calcom/web/modules/event-types/components/EventTypeWebWrapper";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
+import { TRPCError } from "@trpc/server";
 import { createRouterCaller, getTRPCContext } from "app/_trpc/context";
 import type { PageProps, ReadonlyHeaders, ReadonlyRequestCookies } from "app/_types";
 import { _generateMetadata } from "app/_utils";
 import { unstable_cache } from "next/cache";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 const querySchema = z.object({
@@ -45,6 +47,8 @@ const getCachedEventType = unstable_cache(
   { revalidate: 3600 } // Cache for 1 hour
 );
 
+const NO_ACCESS_CODES = ["NOT_FOUND", "FORBIDDEN"];
+
 const ServerPage = async ({ params }: PageProps) => {
   const session = await getServerSession({ req: buildLegacyRequest(await headers(), await cookies()) });
   if (!session?.user?.id) {
@@ -53,21 +57,53 @@ const ServerPage = async ({ params }: PageProps) => {
 
   const parsed = querySchema.safeParse(await params);
   if (!parsed.success) {
-    throw new Error("Invalid Event Type id");
+    return notFound();
   }
   const eventTypeId = parsed.data.type;
   const _headers = await headers();
   const _cookies = await cookies();
 
-  const data = await getCachedEventType(eventTypeId, session.user.id, _headers, _cookies);
+  let data: Awaited<ReturnType<typeof getCachedEventType>>;
+  try {
+    data = await getCachedEventType(eventTypeId, session.user.id, _headers, _cookies);
+  } catch (error) {
+    // unstable_cache may re-serialise the error, so match on the code rather than the class alone
+    const code = error instanceof TRPCError ? error.code : (error as { code?: unknown } | null)?.code;
+    if (typeof code === "string" && NO_ACCESS_CODES.includes(code)) {
+      return notFound();
+    }
+    throw error;
+  }
   if (!data?.eventType) {
-    throw new Error("This event type does not exist");
+    return notFound();
   }
 
-  // Fetch permissions for the event type's team
-  const permissions = {
-    eventTypes: { canRead: true, canCreate: true, canUpdate: true, canDelete: true },
-  };
+  const teamId = data.eventType.teamId;
+  if (!teamId) {
+    const isOwner = data.eventType.users.some((user: { id: number }) => user.id === session.user.id);
+    if (!isOwner) {
+      return notFound();
+    }
+    const permissions = {
+      eventTypes: { canRead: true, canCreate: true, canUpdate: true, canDelete: true },
+    };
+    return <EventTypeWebWrapper data={data} id={eventTypeId} permissions={permissions} />;
+  }
+
+  const permissionService = getTeamPermissionService();
+  const check = (permission: string) =>
+    permissionService.checkPermission({ userId: session.user.id, teamId, permission });
+  const [canRead, canCreate, canUpdate, canDelete] = await Promise.all([
+    check("eventType.read"),
+    check("eventType.create"),
+    check("eventType.update"),
+    check("eventType.delete"),
+  ]);
+  if (!canRead) {
+    return notFound();
+  }
+
+  const permissions = { eventTypes: { canRead, canCreate, canUpdate, canDelete } };
 
   return <EventTypeWebWrapper data={data} id={eventTypeId} permissions={permissions} />;
 };

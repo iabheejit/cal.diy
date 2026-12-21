@@ -11,7 +11,7 @@ import { eventTypeSelect } from "@calcom/lib/server/eventTypeSelect";
 import type { PrismaClient } from "@calcom/prisma";
 import { availabilityUserSelect, userSelect as userSelectWithSelectedCalendars } from "@calcom/prisma";
 import type { Prisma, EventType as PrismaEventType } from "@calcom/prisma/client";
-import { MembershipRole } from "@calcom/prisma/enums";
+import { MembershipRole, SchedulingType } from "@calcom/prisma/enums";
 import { credentialForCalendarServiceSelect } from "@calcom/prisma/selects/credential";
 import { EventTypeMetaDataSchema, rrSegmentQueryValueSchema } from "@calcom/prisma/zod-utils";
 import type { Ensure } from "@calcom/types/utils";
@@ -1098,6 +1098,17 @@ export class EventTypeRepository implements IEventTypesRepository {
     });
   }
 
+  async findAssignAllEventTypesByTeamId({ teamId }: { teamId: number }) {
+    return await this.prismaClient.eventType.findMany({
+      where: {
+        teamId,
+        assignAllTeamMembers: true,
+        schedulingType: { in: [SchedulingType.ROUND_ROBIN, SchedulingType.COLLECTIVE] },
+      },
+      select: { id: true, schedulingType: true },
+    });
+  }
+
   async findFirstEventTypeId({ slug, teamId, userId }: { slug: string; teamId?: number; userId?: number }) {
     // Use compound unique keys when available for optimal performance
     // Note: teamId and userId are mutually exclusive - never both provided
@@ -1248,6 +1259,7 @@ export class EventTypeRepository implements IEventTypesRepository {
       select: {
         id: true,
         userId: true,
+        teamId: true,
         slug: true,
         minimumBookingNotice: true,
         length: true,

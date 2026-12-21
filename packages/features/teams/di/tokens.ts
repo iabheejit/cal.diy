@@ -1,6 +1,8 @@
 export const TEAM_DI_TOKENS = {
   TEAM_REPOSITORY: Symbol("TeamRepository"),
   TEAM_REPOSITORY_MODULE: Symbol("TeamRepositoryModule"),
+  TEAM_LOGO_REPOSITORY: Symbol("TeamLogoRepository"),
+  TEAM_LOGO_REPOSITORY_MODULE: Symbol("TeamLogoRepositoryModule"),
   TEAM_INVITE_TOKEN_REPOSITORY: Symbol("TeamInviteTokenRepository"),
   TEAM_INVITE_TOKEN_REPOSITORY_MODULE: Symbol("TeamInviteTokenRepositoryModule"),
   TEAM_INVITE_NOTIFIER: Symbol("TeamInviteNotifier"),
@@ -9,6 +11,8 @@ export const TEAM_DI_TOKENS = {
   TEAM_EVENT_HOST_SYNC_SERVICE_MODULE: Symbol("TeamEventHostSyncServiceModule"),
   TEAM_SERVICE: Symbol("TeamService"),
   TEAM_SERVICE_MODULE: Symbol("TeamServiceModule"),
+  TEAM_PUBLIC_SERVICE: Symbol("TeamPublicService"),
+  TEAM_PUBLIC_SERVICE_MODULE: Symbol("TeamPublicServiceModule"),
   TEAM_PERMISSION_SERVICE: Symbol("TeamPermissionService"),
   TEAM_PERMISSION_SERVICE_MODULE: Symbol("TeamPermissionServiceModule"),
 };

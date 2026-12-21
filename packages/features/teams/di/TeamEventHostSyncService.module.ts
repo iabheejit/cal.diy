@@ -1,4 +1,5 @@
 import { bindModuleToClassOnToken, createModule, type ModuleLoader } from "@calcom/features/di/di";
+import { moduleLoader as eventTypeRepositoryModuleLoader } from "@calcom/features/di/modules/EventType";
 import { moduleLoader as hostRepositoryModuleLoader } from "@calcom/features/di/modules/Host";
 import { TeamEventHostSyncService } from "@calcom/features/host/services/TeamEventHostSyncService";
 import { TEAM_DI_TOKENS } from "./tokens";
@@ -12,6 +13,7 @@ const loadModule = bindModuleToClassOnToken({
   classs: TeamEventHostSyncService,
   depsMap: {
     hostRepository: hostRepositoryModuleLoader,
+    eventTypeRepository: eventTypeRepositoryModuleLoader,
   },
 });
 

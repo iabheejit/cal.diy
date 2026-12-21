@@ -473,6 +473,18 @@ export class MembershipRepository {
     });
   }
 
+  async findAcceptedByTeamIdIncludePublicUser({ teamId }: { teamId: number }) {
+    return this.prismaClient.membership.findMany({
+      where: { teamId, accepted: true },
+      select: {
+        user: {
+          select: { name: true, username: true, avatarUrl: true },
+        },
+      },
+      orderBy: [{ role: "desc" }, { user: { name: "asc" } }, { user: { username: "asc" } }],
+    });
+  }
+
   async findAllMembershipsByUserIdForBilling({ userId }: { userId: number }) {
     return this.prismaClient.membership.findMany({
       where: { userId },
