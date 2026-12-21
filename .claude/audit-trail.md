@@ -103,3 +103,41 @@
 - Carry to M4 (needs owner approval): partial unique index on Team(slug) WHERE parentId IS NULL + P2002 mapping; re-add `findBySlug`.
 - Carry to M5: SMTP on Railway, first Postgres backup + restore test, async email, E2E.
 - **Owner decisions**: Fox OS auto-update hook (Priya/Sanjay); SMTP credentials; slug index schema change.
+
+---
+## Milestone 2 — Team management UI (audits 2026-12-21)
+
+### Architecture Audit — Milestone 2
+**Auditor**: Rajan | **Status**: SOUND
+- Boundaries clean (apps/web → features → trpc), permission gate in page.tsx via `loadTeamSettingsPage`, `teamRoles` safe to share client/server.
+- Perf: the page gate calls `getForMember` only to read the role (double full member load); `findMembershipsWithUserByTeamId` over-fetches eventTypes/locale; no member `orderBy`.
+- API: `pendingInvites` exposes full team rows to non-members; `get().members` sends unused fields; mutation return shapes inconsistent; roles reach client as Prisma enum.
+- Recs 1–3 (role-only gate, lean ordered member query, narrow pendingInvites) taken into the M2 fix pass; DTOs to `packages/lib/dto` before M3; sidebar staleTime optional (M5).
+
+### Security Audit — Milestone 2
+**Auditor**: Priya | **Status**: WARN
+- Server gating holds for non-member / pending / org / sub-team / bad id; pendingSignups ADMIN-only; no dangerouslySetInnerHTML; P4 verified.
+- **Auto-fixed** `42b011e` (merged): rate limits on every team mutation (`create` core 10/min; others common 200/min); team names reject `<`/`>`.
+- Owner decisions: (1) `inviteMember` status reveals whether an email has an account (plan AC3 requires the status); (2) `rateLimiter()` fails open without `UNKEY_ROOT_KEY` — confirm it on Railway.
+- Open: inviter profile name unescaped in invite email via ServerTrans (outside M2); timeZone/weekStart/theme unvalidated (taken into fix pass); reserved slug list before M4; logo any https host → CSP img-src in M4; minor "not a member" oracle to admins.
+
+### PM Audit — Milestone 2
+**Auditor**: Kavitha | **Status**: DRIFTED
+- PASS: C2, C4, C5, C6 (deferred), P1, P3, P4. FAIL/partial: C1 (no Pending-invites empty state), C3 (last-owner error as toast, not inline), P2 (mount kept), coverage 47% vs 80%.
+- **Auto-fixed** `0244cc6` (merged): skipped stubs for the two misses, live own-row test, deviations section in the M2 plan.
+- C1/C3 misses taken into the fix pass. P2: CTO decision — keep the mount (see Consolidated).
+
+### Engineering Audit — Milestone 2
+**Auditor**: Arjun | **Status**: NEEDS_WORK
+- **Auto-fixed** (merged): `9946bc5` dead locale hook/viewerId prop; `a28f3c5` profile form shows server-normalised slug after save (+ regression test verified to fail when reverted); `38bd546`/`1d41661` shared `useRoleOptions`; `118b493` scoped confirm test + leave test; `213320e` sentinel restored to end of common.json + missing `settings_navigation` key; `b82debc` shadowed var; `c3e79df` imports.
+- Escalated: sidebar translates team names (taken into fix pass via `skipTranslation`).
+- Gaps: InviteMemberForm, pending-signup cancel, DangerZone wiring, loadTeamSettingsPage paths untested.
+
+### DevOps Audit — Milestone 2
+**Auditor**: Sanjay | **Status**: OPERATIONAL_RISK (carried items only)
+- Merge to main is a fast-forward; no migrations; rollback = redeploy previous Railway deployment.
+- **Auto-fixed** `9debcfb` (merged): Docker HEALTHCHECK → `/api/health`; runbook gains M1+M2 release notes and UI smoke walk-through.
+- Minimum before production: SMTP on Railway, first backup + restore test, green CI before merging to main, Fox OS hook decision.
+
+### Independent Review — Milestone 2 (Opus, 3 lenses + adversarial verify)
+- 14 findings, 13 confirmed, 1 refuted (sentinel — already fixed by Arjun). Confirmed: profile slug state/normalisation and silent empty slug; Zod field messages hidden by errorFormatter; no client validation for colours/logo; sidebar translating team names (twice, incl. VerticalTabItem); HTML-escaped interpolation of names; unlabelled role Selects; remove/leave dialog closes before server error; no Pending-invites empty state; expired invite tokens listed; team id > INT4 → 500. All taken into the M2 fix pass.
