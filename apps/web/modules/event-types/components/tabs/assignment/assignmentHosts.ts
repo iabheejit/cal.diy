@@ -1,8 +1,6 @@
 import type { CheckedSelectOption } from "@calcom/features/eventtypes/components/CheckedTeamSelect";
 import type { Host } from "@calcom/features/eventtypes/lib/types";
-
-export const DEFAULT_HOST_PRIORITY = 2;
-export const DEFAULT_HOST_WEIGHT = 100;
+import { DEFAULT_HOST_PRIORITY, DEFAULT_HOST_WEIGHT } from "@calcom/features/host/lib/buildHostsWrite";
 
 export type AssignmentMember = {
   id: number;

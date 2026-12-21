@@ -186,3 +186,28 @@
 **Data Flow Gaps**: Input → procedure authz (uses `eventTypeId`) → resolver (uses `id`) mismatch for get/delete; `teamId` on personal events never authorized; host schedule/credential IDs never tied to the host user; `searchTeamMembers` returns emails to every accepted member with substring search.
 **Auto-Fixed**: branch `audit/fix-priya-m3` commit eff7dfc (from 820bd69): (1) `searchTeamMembers` restricted to team ADMIN/OWNER (was any accepted member, including email enumeration); (2) `eventOwnerProcedure` team lookups filter `accepted: true`; (3) `updateHandler` rejects an `instantMeetingSchedule` the caller does not own, and rejects host schedules or conferencing credentials not owned by that host; (4) `getEventTypesByViewer` stub replaced by `TeamPermissionService` (the stub returned no teams, so admins saw read-only lists). Tests: EventTypeHostService searchTeamMembers tests updated plus one added, update.handler 4 added; 199 event-type/host/feature tests pass; Biome 0 errors.
 **Escalated**: (A) get/delete authz target confusion (Critical 1): fix by making `ZGetInputSchema`/`ZDeleteInputSchema` strict or authorizing `input.id` only, and removing `eventTypeId` fallback in `createEventPbacProcedure`. (B) teamId on personal event update: reject `teamId` changes unless caller is ADMIN/OWNER of the target team, or ignore `teamId` on update. (C) `getPublicEvent.ts` stub for `team.read`: swap to `getTeamPermissionService()`. Decide whether team members should see other members of private teams. (D) Webhook secret in event-type `get`: decide whether non-admins may see it. (E) Org child team host exemption: owner decision when org teams return.
+
+### Engineering Audit — Milestone 3
+**Auditor**: Arjun (Staff SWE, 13yr)
+**Status**: NEEDS_WORK
+**Readability Assessment**:
+  - Naming clarity: mostly clear. Misleading: `buildHostsWrite` diff locals `existingHosts`/`newHosts` shadowed the `existingHosts` input name (renamed to `hostsToUpdate`/`hostsToCreate`). Param destructured as `existingHosts: oldHosts` reads inconsistently but is acceptable.
+  - Function/class size: appropriate. `buildHostsWrite` (~90 lines body) and `updateHandler` host block are the largest; the host logic was extracted out of the handler, which is the right direction.
+  - Code cohesion: coherent. Host write planning lives in `packages/features/host/lib/buildHostsWrite.ts`; UI mapping in `assignmentHosts.ts`; permissions in `TeamPermissionService`.
+**Test Quality**:
+  - Coverage of logic paths: adequate for `buildHostsWrite` (diff, collective forcing, membership rejection, org child teams, assignAll expansion, location upsert/delete), `TeamPermissionService` (pending invites, cross-team scoping, fallback roles), and create/update handlers.
+  - Test fidelity: tests assert concrete values (priority/weight defaults, create/update/delete partitions, isFixed forcing), so breaking the feature fails them. Removed a `hasPermission` test block that only exercised a dead alias.
+  - Test maintainability: readable, well-named, mocks are small hand-written fakes. No brittle deep mocks.
+**Duplication & Consistency**: DEFAULT_HOST_PRIORITY (2) / DEFAULT_HOST_WEIGHT (100) declared in both `apps/web/.../assignment/assignmentHosts.ts` and `packages/features/host/lib/buildHostsWrite.ts`. Divergence would make the UI show one default and persist another. Fixed by exporting from the features package. The old inline host write block in update.handler was correctly consolidated into buildHostsWrite.
+**CI/CD Hygiene**: partial. Biome clean (0 errors) on changed files; the stale `eslint-disable` comment was a no-op in a Biome repo (no eslint config). Affected vitest suites pass (8 files, 76 tests) in the worktree. Full `yarn type-check:ci` not re-run in this audit.
+**Dead Code / TODOs**:
+  - `TeamPermissionService.hasPermission` alias: no production callers, tested only by its own alias test. Removed.
+  - Unused `trpc` import in `apps/web/modules/event-types/components/CreateEventTypeDialog.tsx:9`. Removed.
+  - `// eslint-disable-next-line react-hooks/exhaustive-deps` in `CreateEventTypeDialog.tsx`, no eslint config exists. Replaced with a Biome suppression placed on the effect.
+  - No TODOs or commented-out blocks found in the milestone diff.
+  - Still present, accepted per scope: stubbed `PermissionCheckService` classes in files outside event-type paths.
+**Auto-Fixed**: branch `audit/fix-arjun-m3` (from 820bd69, not pushed)
+  - 60f0044 fix(engineering): share host priority/weight defaults between UI and write path and rename host diff locals [Arjun audit m3]
+  - 153421e fix(engineering): remove unused hasPermission alias from TeamPermissionService [Arjun audit m3]
+  - 85ebb27 fix(engineering): drop unused trpc import and stale eslint suppression in CreateEventTypeDialog [Arjun audit m3]
+**Escalated**: None.
