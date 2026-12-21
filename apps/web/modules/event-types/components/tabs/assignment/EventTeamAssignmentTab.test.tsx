@@ -155,6 +155,15 @@ describe("EventTeamAssignmentTab", () => {
     expect(optionLabels(fixed)).not.toContain("Bob");
   });
 
+  // Open gap (Kavitha audit M3, AC3): PriorityDialog is mocked to null above, so the priority control
+  // has no RTL coverage. Unskip once the dialog is rendered (or driven) in this harness.
+  it.skip("priority: a round-robin host keeps its stored priority and the control is rendered", () => {
+    renderTab({ hosts: [host(1, true), host(2, false)] });
+    const rr = screen.getByTestId("round-robin-hosts");
+    expect(formRef.getValues("hosts").find((h) => h.userId === 2)?.priority).toBe(2);
+    expect(within(rr).getAllByText("Bob").length).toBeGreaterThan(0);
+  });
+
   it("toggles rescheduleWithSameRoundRobinHost for round robin only", () => {
     renderTab({});
     fireEvent.click(screen.getByTestId("reschedule-same-rr-host-toggle"));
