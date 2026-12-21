@@ -55,9 +55,9 @@ export class TeamService {
 
     // Emails of people who haven't signed up yet are only visible to those who can manage invites.
     const pendingSignups = hasAtLeastRole(role, MembershipRole.ADMIN)
-      ? (await this.deps.inviteTokenRepository.findAllByTeamId({ teamId })).map((t) => ({
-          email: t.identifier,
-          expires: t.expires,
+      ? (await this.deps.inviteTokenRepository.findAllByTeamId({ teamId })).map((signupToken) => ({
+          email: signupToken.identifier,
+          expires: signupToken.expires,
         }))
       : [];
 
