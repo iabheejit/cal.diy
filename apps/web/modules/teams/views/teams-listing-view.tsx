@@ -29,8 +29,8 @@ export function TeamsListing({ teams, pendingInvites }: TeamsList) {
     <div className="space-y-8">
       {pendingInvites.length > 0 && (
         <section>
-          <h2 className="text-emphasis mb-3 font-semibold">{t("pending_invites")}</h2>
-          <ul className="border-subtle divide-subtle divide-y rounded-lg border">
+          <h2 className="mb-3 font-semibold text-emphasis">{t("pending_invites")}</h2>
+          <ul className="divide-y divide-subtle rounded-lg border border-subtle">
             {pendingInvites.map((invite) => (
               <PendingInviteRow key={invite.id} invite={invite} />
             ))}
@@ -39,16 +39,16 @@ export function TeamsListing({ teams, pendingInvites }: TeamsList) {
       )}
 
       <section>
-        <h2 className="text-emphasis mb-3 font-semibold">{t("my_teams")}</h2>
+        <h2 className="mb-3 font-semibold text-emphasis">{t("my_teams")}</h2>
         {teams.length === 0 ? (
           <EmptyScreen Icon="users" headline={t("no_teams")} description={t("create_team_to_get_started")} />
         ) : (
-          <ul className="border-subtle divide-subtle divide-y rounded-lg border">
+          <ul className="divide-y divide-subtle rounded-lg border border-subtle">
             {teams.map((team) => (
               <li key={team.id}>
                 <Link
                   href={`/settings/teams/${team.id}/profile`}
-                  className="hover:bg-cal-muted flex items-center justify-between gap-4 p-4">
+                  className="flex items-center justify-between gap-4 p-4 hover:bg-cal-muted">
                   <TeamSummary team={team} />
                   <TeamRoleBadge role={team.role} />
                 </Link>
@@ -64,8 +64,8 @@ export function TeamsListing({ teams, pendingInvites }: TeamsList) {
 function TeamSummary({ team }: { team: TeamRow }) {
   return (
     <div className="min-w-0">
-      <p className="text-emphasis truncate font-medium">{team.name}</p>
-      {team.slug && <p className="text-subtle truncate text-sm">/team/{team.slug}</p>}
+      <p className="truncate font-medium text-emphasis">{team.name}</p>
+      {team.slug && <p className="truncate text-sm text-subtle">/team/{team.slug}</p>}
     </div>
   );
 }
@@ -102,7 +102,10 @@ function PendingInviteRow({ invite }: { invite: TeamRow }) {
           onClick={() => decline.mutate({ teamId: invite.id })}>
           {t("decline")}
         </Button>
-        <Button disabled={busy} loading={accept.isPending} onClick={() => accept.mutate({ teamId: invite.id })}>
+        <Button
+          disabled={busy}
+          loading={accept.isPending}
+          onClick={() => accept.mutate({ teamId: invite.id })}>
           {t("accept")}
         </Button>
       </div>
