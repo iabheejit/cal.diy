@@ -69,6 +69,14 @@ describe("buildHostsWrite", () => {
     expect(result).toEqual({ ok: false, code: "HOST_NOT_TEAM_MEMBER" });
   });
 
+  // Open gap (Kavitha audit M3, AC4): buildHostsWrite does not dedupe input, so a duplicate userId
+  // becomes two create rows and the unique (userId, eventTypeId) constraint rejects the save.
+  it.skip("writes one Host row per user when the submitted list repeats a userId", () => {
+    const { write } = run({ inputHosts: [{ userId: 1 }, { userId: 1, priority: 4 }] });
+
+    expect(write.create.map((h) => h.userId)).toEqual([1]);
+  });
+
   it("skips the membership check for org child teams", () => {
     const { write } = run({ isOrgChildTeam: true, inputHosts: [{ userId: 99 }] });
     expect(write.create.map((h) => h.userId)).toEqual([99]);

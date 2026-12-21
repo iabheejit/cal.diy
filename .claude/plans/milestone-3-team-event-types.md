@@ -26,3 +26,11 @@ Vikram recommended splitting into M3a (permissions + create) and M3b (assignment
 
 ## Dependencies
 M1, M2 (teams must exist to attach events).
+
+## Deviations (Kavitha audit, 2026-12-21)
+- AC0 scope: `packages/features/eventtypes/lib/getEventTypesByViewer.ts` and `getPublicEvent.ts` still declare the stub `PermissionCheckService`. Both live in the event-type domain, so the "13 files outside event-type paths" note is wrong for these two. `getEventTypesByViewer` feeds `viewer.eventTypes.getByViewer` (bulk-actions list), where `getTeamIdsWithPermission` returns `[]`, so team profiles come back `readOnly`. The main listing uses `getUserEventGroups` (real). Carried to the owner; not fixed in the audit pass.
+- AC0 scope: `getActiveOnOptions.handler.ts` still has a `listOtherTeamHandler` stub that returns `[]`.
+- Undisclosed additions in the M3 diff: `rescheduleWithSameRoundRobinHost` toggle (EventTeamAssignmentTab), `revalidateEventTypesList()` calls in the team views and NewTeamDialog, a rate limit on `getUserEventGroups`, and removal of the dangling `./add-members-switch/AddMembersWithSwitchPlatformWrapper` export from `packages/platform/atoms/package.json` (the target file does not exist).
+- i18n: `team_event_type_requires_rr_or_collective` is in common.json but no code reads it (the server message is an English literal). Remove or wire it in the next pass.
+- AC3 coverage: the priority control has no RTL test (PriorityDialog is mocked to null). Skipped stub added in `EventTeamAssignmentTab.test.tsx`.
+- AC4 coverage: duplicate userIds in the submitted hosts are not deduped before the Host write. Skipped stub added in `buildHostsWrite.test.ts`. This is an open defect, not a test gap.
