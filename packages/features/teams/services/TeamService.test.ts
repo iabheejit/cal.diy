@@ -1,0 +1,522 @@
+import type { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
+import { MembershipRole } from "@calcom/prisma/enums";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ITeamInviteNotifier } from "../lib/TeamInviteNotifier";
+import type { TeamInviteTokenRepository } from "../repositories/TeamInviteTokenRepository";
+import type { TeamDto, TeamRepository } from "../repositories/TeamRepository";
+import { type ITeamServiceDeps, TeamService } from "./TeamService";
+
+vi.mock("@calcom/lib/constants", () => ({ WEBAPP_URL: "https://cal.test" }));
+
+type FakeMembership = { teamId: number; userId: number; role: MembershipRole; accepted: boolean };
+type FakeUser = { id: number; email: string; locale: string | null };
+
+const OWNER = 1;
+const ADMIN = 2;
+const MEMBER = 3;
+const OUTSIDER = 4;
+const SECOND_OWNER = 5;
+const TEAM_ID = 10;
+
+function makeTeam(overrides: Partial<TeamDto> = {}): TeamDto {
+  return {
+    id: TEAM_ID,
+    name: "Acme",
+    slug: "acme",
+    bio: null,
+    logoUrl: null,
+    brandColor: null,
+    darkBrandColor: null,
+    theme: null,
+    timeZone: "Europe/London",
+    weekStart: "Sunday",
+    timeFormat: null,
+    isPrivate: false,
+    hideBookATeamMember: false,
+    createdAt: new Date("2026-01-01"),
+    ...overrides,
+  };
+}
+
+function setup() {
+  const memberships: FakeMembership[] = [
+    { teamId: TEAM_ID, userId: OWNER, role: MembershipRole.OWNER, accepted: true },
+    { teamId: TEAM_ID, userId: ADMIN, role: MembershipRole.ADMIN, accepted: true },
+    { teamId: TEAM_ID, userId: MEMBER, role: MembershipRole.MEMBER, accepted: true },
+  ];
+  const users: FakeUser[] = [{ id: OUTSIDER, email: "outsider@example.com", locale: "fr" }];
+  const tokens: {
+    identifier: string;
+    token: string;
+    teamId: number;
+    expires: Date;
+    expiresInDays?: number;
+  }[] = [];
+  const takenSlugs = new Set(["acme"]);
+
+  const find = (teamId: number, userId: number) =>
+    memberships.find((m) => m.teamId === teamId && m.userId === userId);
+
+  const membershipRepository = {
+    findUniqueByUserIdAndTeamId: vi.fn(async ({ teamId, userId }: { teamId: number; userId: number }) => {
+      const m = find(teamId, userId);
+      return m ? { id: userId, ...m, customRoleId: null, createdAt: null, updatedAt: null } : null;
+    }),
+    findMembershipsWithUserByTeamId: vi.fn(async ({ teamId }: { teamId: number }) =>
+      memberships
+        .filter((m) => m.teamId === teamId)
+        .map((m) => ({
+          role: m.role,
+          accepted: m.accepted,
+          user: {
+            id: m.userId,
+            name: `User ${m.userId}`,
+            username: `user${m.userId}`,
+            email: `user${m.userId}@example.com`,
+            avatarUrl: null,
+            timeZone: "UTC",
+          },
+        }))
+    ),
+    createOne: vi.fn(async (data: FakeMembership) => {
+      memberships.push(data);
+      return data;
+    }),
+    updateRole: vi.fn(async ({ teamId, userId, role }: FakeMembership) => {
+      const m = find(teamId, userId);
+      if (m) m.role = role;
+      return m;
+    }),
+    markAccepted: vi.fn(async ({ teamId, userId }: { teamId: number; userId: number }) => {
+      const m = find(teamId, userId);
+      if (m) m.accepted = true;
+      return m;
+    }),
+    deleteByUserIdAndTeamId: vi.fn(async ({ teamId, userId }: { teamId: number; userId: number }) => {
+      const index = memberships.findIndex((m) => m.teamId === teamId && m.userId === userId);
+      if (index >= 0) memberships.splice(index, 1);
+    }),
+    countAcceptedByTeamIdAndRole: vi.fn(
+      async ({ teamId, role }: { teamId: number; role: MembershipRole }) =>
+        memberships.filter((m) => m.teamId === teamId && m.role === role && m.accepted).length
+    ),
+  };
+
+  const teamRepository = {
+    findById: vi.fn(async ({ id }: { id: number }) => (id === TEAM_ID ? makeTeam() : null)),
+    isSlugTaken: vi.fn(async ({ slug }: { slug: string }) => takenSlugs.has(slug)),
+    findAllByUserIdIncludeMembership: vi.fn(async () => []),
+    createWithOwner: vi.fn(async ({ name, slug }: { name: string; slug: string }) =>
+      makeTeam({ id: 99, name, slug })
+    ),
+    update: vi.fn(async ({ data }: { data: Partial<TeamDto> }) => makeTeam(data)),
+    delete: vi.fn(async () => undefined),
+  };
+
+  const inviteTokenRepository = {
+    create: vi.fn(
+      async (data: {
+        identifier: string;
+        token: string;
+        teamId: number;
+        expires: Date;
+        expiresInDays: number;
+      }) => {
+        tokens.push(data);
+        return { id: tokens.length, ...data };
+      }
+    ),
+    findAllByTeamId: vi.fn(async ({ teamId }: { teamId: number }) =>
+      tokens.filter((t) => t.teamId === teamId).map((t, i) => ({ id: i, ...t }))
+    ),
+    deleteByIdentifierAndTeamId: vi.fn(
+      async ({ identifier, teamId }: { identifier: string; teamId: number }) => {
+        for (let i = tokens.length - 1; i >= 0; i--) {
+          if (tokens[i].identifier === identifier && tokens[i].teamId === teamId) tokens.splice(i, 1);
+        }
+      }
+    ),
+  };
+
+  const inviteNotifier: ITeamInviteNotifier = { sendInvite: vi.fn(async () => undefined) };
+
+  const deps: ITeamServiceDeps = {
+    teamRepository: teamRepository as unknown as TeamRepository,
+    membershipRepository: membershipRepository as unknown as MembershipRepository,
+    userRepository: {
+      findByEmail: vi.fn(async ({ email }: { email: string }) => {
+        const user = users.find((u) => u.email === email);
+        return (user ?? null) as unknown as Awaited<
+          ReturnType<ITeamServiceDeps["userRepository"]["findByEmail"]>
+        >;
+      }),
+    },
+    inviteTokenRepository: inviteTokenRepository as unknown as TeamInviteTokenRepository,
+    inviteNotifier,
+  };
+
+  return {
+    service: new TeamService(deps),
+    memberships,
+    tokens,
+    find,
+    teamRepository,
+    inviteNotifier,
+  };
+}
+
+describe("TeamService", () => {
+  let ctx: ReturnType<typeof setup>;
+
+  beforeEach(() => {
+    ctx = setup();
+  });
+
+  describe("create", () => {
+    it("slugifies the name and makes the creator the owner", async () => {
+      await ctx.service.create({ userId: OUTSIDER, name: "  My New Team " });
+      expect(ctx.teamRepository.createWithOwner).toHaveBeenCalledWith({
+        name: "My New Team",
+        slug: "my-new-team",
+        bio: undefined,
+        ownerId: OUTSIDER,
+      });
+    });
+
+    it("rejects a slug that is already taken", async () => {
+      await expect(ctx.service.create({ userId: OUTSIDER, name: "Acme" })).rejects.toThrow(/already taken/);
+    });
+  });
+
+  describe("access control", () => {
+    it("hides the team from non-members", async () => {
+      await expect(ctx.service.getForMember({ teamId: TEAM_ID, userId: OUTSIDER })).rejects.toThrow(
+        /not found/
+      );
+    });
+
+    it("lets members read the team but hides pending signups from them", async () => {
+      ctx.tokens.push({ identifier: "new@example.com", token: "t", teamId: TEAM_ID, expires: new Date() });
+      const memberView = await ctx.service.getForMember({ teamId: TEAM_ID, userId: MEMBER });
+      expect(memberView.members).toHaveLength(3);
+      expect(memberView.pendingSignups).toEqual([]);
+
+      const adminView = await ctx.service.getForMember({ teamId: TEAM_ID, userId: ADMIN });
+      expect(adminView.pendingSignups).toHaveLength(1);
+    });
+
+    it("only lets admins update and only owners delete", async () => {
+      await expect(
+        ctx.service.update({ teamId: TEAM_ID, userId: MEMBER, data: { name: "x" } })
+      ).rejects.toThrow(/ADMIN/);
+      await expect(
+        ctx.service.update({ teamId: TEAM_ID, userId: ADMIN, data: { name: "x" } })
+      ).resolves.toBeDefined();
+      await expect(ctx.service.delete({ teamId: TEAM_ID, userId: ADMIN })).rejects.toThrow(/OWNER/);
+      await ctx.service.delete({ teamId: TEAM_ID, userId: OWNER });
+      expect(ctx.teamRepository.delete).toHaveBeenCalledWith({ id: TEAM_ID });
+    });
+  });
+
+  describe("inviteMember", () => {
+    it("creates a pending membership for an existing user", async () => {
+      const result = await ctx.service.inviteMember({
+        teamId: TEAM_ID,
+        userId: ADMIN,
+        inviterName: "Admin",
+        email: "Outsider@Example.com",
+        role: MembershipRole.MEMBER,
+        locale: "en",
+      });
+      expect(result.status).toBe("invited_existing_user");
+      expect(ctx.find(TEAM_ID, OUTSIDER)).toMatchObject({ accepted: false, role: MembershipRole.MEMBER });
+      expect(ctx.inviteNotifier.sendInvite).toHaveBeenCalledWith(
+        expect.objectContaining({ to: "outsider@example.com", isExistingUser: true, locale: "fr" })
+      );
+    });
+
+    it("creates a signup token for an unknown email and replaces older ones", async () => {
+      const invite = () =>
+        ctx.service.inviteMember({
+          teamId: TEAM_ID,
+          userId: OWNER,
+          inviterName: "Owner",
+          email: "new@example.com",
+          role: MembershipRole.MEMBER,
+          locale: "en",
+        });
+      await invite();
+      await invite();
+      expect(ctx.tokens).toHaveLength(1);
+      expect(ctx.inviteNotifier.sendInvite).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          isExistingUser: false,
+          joinLink: expect.stringContaining(`https://cal.test/signup?token=${ctx.tokens[0].token}`),
+        })
+      );
+    });
+
+    it("rejects inviting someone who is already a member", async () => {
+      await ctx.service.inviteMember({
+        teamId: TEAM_ID,
+        userId: OWNER,
+        inviterName: "Owner",
+        email: "outsider@example.com",
+        role: MembershipRole.MEMBER,
+        locale: "en",
+      });
+      await expect(
+        ctx.service.inviteMember({
+          teamId: TEAM_ID,
+          userId: OWNER,
+          inviterName: "Owner",
+          email: "outsider@example.com",
+          role: MembershipRole.MEMBER,
+          locale: "en",
+        })
+      ).rejects.toThrow(/already been invited/);
+    });
+
+    it("doesn't let admins invite owners or members invite anyone", async () => {
+      await expect(
+        ctx.service.inviteMember({
+          teamId: TEAM_ID,
+          userId: ADMIN,
+          inviterName: "Admin",
+          email: "x@example.com",
+          role: MembershipRole.OWNER,
+          locale: "en",
+        })
+      ).rejects.toThrow(/owners/);
+      await expect(
+        ctx.service.inviteMember({
+          teamId: TEAM_ID,
+          userId: MEMBER,
+          inviterName: "Member",
+          email: "x@example.com",
+          role: MembershipRole.MEMBER,
+          locale: "en",
+        })
+      ).rejects.toThrow(/ADMIN/);
+    });
+  });
+
+  describe("accepting and declining invites", () => {
+    beforeEach(() => {
+      ctx.memberships.push({
+        teamId: TEAM_ID,
+        userId: OUTSIDER,
+        role: MembershipRole.MEMBER,
+        accepted: false,
+      });
+    });
+
+    it("accepts a pending invite", async () => {
+      await ctx.service.acceptInvite({ teamId: TEAM_ID, userId: OUTSIDER });
+      expect(ctx.find(TEAM_ID, OUTSIDER)?.accepted).toBe(true);
+    });
+
+    it("declines a pending invite", async () => {
+      await ctx.service.declineInvite({ teamId: TEAM_ID, userId: OUTSIDER });
+      expect(ctx.find(TEAM_ID, OUTSIDER)).toBeUndefined();
+    });
+
+    it("refuses to accept when there is no pending invite", async () => {
+      await expect(ctx.service.acceptInvite({ teamId: TEAM_ID, userId: MEMBER })).rejects.toThrow(
+        /No pending/
+      );
+    });
+  });
+
+  describe("removeMember", () => {
+    it("lets admins remove members but not other admins or owners", async () => {
+      await ctx.service.removeMember({ teamId: TEAM_ID, userId: ADMIN, memberUserId: MEMBER });
+      expect(ctx.find(TEAM_ID, MEMBER)).toBeUndefined();
+
+      ctx.memberships.push({ teamId: TEAM_ID, userId: OUTSIDER, role: MembershipRole.ADMIN, accepted: true });
+      await expect(
+        ctx.service.removeMember({ teamId: TEAM_ID, userId: ADMIN, memberUserId: OUTSIDER })
+      ).rejects.toThrow(/permission/);
+      await expect(
+        ctx.service.removeMember({ teamId: TEAM_ID, userId: ADMIN, memberUserId: OWNER })
+      ).rejects.toThrow(/permission/);
+    });
+
+    it("sends self-removal through leave", async () => {
+      await expect(
+        ctx.service.removeMember({ teamId: TEAM_ID, userId: ADMIN, memberUserId: ADMIN })
+      ).rejects.toThrow(/leave team/);
+    });
+
+    it("lets owners remove another owner", async () => {
+      ctx.memberships.push({
+        teamId: TEAM_ID,
+        userId: SECOND_OWNER,
+        role: MembershipRole.OWNER,
+        accepted: true,
+      });
+      await ctx.service.removeMember({ teamId: TEAM_ID, userId: OWNER, memberUserId: SECOND_OWNER });
+      expect(ctx.find(TEAM_ID, SECOND_OWNER)).toBeUndefined();
+    });
+  });
+
+  describe("leave", () => {
+    it("blocks the last owner from leaving", async () => {
+      await expect(ctx.service.leave({ teamId: TEAM_ID, userId: OWNER })).rejects.toThrow(
+        /at least one owner/
+      );
+    });
+
+    it("lets an owner leave when another owner remains", async () => {
+      ctx.memberships.push({
+        teamId: TEAM_ID,
+        userId: SECOND_OWNER,
+        role: MembershipRole.OWNER,
+        accepted: true,
+      });
+      await ctx.service.leave({ teamId: TEAM_ID, userId: OWNER });
+      expect(ctx.find(TEAM_ID, OWNER)).toBeUndefined();
+    });
+  });
+
+  describe("changeMemberRole", () => {
+    it("lets admins promote a member to admin but not to owner", async () => {
+      await ctx.service.changeMemberRole({
+        teamId: TEAM_ID,
+        userId: ADMIN,
+        memberUserId: MEMBER,
+        role: MembershipRole.ADMIN,
+      });
+      expect(ctx.find(TEAM_ID, MEMBER)?.role).toBe(MembershipRole.ADMIN);
+
+      await expect(
+        ctx.service.changeMemberRole({
+          teamId: TEAM_ID,
+          userId: ADMIN,
+          memberUserId: ADMIN,
+          role: MembershipRole.OWNER,
+        })
+      ).rejects.toThrow(/owner role/);
+    });
+
+    it("doesn't let the last owner demote themselves", async () => {
+      await expect(
+        ctx.service.changeMemberRole({
+          teamId: TEAM_ID,
+          userId: OWNER,
+          memberUserId: OWNER,
+          role: MembershipRole.MEMBER,
+        })
+      ).rejects.toThrow(/at least one owner/);
+    });
+
+    it("lets an owner promote someone to owner", async () => {
+      await ctx.service.changeMemberRole({
+        teamId: TEAM_ID,
+        userId: OWNER,
+        memberUserId: ADMIN,
+        role: MembershipRole.OWNER,
+      });
+      expect(ctx.find(TEAM_ID, ADMIN)?.role).toBe(MembershipRole.OWNER);
+    });
+  });
+
+  describe("hardening", () => {
+    it("treats pending invitees like strangers", async () => {
+      ctx.memberships.push({
+        teamId: TEAM_ID,
+        userId: OUTSIDER,
+        role: MembershipRole.ADMIN,
+        accepted: false,
+      });
+      await expect(ctx.service.getForMember({ teamId: TEAM_ID, userId: OUTSIDER })).rejects.toThrow(
+        /not found/
+      );
+      await expect(
+        ctx.service.update({ teamId: TEAM_ID, userId: OUTSIDER, data: { name: "x" } })
+      ).rejects.toThrow(/not found/);
+    });
+
+    it("rejects every write from a non-member with NOT_FOUND", async () => {
+      const actor = { teamId: TEAM_ID, userId: OUTSIDER };
+      const writes = [
+        () => ctx.service.update({ ...actor, data: { name: "x" } }),
+        () => ctx.service.delete(actor),
+        () =>
+          ctx.service.inviteMember({
+            ...actor,
+            inviterName: "x",
+            email: "x@example.com",
+            role: MembershipRole.MEMBER,
+            locale: "en",
+          }),
+        () => ctx.service.cancelPendingSignup({ ...actor, email: "x@example.com" }),
+        () => ctx.service.removeMember({ ...actor, memberUserId: MEMBER }),
+        () => ctx.service.changeMemberRole({ ...actor, memberUserId: MEMBER, role: MembershipRole.ADMIN }),
+        () => ctx.service.leave(actor),
+      ];
+      for (const write of writes) {
+        await expect(write()).rejects.toThrow(/not found|not a member/);
+      }
+    });
+
+    it("gives new-user invite tokens a 7 day expiry", async () => {
+      const before = Date.now();
+      await ctx.service.inviteMember({
+        teamId: TEAM_ID,
+        userId: OWNER,
+        inviterName: "Owner",
+        email: "new@example.com",
+        role: MembershipRole.MEMBER,
+        locale: "en",
+      });
+      const [token] = ctx.tokens;
+      expect(token).toMatchObject({ teamId: TEAM_ID, expiresInDays: 7 });
+      const sevenDays = 7 * 24 * 60 * 60 * 1000;
+      expect(token.expires.getTime()).toBeGreaterThanOrEqual(before + sevenDays);
+      expect(token.expires.getTime()).toBeLessThanOrEqual(Date.now() + sevenDays);
+    });
+
+    it("doesn't let an admin change another admin's role", async () => {
+      ctx.memberships.push({ teamId: TEAM_ID, userId: OUTSIDER, role: MembershipRole.ADMIN, accepted: true });
+      await expect(
+        ctx.service.changeMemberRole({
+          teamId: TEAM_ID,
+          userId: ADMIN,
+          memberUserId: OUTSIDER,
+          role: MembershipRole.MEMBER,
+        })
+      ).rejects.toThrow(/permission/);
+    });
+
+    it("rolls back the pending membership when the invite email fails", async () => {
+      vi.mocked(ctx.inviteNotifier.sendInvite).mockRejectedValueOnce(new Error("SMTP down"));
+      await expect(
+        ctx.service.inviteMember({
+          teamId: TEAM_ID,
+          userId: OWNER,
+          inviterName: "Owner",
+          email: "outsider@example.com",
+          role: MembershipRole.MEMBER,
+          locale: "en",
+        })
+      ).rejects.toThrow("SMTP down");
+      expect(ctx.find(TEAM_ID, OUTSIDER)).toBeUndefined();
+    });
+
+    it("rolls back the signup token when the invite email fails", async () => {
+      vi.mocked(ctx.inviteNotifier.sendInvite).mockRejectedValueOnce(new Error("SMTP down"));
+      await expect(
+        ctx.service.inviteMember({
+          teamId: TEAM_ID,
+          userId: OWNER,
+          inviterName: "Owner",
+          email: "new@example.com",
+          role: MembershipRole.MEMBER,
+          locale: "en",
+        })
+      ).rejects.toThrow("SMTP down");
+      expect(ctx.tokens).toHaveLength(0);
+    });
+  });
+});

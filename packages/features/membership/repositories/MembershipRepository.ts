@@ -340,6 +340,51 @@ export class MembershipRepository {
     });
   }
 
+  async createOne({
+    teamId,
+    userId,
+    role,
+    accepted,
+  }: {
+    teamId: number;
+    userId: number;
+    role: MembershipRole;
+    accepted: boolean;
+  }) {
+    return this.prismaClient.membership.create({
+      data: { teamId, userId, role, accepted },
+      select: membershipSelect,
+    });
+  }
+
+  async updateRole({ userId, teamId, role }: { userId: number; teamId: number; role: MembershipRole }) {
+    return this.prismaClient.membership.update({
+      where: { userId_teamId: { userId, teamId } },
+      data: { role },
+      select: membershipSelect,
+    });
+  }
+
+  async markAccepted({ userId, teamId }: { userId: number; teamId: number }) {
+    return this.prismaClient.membership.update({
+      where: { userId_teamId: { userId, teamId } },
+      data: { accepted: true },
+      select: membershipSelect,
+    });
+  }
+
+  async deleteByUserIdAndTeamId({ userId, teamId }: { userId: number; teamId: number }) {
+    // Host rows are keyed by user, not membership, so they would otherwise outlive the membership.
+    await this.prismaClient.$transaction([
+      this.prismaClient.host.deleteMany({ where: { userId, eventType: { teamId } } }),
+      this.prismaClient.membership.delete({ where: { userId_teamId: { userId, teamId } } }),
+    ]);
+  }
+
+  async countAcceptedByTeamIdAndRole({ teamId, role }: { teamId: number; role: MembershipRole }) {
+    return this.prismaClient.membership.count({ where: { teamId, role, accepted: true } });
+  }
+
   async findRoleByUserIdAndTeamId({ userId, teamId }: { userId: number; teamId: number }) {
     return await this.prismaClient.membership.findUnique({
       where: {
