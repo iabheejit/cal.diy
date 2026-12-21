@@ -9,8 +9,10 @@ import { isReservedTeamSlug } from "@calcom/lib/reservedSlugs";
 import slugify from "@calcom/lib/slugify";
 import { MembershipRole } from "@calcom/prisma/enums";
 import type { ITeamInviteNotifier, TeamInviteNotification } from "../lib/TeamInviteNotifier";
+import { normalizeTeamLogo } from "../lib/teamLogo";
 import { canAssignRole, canManageMember, hasAtLeastRole } from "../lib/teamRoles";
 import type { TeamInviteTokenRepository } from "../repositories/TeamInviteTokenRepository";
+import type { TeamLogoRepository } from "../repositories/TeamLogoRepository";
 import type { TeamDto, TeamRepository, TeamUpdateInput } from "../repositories/TeamRepository";
 
 type Actor = { teamId: number; userId: number };
@@ -21,6 +23,7 @@ export const TEAM_INVITE_EXPIRY_DAYS = 7;
 
 export interface ITeamServiceDeps {
   teamRepository: TeamRepository;
+  teamLogoRepository: Pick<TeamLogoRepository, "upsertByTeamId" | "deleteByTeamId">;
   membershipRepository: MembershipRepository;
   userRepository: Pick<UserRepository, "findByEmail">;
   inviteTokenRepository: TeamInviteTokenRepository;
@@ -98,6 +101,20 @@ export class TeamService {
     }
 
     return this.deps.teamRepository.update({ id: teamId, data: update });
+  }
+
+  async uploadLogo({ teamId, userId, logo }: Actor & { logo: string }) {
+    await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
+    const data = await normalizeTeamLogo(logo);
+    const { objectKey } = await this.deps.teamLogoRepository.upsertByTeamId({ teamId, data });
+    return this.deps.teamRepository.update({ id: teamId, data: { logoUrl: `/api/avatar/${objectKey}.png` } });
+  }
+
+  async removeLogo({ teamId, userId }: Actor) {
+    await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
+    // The row is deleted first so the old /api/avatar URL stops resolving even if clearing logoUrl fails.
+    await this.deps.teamLogoRepository.deleteByTeamId({ teamId });
+    return this.deps.teamRepository.update({ id: teamId, data: { logoUrl: null } });
   }
 
   async delete({ teamId, userId }: Actor) {

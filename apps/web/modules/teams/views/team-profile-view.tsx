@@ -9,6 +9,7 @@ import type { RouterInputs, RouterOutputs } from "@calcom/trpc/react";
 import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
 import { TextAreaField, TextField } from "@calcom/ui/components/form";
+import { ImageUploader } from "@calcom/ui/components/image-uploader";
 import { SkeletonText } from "@calcom/ui/components/skeleton";
 import { showToast } from "@calcom/ui/components/toast";
 import { useRouter } from "next/navigation";
@@ -69,7 +70,7 @@ function FieldError({ message }: { message?: string }) {
   );
 }
 
-const RENDERED_FIELDS = ["name", "slug", "bio", "logoUrl", "brandColor", "darkBrandColor"] as const;
+const RENDERED_FIELDS = ["name", "slug", "bio", "brandColor", "darkBrandColor"] as const;
 
 export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolean }) {
   const { t } = useLocale();
@@ -77,7 +78,6 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
   const [name, setName] = useState(team.name);
   const [slug, setSlug] = useState(team.slug ?? "");
   const [bio, setBio] = useState(team.bio ?? "");
-  const [logoUrl, setLogoUrl] = useState(team.logoUrl ?? "");
   const [brandColor, setBrandColor] = useState(team.brandColor ?? "");
   const [darkBrandColor, setDarkBrandColor] = useState(team.darkBrandColor ?? "");
 
@@ -93,13 +93,32 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
     },
   });
 
+  const refreshTeam = async () => {
+    await Promise.all([
+      utils.viewer.teams.get.invalidate({ teamId: team.id }),
+      utils.viewer.teams.list.invalidate(),
+    ]);
+  };
+
+  // The logo is saved on its own, like an avatar, so it never rides along with (or is blocked by) the text fields.
+  const uploadLogo = trpc.viewer.teams.uploadLogo.useMutation({
+    onSuccess: async () => {
+      showToast(t("team_logo_updated"), "success");
+      await refreshTeam();
+    },
+    onError: (error) => showToast(t(error.message), "error"),
+  });
+  const removeLogo = trpc.viewer.teams.removeLogo.useMutation({
+    onSuccess: async () => {
+      showToast(t("team_logo_removed"), "success");
+      await refreshTeam();
+    },
+    onError: (error) => showToast(t(error.message), "error"),
+  });
+
   // Unchanged legacy values are not re-validated, since they are not sent and must not block an unrelated edit.
   const isChanged = (value: string, stored: string | null) => emptyToNull(value) !== (stored ?? null);
   const clientErrors = {
-    logoUrl:
-      isChanged(logoUrl, team.logoUrl) && logoUrl.trim() && !logoUrl.trim().startsWith("https://")
-        ? t("team_logo_url_https_error")
-        : undefined,
     brandColor:
       isChanged(brandColor, team.brandColor) && brandColor.trim() && !HEX_COLOR.test(brandColor.trim())
         ? t("invalid_hex_color")
@@ -130,7 +149,6 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
     if (name.trim() !== team.name) payload.name = name.trim();
     if (slug.trim() !== (team.slug ?? "")) payload.slug = slug.trim();
     if (emptyToNull(bio) !== (team.bio ?? null)) payload.bio = emptyToNull(bio);
-    if (emptyToNull(logoUrl) !== (team.logoUrl ?? null)) payload.logoUrl = emptyToNull(logoUrl);
     if (emptyToNull(brandColor) !== (team.brandColor ?? null)) payload.brandColor = emptyToNull(brandColor);
     if (emptyToNull(darkBrandColor) !== (team.darkBrandColor ?? null)) {
       payload.darkBrandColor = emptyToNull(darkBrandColor);
@@ -175,17 +193,40 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
         />
         <FieldError message={serverError("bio")} />
       </div>
-      <div data-testid="field-logoUrl">
-        <TextField
-          label={t("team_logo_url")}
-          name="logoUrl"
-          type="url"
-          placeholder="https://"
-          disabled={!canEdit}
-          value={logoUrl}
-          onChange={(e) => setLogoUrl(e.target.value)}
-        />
-        <FieldError message={clientErrors.logoUrl ?? serverError("logoUrl")} />
+      <div data-testid="field-logo">
+        <h2 className="mb-2 font-medium text-sm">{t("team_logo")}</h2>
+        <div className="flex items-center gap-4">
+          {team.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={team.logoUrl}
+              alt={t("team_logo_alt", { name: team.name })}
+              className="h-16 w-16 rounded-md"
+            />
+          ) : null}
+          {canEdit && (
+            <div className="flex gap-2">
+              <ImageUploader
+                target="logo"
+                id="team-logo-upload"
+                testId="team-logo"
+                buttonMsg={t("upload_logo")}
+                imageSrc={team.logoUrl ?? undefined}
+                uploadInstruction={t("team_logo_upload_instruction")}
+                handleAvatarChange={(logo) => uploadLogo.mutate({ teamId: team.id, logo })}
+              />
+              {team.logoUrl && (
+                <Button
+                  type="button"
+                  color="secondary"
+                  loading={removeLogo.isPending}
+                  onClick={() => removeLogo.mutate({ teamId: team.id })}>
+                  {t("remove_logo")}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div data-testid="field-brandColor">
