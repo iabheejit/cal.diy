@@ -71,7 +71,6 @@ export type BuildHostsWriteParams = {
   acceptedMemberIds: number[];
   assignAllTeamMembers: boolean;
   eventTypeId: number;
-  isOrgChildTeam: boolean;
 };
 
 export type BuildHostsWriteResult =
@@ -134,17 +133,19 @@ export function buildHostsWrite({
   acceptedMemberIds,
   assignAllTeamMembers,
   eventTypeId,
-  isOrgChildTeam,
 }: BuildHostsWriteParams): BuildHostsWriteResult {
+  // Last entry wins so a repeated userId never produces two rows for the unique (userId, eventTypeId) key.
+  const dedupedInput = inputHosts
+    ? [...new Map(inputHosts.map((host) => [host.userId, host])).values()]
+    : undefined;
   const hosts = assignAllTeamMembers
-    ? expandToAcceptedMembers(acceptedMemberIds, inputHosts, oldHosts)
-    : (inputHosts ?? []);
+    ? expandToAcceptedMembers(acceptedMemberIds, dedupedInput, oldHosts)
+    : (dedupedInput ?? []);
 
-  // With assignAll the hosts are derived from the accepted members, so non-member input is dropped even on
-  // org child teams; without it, org child teams may host parent-org members who are not sub-team members.
+  // With assignAll the hosts are derived from the accepted members, so non-member input is dropped.
   if (!assignAllTeamMembers) {
     const memberIdSet = new Set(acceptedMemberIds);
-    if (!isOrgChildTeam && !hosts.every((host) => memberIdSet.has(host.userId))) {
+    if (!hosts.every((host) => memberIdSet.has(host.userId))) {
       return { ok: false, code: "HOST_NOT_TEAM_MEMBER" };
     }
   }

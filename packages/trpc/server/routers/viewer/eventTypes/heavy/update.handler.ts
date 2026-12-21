@@ -126,9 +126,11 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     hosts,
     id,
     multiplePrivateLinks,
-    // Extract this from the input so it doesn't get saved in the db
-    // eslint-disable-next-line
-    userId,
+    // Ownership fields are never writable through update; the stored values are authoritative.
+    userId: _ignoredUserId,
+    teamId: inputTeamId,
+    profileId: _ignoredProfileId,
+    parentId: _ignoredParentId,
     bookingFields,
     offsetStart,
     secondaryEmailId,
@@ -230,8 +232,9 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     },
   });
 
-  if (input.teamId && eventType.team?.id && input.teamId !== eventType.team.id) {
-    throw new TRPCError({ code: "UNAUTHORIZED" });
+  const storedTeamId = eventType.team?.id ?? null;
+  if (inputTeamId != null && inputTeamId !== storedTeamId) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "event_type_owner_cannot_change" });
   }
 
   const finalSeatsPerTimeSlot =
@@ -245,7 +248,7 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     });
   }
 
-  const teamId = input.teamId || eventType.team?.id;
+  const teamId = storedTeamId;
   const effectiveSchedulingType =
     input.schedulingType !== undefined ? input.schedulingType : eventType.schedulingType;
   const effectiveAssignAllTeamMembers =
@@ -256,7 +259,7 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     if (!isTeamSchedulingType(effectiveSchedulingType)) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: "Team event types must use round robin or collective scheduling.",
+        message: "team_event_type_requires_rr_or_collective",
       });
     }
   }
@@ -304,6 +307,10 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     ...(enablePerHostLocations !== undefined && { enablePerHostLocations }),
   };
   data.locations = locations ?? undefined;
+  delete data.team;
+  delete data.owner;
+  delete data.parent;
+  delete data.profile;
 
   if (periodType) {
     data.periodType = handlePeriodType(periodType);
@@ -535,6 +542,11 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
   const isSwitchingToCollective =
     effectiveSchedulingType === SchedulingType.COLLECTIVE &&
     eventType.schedulingType !== SchedulingType.COLLECTIVE;
+  // Same for the reverse: stored collective hosts are all isFixed=true, which would otherwise survive as fixed RR hosts.
+  const isSwitchingFromCollective =
+    effectiveSchedulingType === SchedulingType.ROUND_ROBIN &&
+    eventType.schedulingType === SchedulingType.COLLECTIVE;
+  const rewriteStoredHosts = isSwitchingToCollective || isSwitchingFromCollective;
 
   // MANAGED parents and untyped rows keep assignAllTeamMembers but must never get Host rows.
   if (hosts?.length) {
@@ -544,17 +556,17 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
   if (
     teamId &&
     isTeamSchedulingType(effectiveSchedulingType) &&
-    (hosts || effectiveAssignAllTeamMembers || isSwitchingToCollective)
+    (hosts || effectiveAssignAllTeamMembers || rewriteStoredHosts)
   ) {
     const teamMemberIds = await membershipRepo.listAcceptedTeamMemberIds({ teamId });
     const result = buildHostsWrite({
       existingHosts: eventType.hosts,
       inputHosts:
         hosts ??
-        (isSwitchingToCollective
+        (rewriteStoredHosts
           ? eventType.hosts.map(({ userId, isFixed, priority, weight, scheduleId, groupId }) => ({
               userId,
-              isFixed,
+              isFixed: isSwitchingFromCollective ? false : isFixed,
               priority,
               weight,
               scheduleId,
@@ -565,10 +577,9 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
       acceptedMemberIds: teamMemberIds,
       assignAllTeamMembers: effectiveAssignAllTeamMembers,
       eventTypeId: id,
-      isOrgChildTeam: !!eventType.team?.parentId,
     });
     if (!result.ok) {
-      throw new TRPCError({ code: "FORBIDDEN" });
+      throw new TRPCError({ code: "BAD_REQUEST", message: "host_not_team_member" });
     }
     hostLocationDeletions = result.hostLocationDeletions;
     data.hosts = result.write;
