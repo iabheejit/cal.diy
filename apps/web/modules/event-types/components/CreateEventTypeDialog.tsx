@@ -6,7 +6,6 @@ import { useTypedQuery } from "@calcom/lib/hooks/useTypedQuery";
 import type { EventType } from "@calcom/prisma/client";
 import type { MembershipRole } from "@calcom/prisma/enums";
 import { SchedulingType } from "@calcom/prisma/enums";
-import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
 import { DialogClose, DialogContent, DialogFooter } from "@calcom/ui/components/dialog";
 import { showToast } from "@calcom/ui/components/toast";
@@ -109,6 +108,7 @@ export function CreateEventTypeDialog({ profileOptions }: { profileOptions: Prof
 
   const schedulingTypeFromUrl = isTeamSchedulingType(schedulingTypeParam) ? schedulingTypeParam : undefined;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: form is a stable react-hook-form instance and must not retrigger this effect
   useEffect(() => {
     if (!teamProfile?.teamId) {
       form.setValue("teamId", undefined);
@@ -117,7 +117,6 @@ export function CreateEventTypeDialog({ profileOptions }: { profileOptions: Prof
     }
     form.setValue("teamId", teamProfile.teamId);
     if (schedulingTypeFromUrl) form.setValue("schedulingType", schedulingTypeFromUrl);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teamProfile?.teamId, schedulingTypeFromUrl]);
 
   const watchedSchedulingType = form.watch("schedulingType");
