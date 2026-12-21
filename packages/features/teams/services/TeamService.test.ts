@@ -291,7 +291,7 @@ describe("TeamService", () => {
       );
     });
 
-    it("rejects inviting someone who is already a member", async () => {
+    it("rejects re-inviting someone who still has a pending invite", async () => {
       await ctx.service.inviteMember({
         teamId: TEAM_ID,
         userId: OWNER,
@@ -310,6 +310,26 @@ describe("TeamService", () => {
           locale: "en",
         })
       ).rejects.toThrow(/already been invited/);
+    });
+
+    it("rejects inviting someone who is already an accepted member", async () => {
+      ctx.memberships.push({
+        teamId: TEAM_ID,
+        userId: OUTSIDER,
+        role: MembershipRole.MEMBER,
+        accepted: true,
+      });
+      await expect(
+        ctx.service.inviteMember({
+          teamId: TEAM_ID,
+          userId: OWNER,
+          inviterName: "Owner",
+          email: "outsider@example.com",
+          role: MembershipRole.MEMBER,
+          locale: "en",
+        })
+      ).rejects.toThrow(/already a member/);
+      expect(ctx.inviteNotifier.sendInvite).not.toHaveBeenCalled();
     });
 
     it("doesn't let admins invite owners or members invite anyone", async () => {
