@@ -9,7 +9,7 @@ import { Label, Select, TextField } from "@calcom/ui/components/form";
 import { showToast } from "@calcom/ui/components/toast";
 import type { FormEvent } from "react";
 import { useState } from "react";
-import { useRoleOptions } from "../lib/useRoleOptions";
+import { type RoleOption, useRoleOptions } from "../lib/useRoleOptions";
 
 export function InviteMemberForm({ teamId, actorRole }: { teamId: number; actorRole: MembershipRole }) {
   const { t } = useLocale();
