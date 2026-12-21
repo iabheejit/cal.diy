@@ -4775,5 +4775,11 @@
   "invalid_hex_color": "Enter a colour like #292929",
   "no_pending_invites": "No pending invites",
   "team_logo_url_https_error": "Logo URL must start with https://",
+  "team_event_type_requires_rr_or_collective": "Team event types must use round robin or collective scheduling.",
+  "scheduling_type_required": "Select a scheduling type",
+  "no_permission_create_team_event_type": "You don't have permission to create event types for this team.",
+  "assignment_collective_description": "Meetings are booked when all hosts are available",
+  "assignment_round_robin_description": "Meetings rotate between hosts",
+  "assignment_managed_unsupported": "Managed event types can't be assigned to hosts here.",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }
