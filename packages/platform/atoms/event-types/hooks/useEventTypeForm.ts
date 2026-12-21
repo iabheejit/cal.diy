@@ -281,6 +281,11 @@ export const useEventTypeForm = ({
         updatedFields[typedKey] = values[typedKey];
       }
     });
+    // react-hook-form leaves dirtyFields.hosts all-false when only trailing hosts are removed,
+    // so a shrunk list would otherwise never be sent and the removed Host rows would survive.
+    if (dirtyFields.hosts && values.hosts.length !== eventType.hosts.length) {
+      updatedFields.hosts = values.hosts;
+    }
     return updatedFields;
   };
 
