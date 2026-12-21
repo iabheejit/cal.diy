@@ -201,8 +201,8 @@ export class TeamService {
   }
 
   async leave({ teamId, userId }: Actor) {
-    const membership = await this.requireMembership({ teamId, userId });
-    if (membership.role === MembershipRole.OWNER && membership.accepted) {
+    const role = await this.requireRole({ teamId, userId }, MembershipRole.MEMBER);
+    if (role === MembershipRole.OWNER) {
       await this.assertNotLastOwner(teamId);
     }
     await this.deps.membershipRepository.deleteByUserIdAndTeamId({ teamId, userId });

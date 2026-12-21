@@ -460,6 +460,17 @@ describe("TeamService", () => {
       }
     });
 
+    it("treats a pending invitee calling leave like a stranger", async () => {
+      ctx.memberships.push({
+        teamId: TEAM_ID,
+        userId: OUTSIDER,
+        role: MembershipRole.MEMBER,
+        accepted: false,
+      });
+      await expect(ctx.service.leave({ teamId: TEAM_ID, userId: OUTSIDER })).rejects.toThrow(/not found/);
+      expect(ctx.find(TEAM_ID, OUTSIDER)).toBeDefined();
+    });
+
     it("gives new-user invite tokens a 7 day expiry", async () => {
       const before = Date.now();
       await ctx.service.inviteMember({
