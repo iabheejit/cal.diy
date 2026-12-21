@@ -35,11 +35,16 @@ export default async function handler(body: Record<string, string>) {
     return NextResponse.json({ message: "Invalid username" }, { status: 422 });
   }
 
-  let foundToken: { id: number; teamId: number | null; expires: Date } | null = null;
+  let foundToken: { id: number; identifier: string; teamId: number | null; expires: Date } | null = null;
   let correctedUsername = username;
   if (token) {
     foundToken = await findTokenByToken({ token });
     throwIfTokenExpired(foundToken?.expires);
+    // A team invite link is only good for the address it was sent to; without this check a leaked link
+    // lets anyone sign up with any email and join the team.
+    if (foundToken?.teamId && foundToken.identifier !== userEmail) {
+      return NextResponse.json({ message: "This invite was sent to a different email address" }, { status: 403 });
+    }
     correctedUsername = await validateAndGetCorrectedUsernameForTeam({
       username,
       email: userEmail,
