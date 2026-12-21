@@ -1,35 +1,72 @@
-import { describe, it, expect, vi } from "vitest";
-
 import { Prisma } from "@calcom/prisma/client";
-
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { updateHandler } from "./update.handler";
 
-function buildCtx(existing: { schedulingType: string | null; teamId: number | null }) {
+const { listAcceptedTeamMemberIds } = vi.hoisted(() => ({
+  listAcceptedTeamMemberIds: vi.fn(),
+}));
+
+vi.mock("@calcom/features/membership/repositories/MembershipRepository", () => ({
+  MembershipRepository: class {
+    listAcceptedTeamMemberIds = listAcceptedTeamMemberIds;
+    hasMembership = vi.fn().mockResolvedValue(true);
+  },
+}));
+
+vi.mock("@calcom/features/hashedLink/lib/repository/HashedLinkRepository", () => ({
+  HashedLinkRepository: { create: () => ({ findLinksByEventTypeId: vi.fn().mockResolvedValue([]) }) },
+}));
+
+vi.mock("@calcom/features/hashedLink/lib/service/HashedLinkService", () => ({
+  HashedLinkService: class {
+    handleMultiplePrivateLinks = vi.fn().mockResolvedValue(undefined);
+  },
+}));
+
+type ExistingHost = {
+  userId: number;
+  isFixed: boolean;
+  priority: number | null;
+  weight: number | null;
+  scheduleId: number | null;
+  groupId: string | null;
+};
+
+type Existing = {
+  schedulingType: string | null;
+  teamId: number | null;
+  assignAllTeamMembers?: boolean;
+  hosts?: ExistingHost[];
+};
+
+function buildCtx(existing: Existing) {
   const findUniqueOrThrow = vi.fn().mockResolvedValue({
     title: "t",
     locations: [],
-    hosts: [],
+    hosts: existing.hosts ?? [],
     hostGroups: [],
     children: [],
     fieldTranslations: [],
     schedulingType: existing.schedulingType,
-    assignAllTeamMembers: false,
+    assignAllTeamMembers: existing.assignAllTeamMembers ?? false,
     team: existing.teamId ? { id: existing.teamId, parentId: null, members: [] } : null,
   });
+  const update = vi.fn().mockResolvedValue({ id: 5, slug: "s", schedulingType: existing.schedulingType });
   return {
     findUniqueOrThrow,
+    update,
     ctx: {
       user: { id: 1, organizationId: null, profile: { organizationId: null } },
-      prisma: { eventType: { findUniqueOrThrow } },
+      prisma: {
+        eventType: { findUniqueOrThrow, update },
+        hostGroup: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      },
     },
   };
 }
 
 describe("update.handler team scheduling type validation", () => {
-  const call = (
-    existing: { schedulingType: string | null; teamId: number | null },
-    input: Record<string, unknown>
-  ) => {
+  const call = (existing: Existing, input: Record<string, unknown>) => {
     const { ctx } = buildCtx(existing);
     return updateHandler({ ctx, input: { id: 5, ...input } } as unknown as Parameters<
       typeof updateHandler
@@ -46,6 +83,77 @@ describe("update.handler team scheduling type validation", () => {
   });
 });
 
+describe("update.handler host persistence", () => {
+  const run = async (existing: Existing, input: Record<string, unknown>) => {
+    const { ctx, update } = buildCtx(existing);
+    await updateHandler({ ctx, input: { id: 5, ...input } } as unknown as Parameters<
+      typeof updateHandler
+    >[0]);
+    const data = update.mock.calls[0]?.[0]?.data;
+    return data;
+  };
+
+  const storedHost = (userId: number, isFixed: boolean): ExistingHost => ({
+    userId,
+    isFixed,
+    priority: 3,
+    weight: 50,
+    scheduleId: 9,
+    groupId: null,
+  });
+
+  beforeEach(() => {
+    listAcceptedTeamMemberIds.mockReset();
+    listAcceptedTeamMemberIds.mockResolvedValue([1, 2, 3]);
+  });
+
+  it("forces isFixed from the existing collective type when the input has no schedulingType", async () => {
+    const data = await run(
+      { teamId: 3, schedulingType: "COLLECTIVE" },
+      { hosts: [{ userId: 1, isFixed: false }] }
+    );
+
+    expect(data.hosts.create[0]).toMatchObject({ userId: 1, isFixed: true });
+  });
+
+  it("expands to every accepted member when assignAll is stored and hosts are omitted", async () => {
+    const data = await run({ teamId: 3, schedulingType: "ROUND_ROBIN", assignAllTeamMembers: true }, {});
+
+    expect(data.hosts.create.map((host: { userId: number }) => host.userId)).toEqual([1, 2, 3]);
+  });
+
+  it("does not sync hosts for a MANAGED parent that stores assignAllTeamMembers", async () => {
+    const data = await run(
+      { teamId: 3, schedulingType: "MANAGED", assignAllTeamMembers: true },
+      { title: "renamed" }
+    );
+
+    expect(data.hosts).toBeUndefined();
+    expect(listAcceptedTeamMemberIds).not.toHaveBeenCalled();
+  });
+
+  it("makes every stored host fixed when switching to collective without sending hosts", async () => {
+    const data = await run(
+      {
+        teamId: 3,
+        schedulingType: "ROUND_ROBIN",
+        hosts: [storedHost(1, false), storedHost(2, false)],
+      },
+      { schedulingType: "COLLECTIVE" }
+    );
+
+    expect(data.hosts.deleteMany.OR).toEqual([]);
+    expect(data.hosts.create).toEqual([]);
+    expect(data.hosts.update).toHaveLength(2);
+    expect(data.hosts.update[0].data).toMatchObject({
+      isFixed: true,
+      priority: 3,
+      weight: 50,
+      scheduleId: 9,
+    });
+    expect(data.hosts.update[1].data.isFixed).toBe(true);
+  });
+});
 
 describe("update.handler", () => {
   describe("bookingFields null to Prisma.DbNull transformation", () => {

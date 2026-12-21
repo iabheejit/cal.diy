@@ -140,6 +140,8 @@ export function buildHostsWrite({
     ? expandToAcceptedMembers(acceptedMemberIds, inputHosts, oldHosts)
     : (inputHosts ?? []);
 
+  // With assignAll the hosts are derived from the accepted members, so non-member input is dropped even on
+  // org child teams; without it, org child teams may host parent-org members who are not sub-team members.
   if (!assignAllTeamMembers) {
     const memberIdSet = new Set(acceptedMemberIds);
     if (!isOrgChildTeam && !hosts.every((host) => memberIdSet.has(host.userId))) {

@@ -1,7 +1,5 @@
-import { describe, expect, it } from "vitest";
-
 import { SchedulingType } from "@calcom/prisma/enums";
-
+import { describe, expect, it } from "vitest";
 import { buildHostsWrite, isTeamSchedulingType } from "./buildHostsWrite";
 
 const baseParams = {
@@ -64,15 +62,6 @@ describe("buildHostsWrite", () => {
 
     expect(write.create[0].isFixed).toBe(true);
     expect(write.update[0].data.isFixed).toBe(true);
-  });
-
-  it("collective is honoured when the scheduling type only comes from the existing event", () => {
-    const { write } = run({
-      effectiveSchedulingType: SchedulingType.COLLECTIVE,
-      inputHosts: [{ userId: 3 }],
-    });
-
-    expect(write.create[0].isFixed).toBe(true);
   });
 
   it("rejects hosts that are not accepted team members", () => {
@@ -154,6 +143,20 @@ describe("buildHostsWrite", () => {
     it("ignores input hosts that are not accepted members instead of rejecting", () => {
       const { write } = run({ assignAllTeamMembers: true, inputHosts: [{ userId: 99 }] });
       expect(write.create.map((h) => h.userId)).toEqual([1, 2, 3]);
+    });
+
+    it("drops non sub-team members on org child teams when assigning all members", () => {
+      const { write } = run({
+        assignAllTeamMembers: true,
+        isOrgChildTeam: true,
+        inputHosts: [{ userId: 99 }],
+      });
+      expect(write.create.map((h) => h.userId)).toEqual([1, 2, 3]);
+    });
+
+    it("keeps non sub-team members on org child teams without assignAll", () => {
+      const { write } = run({ isOrgChildTeam: true, inputHosts: [{ userId: 99 }] });
+      expect(write.create.map((h) => h.userId)).toEqual([99]);
     });
 
     it("forces isFixed for collective", () => {

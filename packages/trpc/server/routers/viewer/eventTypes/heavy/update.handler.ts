@@ -4,10 +4,7 @@ import { eventTypeAppMetadataOptionalSchema } from "@calcom/app-store/zod-utils"
 import { CalVideoSettingsRepository } from "@calcom/features/calVideoSettings/repositories/CalVideoSettingsRepository";
 import { HashedLinkRepository } from "@calcom/features/hashedLink/lib/repository/HashedLinkRepository";
 import { HashedLinkService } from "@calcom/features/hashedLink/lib/service/HashedLinkService";
-import {
-  buildHostsWrite,
-  isTeamSchedulingType,
-} from "@calcom/features/host/lib/buildHostsWrite";
+import { buildHostsWrite, isTeamSchedulingType } from "@calcom/features/host/lib/buildHostsWrite";
 import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
 import { ScheduleRepository } from "@calcom/features/schedules/repositories/ScheduleRepository";
 import tasker from "@calcom/features/tasker";
@@ -17,7 +14,7 @@ import logger from "@calcom/lib/logger";
 import { validateBookerLayouts } from "@calcom/lib/validateBookerLayouts";
 import type { PrismaClient } from "@calcom/prisma";
 import { Prisma } from "@calcom/prisma/client";
-import { EventTypeAutoTranslatedField, RRTimestampBasis } from "@calcom/prisma/enums";
+import { EventTypeAutoTranslatedField, RRTimestampBasis, SchedulingType } from "@calcom/prisma/enums";
 import { eventTypeLocations } from "@calcom/prisma/zod-utils";
 import { TRPCError } from "@trpc/server";
 import type { GetServerSidePropsContext, NextApiResponse } from "next";
@@ -122,6 +119,8 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
           priority: true,
           weight: true,
           isFixed: true,
+          scheduleId: true,
+          groupId: true,
         },
       },
       calVideoSettings: {
@@ -473,11 +472,32 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
 
   let hostLocationDeletions: { userId: number; eventTypeId: number }[] = [];
 
-  if (teamId && (hosts || effectiveAssignAllTeamMembers)) {
+  // Existing hosts must be rewritten on a switch to COLLECTIVE so their stored isFixed matches the type.
+  const isSwitchingToCollective =
+    effectiveSchedulingType === SchedulingType.COLLECTIVE &&
+    eventType.schedulingType !== SchedulingType.COLLECTIVE;
+
+  // MANAGED parents and untyped rows keep assignAllTeamMembers but must never get Host rows.
+  if (
+    teamId &&
+    isTeamSchedulingType(effectiveSchedulingType) &&
+    (hosts || effectiveAssignAllTeamMembers || isSwitchingToCollective)
+  ) {
     const teamMemberIds = await membershipRepo.listAcceptedTeamMemberIds({ teamId });
     const result = buildHostsWrite({
       existingHosts: eventType.hosts,
-      inputHosts: hosts,
+      inputHosts:
+        hosts ??
+        (isSwitchingToCollective
+          ? eventType.hosts.map(({ userId, isFixed, priority, weight, scheduleId, groupId }) => ({
+              userId,
+              isFixed,
+              priority,
+              weight,
+              scheduleId,
+              groupId,
+            }))
+          : undefined),
       effectiveSchedulingType,
       acceptedMemberIds: teamMemberIds,
       assignAllTeamMembers: effectiveAssignAllTeamMembers,
