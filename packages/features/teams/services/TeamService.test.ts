@@ -387,6 +387,7 @@ describe("TeamService", () => {
       ).resolves.toBeDefined();
       await expect(ctx.service.delete({ teamId: TEAM_ID, userId: ADMIN })).rejects.toThrow(/OWNER/);
       await ctx.service.delete({ teamId: TEAM_ID, userId: OWNER });
+      expect(ctx.teamLogoRepository.deleteByTeamId).toHaveBeenCalledWith({ teamId: TEAM_ID });
       expect(ctx.teamRepository.delete).toHaveBeenCalledWith({ id: TEAM_ID });
     });
   });

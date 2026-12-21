@@ -119,6 +119,8 @@ export class TeamService {
 
   async delete({ teamId, userId }: Actor) {
     await this.requireRole({ teamId, userId }, MembershipRole.OWNER);
+    // Avatar rows have no foreign key to Team, so the logo would otherwise outlive the team and stay served from /api/avatar.
+    await this.deps.teamLogoRepository.deleteByTeamId({ teamId });
     await this.deps.teamRepository.delete({ id: teamId });
   }
 
