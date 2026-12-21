@@ -18,7 +18,7 @@ import { TeamSettingsTabs } from "../components/TeamSettingsTabs";
 
 type Team = RouterOutputs["viewer"]["teams"]["get"]["team"];
 
-type Props = { teamId: number; viewerId: number; initialRole: MembershipRole };
+type Props = { teamId: number; initialRole: MembershipRole };
 
 export default function TeamProfileView({ teamId, initialRole }: Props) {
   const { t } = useLocale();

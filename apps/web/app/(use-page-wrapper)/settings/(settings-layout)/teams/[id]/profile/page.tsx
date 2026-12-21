@@ -15,12 +15,12 @@ export const generateMetadata = async ({ params }: { params: Promise<{ id: strin
 const Page = async ({ params }: PageProps) => {
   const { id } = await params;
   const rawTeamId = typeof id === "string" ? id : "";
-  const { teamId, viewerId, role } = await loadTeamSettingsPage({
+  const { teamId, role } = await loadTeamSettingsPage({
     rawTeamId,
     path: `/settings/teams/${rawTeamId}/profile`,
   });
 
-  return <TeamProfileView teamId={teamId} viewerId={viewerId} initialRole={role} />;
+  return <TeamProfileView teamId={teamId} initialRole={role} />;
 };
 
 export default Page;

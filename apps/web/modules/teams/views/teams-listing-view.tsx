@@ -14,7 +14,6 @@ type TeamsList = RouterOutputs["viewer"]["teams"]["list"];
 type TeamRow = TeamsList["teams"][number];
 
 export default function TeamsListingView() {
-  const { t } = useLocale();
   const { data, isPending, error } = trpc.viewer.teams.list.useQuery();
 
   if (isPending) return <SkeletonText className="h-24 w-full" />;
