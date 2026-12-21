@@ -46,17 +46,17 @@ export const createHandler = async ({ ctx, input }: CreateOptions) => {
   }
 
   const { webhookId: _webhookId, ...inputWithoutWebhookId } = input;
-  const webhookData: Prisma.WebhookCreateInput = {
-    id: v4(),
-    ...inputWithoutWebhookId,
-  };
+  const webhookBase = { id: v4(), ...inputWithoutWebhookId };
   if (input.platform && user.role !== "ADMIN") {
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }
 
-  if (!input.platform && !input.eventTypeId) {
-    webhookData.user = { connect: { id: user.id } };
-  }
+  // Prisma rejects mixing the `user` relation with scalar foreign keys (teamId/eventTypeId), so the
+  // user is only connected for personal webhooks and every other owner is expressed as scalars.
+  const isPersonal = !input.platform && !input.eventTypeId && !input.teamId;
+  const webhookData: Prisma.WebhookCreateInput | Prisma.WebhookUncheckedCreateInput = isPersonal
+    ? { ...webhookBase, user: { connect: { id: user.id } } }
+    : webhookBase;
 
   if (input.eventTypeId) {
     const parentManagedEvt = await prisma.eventType.findFirst({

@@ -1,6 +1,5 @@
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { TEAM_DI_TOKENS } from "@calcom/features/teams/di/tokens";
-import { UsersRepository } from "@calcom/features/users/users.repository";
 import { createPayloadBuilderFactory } from "@calcom/features/webhooks/lib/factory/versioned/registry";
 import { WebhookRepository } from "@calcom/features/webhooks/lib/repository/WebhookRepository";
 import { BookingWebhookService } from "@calcom/features/webhooks/lib/service/BookingWebhookService";
@@ -20,8 +19,6 @@ const webhookModule = createModule();
 webhookModule
   .bind(WEBHOOK_TOKENS.WEBHOOK_EVENT_TYPE_REPOSITORY)
   .toClass(EventTypeRepository, [DI_TOKENS.PRISMA_CLIENT]);
-
-webhookModule.bind(WEBHOOK_TOKENS.WEBHOOK_USER_REPOSITORY).toClass(UsersRepository, []);
 
 // Bind webhook repository with dependencies (Repository Pattern compliance)
 webhookModule
