@@ -1,6 +1,51 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import { Prisma } from "@calcom/prisma/client";
+
+import { updateHandler } from "./update.handler";
+
+function buildCtx(existing: { schedulingType: string | null; teamId: number | null }) {
+  const findUniqueOrThrow = vi.fn().mockResolvedValue({
+    title: "t",
+    locations: [],
+    hosts: [],
+    hostGroups: [],
+    children: [],
+    fieldTranslations: [],
+    schedulingType: existing.schedulingType,
+    assignAllTeamMembers: false,
+    team: existing.teamId ? { id: existing.teamId, parentId: null, members: [] } : null,
+  });
+  return {
+    findUniqueOrThrow,
+    ctx: {
+      user: { id: 1, organizationId: null, profile: { organizationId: null } },
+      prisma: { eventType: { findUniqueOrThrow } },
+    },
+  };
+}
+
+describe("update.handler team scheduling type validation", () => {
+  const call = (
+    existing: { schedulingType: string | null; teamId: number | null },
+    input: Record<string, unknown>
+  ) => {
+    const { ctx } = buildCtx(existing);
+    return updateHandler({ ctx, input: { id: 5, ...input } } as unknown as Parameters<
+      typeof updateHandler
+    >[0]);
+  };
+
+  it.each([
+    ["MANAGED from input", { schedulingType: null }, { schedulingType: "MANAGED" }],
+    ["null from input", { schedulingType: "ROUND_ROBIN" }, { schedulingType: null }],
+    ["MANAGED existing with hosts change", { schedulingType: "MANAGED" }, { hosts: [] }],
+    ["null existing with hosts change", { schedulingType: null }, { hosts: [{ userId: 1 }] }],
+  ])("rejects team events with %s", async (_name, existing, input) => {
+    await expect(call({ teamId: 3, ...existing }, input)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
 
 describe("update.handler", () => {
   describe("bookingFields null to Prisma.DbNull transformation", () => {
