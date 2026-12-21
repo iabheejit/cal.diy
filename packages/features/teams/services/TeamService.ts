@@ -190,7 +190,13 @@ export class TeamService {
   async acceptInvite({ teamId, userId }: Actor) {
     await this.requirePendingInvite({ teamId, userId });
     await this.deps.membershipRepository.markAccepted({ teamId, userId });
-    await this.deps.hostSyncService.addAcceptedMemberToAssignAllEventTypes({ teamId, userId });
+    // Not transactional with markAccepted: a sync failure must not roll back or reject an accept that
+    // already succeeded, otherwise the invite is consumed and the user could never retry it.
+    try {
+      await this.deps.hostSyncService.addAcceptedMemberToAssignAllEventTypes({ teamId, userId });
+    } catch (error) {
+      log.error("Host sync failed after accepting team invite", { teamId, userId, error });
+    }
   }
 
   async declineInvite({ teamId, userId }: Actor) {

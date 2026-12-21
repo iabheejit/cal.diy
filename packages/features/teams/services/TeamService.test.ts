@@ -7,8 +7,9 @@ import type { TeamDto, TeamRepository } from "../repositories/TeamRepository";
 import { type ITeamServiceDeps, TeamService } from "./TeamService";
 
 vi.mock("@calcom/lib/constants", () => ({ WEBAPP_URL: "https://cal.test", IS_PRODUCTION: false }));
+const logError = vi.hoisted(() => vi.fn());
 vi.mock("@calcom/lib/logger", () => ({
-  default: { getSubLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }) },
+  default: { getSubLogger: () => ({ error: logError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() }) },
 }));
 
 type FakeMembership = { teamId: number; userId: number; role: MembershipRole; accepted: boolean };
@@ -436,6 +437,20 @@ describe("TeamService", () => {
         teamId: TEAM_ID,
         userId: OUTSIDER,
       });
+    });
+
+    it("still accepts and logs when host sync fails", async () => {
+      const syncError = new Error("db down");
+      vi.mocked(ctx.hostSyncService.addAcceptedMemberToAssignAllEventTypes).mockRejectedValueOnce(syncError);
+      logError.mockClear();
+
+      await expect(ctx.service.acceptInvite({ teamId: TEAM_ID, userId: OUTSIDER })).resolves.toBeUndefined();
+
+      expect(ctx.find(TEAM_ID, OUTSIDER)?.accepted).toBe(true);
+      expect(logError).toHaveBeenCalledWith(
+        expect.stringContaining("Host sync failed"),
+        expect.objectContaining({ teamId: TEAM_ID, userId: OUTSIDER, error: syncError })
+      );
     });
 
     it("does not sync hosts when there is no pending invite", async () => {
