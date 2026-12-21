@@ -23,3 +23,8 @@
 - Implement M2 UI (teams.list split, /teams, settings team profile/members, nav)
 **Update**: M1 closed (all 5 audits merged, CTO Consolidated). M2 code done: teams.list split, getMemberActions, https/hex input rules, /teams page, New team dialog, nav item, sidebar section, /settings/teams/[id]/profile and /members. 60 tests pass; apps/web tsc 0 errors (after `cd packages/trpc && yarn build`).
 **Resume**: <!-- RESUME: M2 — manual check on Railway preview, then /mr-fox-milestone-complete audits -->
+
+## 2026-12-21 | Milestone 2 | Audits recorded, fix pass running
+- M2 audits merged (Arjun, Priya, Kavitha, Sanjay) at 51feec7; audit sections + independent review appended to audit-trail (ed1a26a).
+- Fix-pass workflow (backend/profile/members/sidebar, Sonnet implement + Opus review) running on branches fix/m2-*.
+**Resume**: <!-- RESUME: merge fix/m2-* branches, add reported i18n keys above sentinel, run tests/trpc build/web tsc, write M2 CTO Consolidated, close M2 (v2.0.0) -->
