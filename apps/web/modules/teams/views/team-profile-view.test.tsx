@@ -7,6 +7,8 @@ type UpdateOptions = { onSuccess: (savedTeam: { slug: string | null }) => Promis
 const updateMutate = vi.fn();
 const deleteMutate = vi.fn();
 let deleteError: { message: string } | null = null;
+let uploadOptions: { onSuccess: () => Promise<void> | void } | undefined;
+const uploadMutate = vi.fn();
 let updateOptions: UpdateOptions | undefined;
 let updateError: { message: string; data?: { zodError?: { fieldErrors: Record<string, string[]> } } } | null =
   null;
@@ -36,6 +38,12 @@ vi.mock("@calcom/trpc/react", () => ({
       teams: {
         delete: {
           useMutation: () => ({ mutate: deleteMutate, isPending: false, error: deleteError }),
+        },
+        uploadLogo: {
+          useMutation: (options: { onSuccess: () => Promise<void> | void }) => {
+            uploadOptions = options;
+            return { mutate: uploadMutate, isPending: false };
+          },
         },
         update: {
           useMutation: (options: UpdateOptions) => {
@@ -68,6 +76,7 @@ const team = {
 describe("TeamProfileForm", () => {
   beforeEach(() => {
     updateMutate.mockClear();
+    uploadMutate.mockClear();
     updateError = null;
     deleteError = null;
     deleteMutate.mockClear();
@@ -117,20 +126,50 @@ describe("TeamProfileForm", () => {
     expect(updateMutate).toHaveBeenCalledWith({ teamId: 5, name: "Acme Inc" });
   });
 
-  it("validates colours and https logo on the client and blocks submit", () => {
+  describe("logo", () => {
+    it("offers an image upload and no free-text logo URL field", () => {
+      render(<TeamProfileForm team={team} canEdit />);
+      expect(screen.queryByLabelText("team_logo_url")).not.toBeInTheDocument();
+      expect(screen.queryByPlaceholderText("https://")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("open-upload-team-logo-dialog"));
+      const fileInput = document.querySelector('input[type="file"]');
+      expect(fileInput).toBeInTheDocument();
+      expect(fileInput).toHaveAttribute("accept", "image/*");
+    });
+
+    it("hides the upload for read-only viewers", () => {
+      render(<TeamProfileForm team={team} canEdit={false} />);
+      expect(screen.queryByTestId("open-upload-team-logo-dialog")).not.toBeInTheDocument();
+    });
+
+    it("shows the stored logo and lets an editor remove it", () => {
+      render(<TeamProfileForm team={{ ...team, logoUrl: "/api/avatar/abc.png" }} canEdit />);
+      expect(screen.getByRole("img")).toHaveAttribute("src", "/api/avatar/abc.png");
+      fireEvent.click(screen.getByRole("button", { name: "remove_logo" }));
+      expect(updateMutate).toHaveBeenCalledWith({ teamId: 5, logoUrl: null });
+    });
+
+    it("does not send the logo through the profile save", () => {
+      render(<TeamProfileForm team={{ ...team, logoUrl: "/api/avatar/abc.png" }} canEdit />);
+      fireEvent.change(screen.getByLabelText("team_name"), { target: { value: "Acme Inc" } });
+      fireEvent.click(screen.getByRole("button", { name: "update" }));
+      expect(updateMutate).toHaveBeenCalledWith({ teamId: 5, name: "Acme Inc" });
+      expect(uploadMutate).not.toHaveBeenCalled();
+      expect(uploadOptions).toBeDefined();
+    });
+  });
+
+  it("validates colours on the client and blocks submit", () => {
     render(<TeamProfileForm team={team} canEdit />);
     fireEvent.change(screen.getByLabelText("brand_color"), { target: { value: "red" } });
     fireEvent.change(screen.getByLabelText("dark_brand_color"), { target: { value: "#12345" } });
-    fireEvent.change(screen.getByLabelText("team_logo_url"), { target: { value: "http://x.com/a.png" } });
     expect(screen.getAllByText("invalid_hex_color")).toHaveLength(2);
-    expect(screen.getByText("team_logo_url_https_error")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "update" })).toBeDisabled();
     fireEvent.submit(screen.getByLabelText("team_name").closest("form") as HTMLFormElement);
     expect(updateMutate).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText("brand_color"), { target: { value: "#AbCdEf" } });
     fireEvent.change(screen.getByLabelText("dark_brand_color"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("team_logo_url"), { target: { value: "https://x.com/a.png" } });
     expect(screen.queryByText("invalid_hex_color")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "update" })).toBeEnabled();
   });

@@ -9,6 +9,7 @@ import {
   ZRemoveMemberInputSchema,
   ZTeamIdInputSchema,
   ZUpdateTeamInputSchema,
+  ZUploadTeamLogoInputSchema,
 } from "./teams.schema";
 
 async function teamService() {
@@ -39,6 +40,11 @@ export const teamsRouter = router({
     await rateLimitTeamMutation(ctx.user.id);
     const { teamId, ...data } = input;
     return (await teamService()).update({ teamId, userId: ctx.user.id, data });
+  }),
+
+  uploadLogo: authedProcedure.input(ZUploadTeamLogoInputSchema).mutation(async ({ ctx, input }) => {
+    await rateLimitTeamMutation(ctx.user.id);
+    return (await teamService()).uploadLogo({ teamId: input.teamId, userId: ctx.user.id, logo: input.logo });
   }),
 
   delete: authedProcedure.input(ZTeamIdInputSchema).mutation(async ({ ctx, input }) => {

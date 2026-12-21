@@ -19,11 +19,8 @@ const resolveTimeZone = (value: string): string | null => {
   }
 };
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Colour must be a hex value like #1a2b3c");
-// z.string().url() accepts javascript: and data: URLs, and the logo is rendered as an <img src>.
-const httpsUrl = z
-  .string()
-  .url()
-  .refine((value) => value.startsWith("https://"), "Logo URL must start with https://");
+// Logos are only ever stored by uploadLogo, so any other value (external URL, javascript:, data:) is refused.
+const teamLogoPath = z.string().regex(/^\/api\/avatar\/[0-9a-f-]{36}\.png$/, "Invalid logo path");
 
 // The team name is interpolated into invite emails, where ServerTrans parses a few HTML tags,
 // so a name with markup would change the text of an email sent from our own sender.
@@ -36,6 +33,9 @@ const teamName = z
 
 export const ZTeamIdInputSchema = z.object({ teamId });
 
+// 512 KB decoded is ~700 KB of base64, plus the data URL prefix.
+export const ZUploadTeamLogoInputSchema = z.object({ teamId, logo: z.string().max(800_000) });
+
 export const ZCreateTeamInputSchema = z.object({
   name: teamName,
   slug: z.string().trim().min(1).max(100).optional(),
@@ -47,7 +47,7 @@ export const ZUpdateTeamInputSchema = z.object({
   name: teamName.optional(),
   slug: z.string().trim().min(1).max(100).optional(),
   bio: z.string().max(1000).nullable().optional(),
-  logoUrl: httpsUrl.nullable().optional(),
+  logoUrl: teamLogoPath.nullable().optional(),
   brandColor: hexColor.nullable().optional(),
   darkBrandColor: hexColor.nullable().optional(),
   theme: z

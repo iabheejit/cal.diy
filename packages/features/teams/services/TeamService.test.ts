@@ -12,6 +12,9 @@ vi.mock("@calcom/lib/logger", () => ({
   default: { getSubLogger: () => ({ error: logError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() }) },
 }));
 
+const uploadLogoMock = vi.hoisted(() => vi.fn());
+vi.mock("@calcom/lib/server/avatar", () => ({ uploadLogo: uploadLogoMock }));
+
 type FakeMembership = { teamId: number; userId: number; role: MembershipRole; accepted: boolean };
 type FakeUser = { id: number; email: string; locale: string | null };
 
@@ -200,6 +203,97 @@ describe("TeamService", () => {
 
     it("rejects a slug that is already taken", async () => {
       await expect(ctx.service.create({ userId: OUTSIDER, name: "Acme" })).rejects.toThrow("slug_taken");
+    });
+  });
+
+  describe("uploadLogo", () => {
+    const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const toDataUrl = (bytes: Buffer, mime = "image/png") =>
+      `data:${mime};base64,${bytes.toString("base64")}`;
+    const STORED_PATH = "/api/avatar/123e4567-e89b-12d3-a456-426614174000.png";
+
+    beforeEach(() => {
+      uploadLogoMock.mockReset();
+      uploadLogoMock.mockResolvedValue(STORED_PATH);
+    });
+
+    it("stores the image and saves the returned path as logoUrl for an admin", async () => {
+      await ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(PNG_BYTES) });
+      expect(uploadLogoMock).toHaveBeenCalledWith({ teamId: TEAM_ID, logo: toDataUrl(PNG_BYTES) });
+      expect(ctx.teamRepository.update).toHaveBeenCalledWith({
+        id: TEAM_ID,
+        data: { logoUrl: STORED_PATH },
+      });
+    });
+
+    it("lets an owner upload", async () => {
+      await ctx.service.uploadLogo({ teamId: TEAM_ID, userId: OWNER, logo: toDataUrl(PNG_BYTES) });
+      expect(uploadLogoMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects a member and stores nothing", async () => {
+      await expect(
+        ctx.service.uploadLogo({ teamId: TEAM_ID, userId: MEMBER, logo: toDataUrl(PNG_BYTES) })
+      ).rejects.toMatchObject({ code: "forbidden_error" });
+      expect(uploadLogoMock).not.toHaveBeenCalled();
+      expect(ctx.teamRepository.update).not.toHaveBeenCalled();
+    });
+
+    it("does not reveal the team to an outsider", async () => {
+      await expect(
+        ctx.service.uploadLogo({ teamId: TEAM_ID, userId: OUTSIDER, logo: toDataUrl(PNG_BYTES) })
+      ).rejects.toMatchObject({ code: "not_found_error" });
+      expect(uploadLogoMock).not.toHaveBeenCalled();
+    });
+
+    it("rejects an SVG even when it is declared as a PNG", async () => {
+      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+      await expect(
+        ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(svg, "image/png") })
+      ).rejects.toMatchObject({ code: "bad_request_error" });
+      await expect(
+        ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(svg, "image/svg+xml") })
+      ).rejects.toMatchObject({ code: "bad_request_error" });
+      expect(uploadLogoMock).not.toHaveBeenCalled();
+    });
+
+    it("rejects bytes whose signature is not PNG, JPEG or WebP", async () => {
+      const gif = Buffer.from("GIF89a-not-allowed");
+      await expect(
+        ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(gif, "image/png") })
+      ).rejects.toMatchObject({ code: "bad_request_error" });
+    });
+
+    it("rejects an image over 512 KB decoded", async () => {
+      const big = Buffer.concat([PNG_BYTES, Buffer.alloc(512 * 1024)]);
+      await expect(
+        ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(big) })
+      ).rejects.toMatchObject({ code: "bad_request_error" });
+      expect(uploadLogoMock).not.toHaveBeenCalled();
+    });
+
+    it("accepts an image of exactly 512 KB", async () => {
+      const exact = Buffer.concat([PNG_BYTES, Buffer.alloc(512 * 1024 - PNG_BYTES.length)]);
+      await ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(exact) });
+      expect(uploadLogoMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects input that is not a base64 data URL", async () => {
+      await expect(
+        ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: "https://example.com/logo.png" })
+      ).rejects.toMatchObject({ code: "bad_request_error" });
+    });
+
+    it("stores the detected type, not the declared one", async () => {
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
+      await ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(jpeg, "image/png") });
+      expect(uploadLogoMock).toHaveBeenCalledWith({ teamId: TEAM_ID, logo: toDataUrl(jpeg, "image/jpeg") });
+    });
+
+    it("accepts WebP", async () => {
+      const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0, 0, 0, 0]), Buffer.from("WEBPVP8 ")]);
+      await ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(webp) });
+      expect(uploadLogoMock).toHaveBeenCalledWith({ teamId: TEAM_ID, logo: toDataUrl(webp, "image/webp") });
     });
   });
 

@@ -6,9 +6,11 @@ import { WEBAPP_URL } from "@calcom/lib/constants";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import logger from "@calcom/lib/logger";
 import { isReservedTeamSlug } from "@calcom/lib/reservedSlugs";
+import { uploadLogo } from "@calcom/lib/server/avatar";
 import slugify from "@calcom/lib/slugify";
 import { MembershipRole } from "@calcom/prisma/enums";
 import type { ITeamInviteNotifier, TeamInviteNotification } from "../lib/TeamInviteNotifier";
+import { parseTeamLogoDataUrl } from "../lib/teamLogo";
 import { canAssignRole, canManageMember, hasAtLeastRole } from "../lib/teamRoles";
 import type { TeamInviteTokenRepository } from "../repositories/TeamInviteTokenRepository";
 import type { TeamDto, TeamRepository, TeamUpdateInput } from "../repositories/TeamRepository";
@@ -98,6 +100,13 @@ export class TeamService {
     }
 
     return this.deps.teamRepository.update({ id: teamId, data: update });
+  }
+
+  async uploadLogo({ teamId, userId, logo }: Actor & { logo: string }) {
+    await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
+    const validatedLogo = parseTeamLogoDataUrl(logo);
+    const logoUrl = await uploadLogo({ teamId, logo: validatedLogo });
+    return this.deps.teamRepository.update({ id: teamId, data: { logoUrl } });
   }
 
   async delete({ teamId, userId }: Actor) {
