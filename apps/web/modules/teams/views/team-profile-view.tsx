@@ -59,7 +59,9 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
   const [darkBrandColor, setDarkBrandColor] = useState(team.darkBrandColor ?? "");
 
   const update = trpc.viewer.teams.update.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (savedTeam) => {
+      // The server slugifies and de-duplicates the URL, so show what was stored, not what was typed.
+      setSlug(savedTeam.slug ?? "");
       showToast(t("team_updated_successfully"), "success");
       await Promise.all([
         utils.viewer.teams.get.invalidate({ teamId: team.id }),
