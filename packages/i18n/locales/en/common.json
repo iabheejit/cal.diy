@@ -4781,5 +4781,9 @@
   "assignment_collective_description": "Meetings are booked when all hosts are available",
   "assignment_round_robin_description": "Meetings rotate between hosts",
   "assignment_managed_unsupported": "Managed event types can't be assigned to hosts here.",
+  "event_type_owner_cannot_change": "An event type's owner cannot be changed.",
+  "host_not_team_member": "One of the selected hosts is not an accepted member of this team.",
+  "no_hosts_assigned_event_not_bookable": "No hosts are assigned, so this event type cannot be booked yet. Add at least one host or assign all team members.",
+  "no_team_members_to_assign": "This team has no members to assign yet.",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }
