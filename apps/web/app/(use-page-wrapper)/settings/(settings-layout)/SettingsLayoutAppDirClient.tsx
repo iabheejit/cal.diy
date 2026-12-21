@@ -26,6 +26,8 @@ import type { ComponentProps } from "react";
 import React, { useEffect, useMemo, useState } from "react";
 import Shell from "~/shell/Shell";
 
+const TEAMS_SETTINGS_HREF = "/settings/teams";
+
 const getTabs = (
   orgBranding: {
     id?: number;
@@ -82,7 +84,7 @@ const getTabs = (
     },
     {
       name: "teams",
-      href: "/settings/teams",
+      href: TEAMS_SETTINGS_HREF,
       icon: "users",
       children: [],
     },
@@ -363,10 +365,11 @@ const useTabs = ({
           (childTab) => childTab.href !== "/settings/security/two-factor-auth"
         );
         return { ...tab, children: filtered };
-      } else if (tab.href === "/settings/teams") {
+      } else if (tab.href === TEAMS_SETTINGS_HREF) {
         const children: VerticalTabItemProps[] = (teamsList?.teams ?? []).map((team) => ({
           name: team.name,
-          href: `/settings/teams/${team.id}/profile`,
+          href: `${TEAMS_SETTINGS_HREF}/${team.id}/profile`,
+          skipTranslation: true,
           trackingMetadata: { section: "teams", page: "team_profile" },
         }));
         return { ...tab, children };
@@ -382,7 +385,7 @@ const useTabs = ({
     // check if name is in adminRequiredKeys
     return processedTabs.filter((tab) => {
       if (organizationRequiredKeys.includes(tab.name)) return !!orgBranding;
-      if (tab.href === "/settings/teams") return !!tab.children?.length;
+      if (tab.href === TEAMS_SETTINGS_HREF) return !!tab.children?.length;
       if (tab.name === "other_teams" && !permissions?.canUpdateOrganization) return false;
 
       if (isAdmin) return true;
@@ -476,7 +479,8 @@ const SettingsSidebarContainer = ({
               {tab.children?.map((child, index) => (
                 <div key={child.href} className="flex items-start gap-2">
                   <VerticalTabItem
-                    name={t(child.name)}
+                    name={child.skipTranslation ? child.name : t(child.name)}
+                    skipTranslation={child.skipTranslation}
                     isExternalLink={child.isExternalLink}
                     href={child.href || "/"}
                     trackingMetadata={child.trackingMetadata}

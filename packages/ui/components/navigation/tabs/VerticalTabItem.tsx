@@ -1,13 +1,11 @@
-import Link from "next/link";
-import { Fragment } from "react";
-import posthog from "posthog-js";
-
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { useUrlMatchesCurrentUrl } from "@calcom/lib/hooks/useUrlMatchesCurrentUrl";
 import classNames from "@calcom/ui/classNames";
-
-import { Icon } from "../../icon";
+import Link from "next/link";
+import posthog from "posthog-js";
+import { Fragment } from "react";
 import type { IconName } from "../../icon";
+import { Icon } from "../../icon";
 
 export type VerticalTabItemProps = {
   name: string;
@@ -29,6 +27,7 @@ export type VerticalTabItemProps = {
   onClick?: (name: string) => void;
   isActive?: boolean;
   isBadged?: boolean;
+  skipTranslation?: boolean;
   "data-testid"?: string;
   //eslint-disable-next-line @typescript-eslint/no-explicit-any
   trackingMetadata?: Record<string, any>;
@@ -85,7 +84,7 @@ const VerticalTabItem = ({
             )}
             <div className="h-fit min-w-0 flex-1">
               <span className="flex items-center gap-2">
-                {t(name)}
+                {props.skipTranslation ? name : t(name)}
                 {props.isExternalLink ? <Icon name="external-link" data-testid="external-link" /> : null}
               </span>
               {info && (
