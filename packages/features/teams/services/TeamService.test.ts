@@ -6,7 +6,10 @@ import type { TeamInviteTokenRepository } from "../repositories/TeamInviteTokenR
 import type { TeamDto, TeamRepository } from "../repositories/TeamRepository";
 import { type ITeamServiceDeps, TeamService } from "./TeamService";
 
-vi.mock("@calcom/lib/constants", () => ({ WEBAPP_URL: "https://cal.test" }));
+vi.mock("@calcom/lib/constants", () => ({ WEBAPP_URL: "https://cal.test", IS_PRODUCTION: false }));
+vi.mock("@calcom/lib/logger", () => ({
+  default: { getSubLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }) },
+}));
 
 type FakeMembership = { teamId: number; userId: number; role: MembershipRole; accepted: boolean };
 type FakeUser = { id: number; email: string; locale: string | null };

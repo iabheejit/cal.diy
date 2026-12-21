@@ -6,6 +6,8 @@ const ROLE_RANK: Record<MembershipRole, number> = {
   [MembershipRole.OWNER]: 3,
 };
 
+const ALL_ROLES: MembershipRole[] = [MembershipRole.MEMBER, MembershipRole.ADMIN, MembershipRole.OWNER];
+
 export function hasAtLeastRole(role: MembershipRole, required: MembershipRole): boolean {
   return ROLE_RANK[role] >= ROLE_RANK[required];
 }
@@ -33,8 +35,6 @@ export type MemberActions = {
   canLeave: boolean;
   assignableRoles: MembershipRole[];
 };
-
-const ALL_ROLES: MembershipRole[] = [MembershipRole.MEMBER, MembershipRole.ADMIN, MembershipRole.OWNER];
 
 /** What the UI may offer on one member row. The server enforces the same rules. */
 export function getMemberActions({

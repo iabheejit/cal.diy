@@ -121,7 +121,7 @@ export class TeamRepository {
   }
 
   async delete({ id }: { id: number }): Promise<void> {
-    // VerificationToken.team has no onDelete cascade, so pending invite tokens would block the delete.
+    // The FK only nulls teamId on delete, which would leave live signup tokens for a team that no longer exists.
     await this.prismaClient.$transaction([
       this.prismaClient.verificationToken.deleteMany({ where: { teamId: id } }),
       this.prismaClient.team.delete({ where: { id } }),
