@@ -178,6 +178,24 @@ describe("update.handler host persistence", () => {
     );
   });
 
+  it.each([
+    ["ROUND_ROBIN", "COLLECTIVE"],
+    ["COLLECTIVE", "ROUND_ROBIN"],
+  ])("drops stored hosts that left the team when switching %s to %s without hosts", async (from, to) => {
+    const data = await run(
+      {
+        teamId: 3,
+        schedulingType: from,
+        hosts: [storedHost(1, from === "COLLECTIVE"), storedHost(99, from === "COLLECTIVE")],
+      },
+      { schedulingType: to }
+    );
+
+    expect(data.hosts.deleteMany.OR).toEqual([{ userId: 99, eventTypeId: 5 }]);
+    expect(data.hosts.update).toHaveLength(1);
+    expect(data.hosts.update[0].where.userId_eventTypeId.userId).toBe(1);
+  });
+
   it("rejects a host who is not an accepted team member even when the team has an org parent", async () => {
     await expect(
       run({ teamId: 3, teamParentId: 8, schedulingType: "ROUND_ROBIN" }, { hosts: [{ userId: 99 }] })
@@ -220,26 +238,53 @@ describe("update.handler ownership immutability", () => {
       { teamId: 7, schedulingType: "ROUND_ROBIN", hosts: [{ userId: 1 }] }
     );
 
-    await expect(promise).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(promise).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "event_type_owner_cannot_change",
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects setting a teamId on a personal event type when nothing else changes", async () => {
+    const { promise, update } = attempt({ teamId: null, schedulingType: null }, { teamId: 7 });
+
+    await expect(promise).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "event_type_owner_cannot_change",
+    });
     expect(update).not.toHaveBeenCalled();
   });
 
   it("rejects moving a team event type to a different team", async () => {
     const { promise, update } = attempt({ teamId: 3, schedulingType: "ROUND_ROBIN" }, { teamId: 7 });
 
-    await expect(promise).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(promise).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "event_type_owner_cannot_change",
+    });
     expect(update).not.toHaveBeenCalled();
   });
 
   it("never writes ownership fields and validates hosts against the stored team", async () => {
     const { promise, update } = attempt(
       { teamId: 3, schedulingType: "ROUND_ROBIN" },
-      { teamId: 3, userId: 42, profileId: 9, parentId: 11, hosts: [{ userId: 1 }] }
+      { teamId: 3, userId: 42, profileId: 9, parentId: 11, scheduleId: undefined, hosts: [{ userId: 1 }] }
     );
     await promise;
 
     const data = update.mock.calls[0][0].data;
-    for (const key of ["teamId", "userId", "profileId", "parentId", "team", "owner", "parent", "profile"]) {
+    for (const key of [
+      "teamId",
+      "userId",
+      "profileId",
+      "parentId",
+      "team",
+      "owner",
+      "parent",
+      "profile",
+      "scheduleId",
+      "instantMeetingScheduleId",
+    ]) {
       expect(data).not.toHaveProperty(key);
     }
     expect(listAcceptedTeamMemberIds).toHaveBeenCalledWith({ teamId: 3 });
@@ -250,15 +295,19 @@ describe("update.handler host resource ownership", () => {
   const buildOwnershipCtx = ({
     schedules = [],
     credentials = [],
-    ownsInstantSchedule = false,
+    ownedScheduleIds = [],
   }: {
     schedules?: { id: number; userId: number }[];
     credentials?: { id: number; userId: number }[];
-    ownsInstantSchedule?: boolean;
+    ownedScheduleIds?: number[];
   }) => {
     const base = buildCtx({ teamId: 3, schedulingType: "ROUND_ROBIN" });
     const scheduleFindMany = vi.fn().mockResolvedValue(schedules);
-    const scheduleFindFirst = vi.fn().mockResolvedValue(ownsInstantSchedule ? { id: 4 } : null);
+    const scheduleFindFirst = vi
+      .fn()
+      .mockImplementation(async ({ where }: { where: { id: number; userId: number } }) =>
+        where.userId === 1 && ownedScheduleIds.includes(where.id) ? { id: where.id } : null
+      );
     const credentialFindMany = vi.fn().mockResolvedValue(credentials);
     Object.assign(base.ctx.prisma, {
       schedule: { findMany: scheduleFindMany, findFirst: scheduleFindFirst },
@@ -312,7 +361,7 @@ describe("update.handler host resource ownership", () => {
   });
 
   it("rejects an instant meeting schedule the caller does not own", async () => {
-    const { ctx, update } = buildOwnershipCtx({ ownsInstantSchedule: false });
+    const { ctx, update } = buildOwnershipCtx({});
 
     await expect(
       updateHandler({
@@ -324,7 +373,7 @@ describe("update.handler host resource ownership", () => {
   });
 
   it("accepts an instant meeting schedule the caller owns", async () => {
-    const { ctx, update } = buildOwnershipCtx({ ownsInstantSchedule: true });
+    const { ctx, update } = buildOwnershipCtx({ ownedScheduleIds: [4] });
 
     await updateHandler({
       ctx,
@@ -334,15 +383,55 @@ describe("update.handler host resource ownership", () => {
     expect(update.mock.calls[0][0].data.instantMeetingSchedule).toEqual({ connect: { id: 4 } });
   });
 
-  it("does not connect an event-level schedule the caller does not own", async () => {
-    const { ctx, update } = buildOwnershipCtx({});
+  it.each([
+    ["schedule", { schedule: 12 }],
+    ["scheduleId", { scheduleId: 12 }],
+    ["instantMeetingSchedule", { instantMeetingSchedule: 12 }],
+    ["instantMeetingScheduleId", { instantMeetingScheduleId: 12 }],
+  ])("rejects %s that the caller does not own and writes nothing", async (_name, input) => {
+    const { ctx, update } = buildOwnershipCtx({ ownedScheduleIds: [4] });
+
+    await expect(
+      updateHandler({ ctx, input: { id: 5, ...input } } as unknown as Parameters<typeof updateHandler>[0])
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("connects an owned raw scheduleId and never forwards the scalar", async () => {
+    const { ctx, update } = buildOwnershipCtx({ ownedScheduleIds: [4] });
+
+    await updateHandler({
+      ctx,
+      input: { id: 5, scheduleId: 4 },
+    } as unknown as Parameters<typeof updateHandler>[0]);
+
+    const data = update.mock.calls[0][0].data;
+    expect(data.schedule).toEqual({ connect: { id: 4 } });
+    expect(data).not.toHaveProperty("scheduleId");
+  });
+
+  it("connects an owned raw instantMeetingScheduleId and never forwards the scalar", async () => {
+    const { ctx, update } = buildOwnershipCtx({ ownedScheduleIds: [4] });
+
+    await updateHandler({
+      ctx,
+      input: { id: 5, instantMeetingScheduleId: 4 },
+    } as unknown as Parameters<typeof updateHandler>[0]);
+
+    const data = update.mock.calls[0][0].data;
+    expect(data.instantMeetingSchedule).toEqual({ connect: { id: 4 } });
+    expect(data).not.toHaveProperty("instantMeetingScheduleId");
+  });
+
+  it("connects an owned relation-path schedule", async () => {
+    const { ctx, update } = buildOwnershipCtx({ ownedScheduleIds: [12] });
 
     await updateHandler({
       ctx,
       input: { id: 5, schedule: 12 },
     } as unknown as Parameters<typeof updateHandler>[0]);
 
-    expect(update.mock.calls[0][0].data.schedule).toBeUndefined();
+    expect(update.mock.calls[0][0].data.schedule).toEqual({ connect: { id: 12 } });
   });
 });
 

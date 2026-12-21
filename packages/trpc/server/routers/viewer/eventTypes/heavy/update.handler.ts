@@ -126,7 +126,10 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     hosts,
     id,
     multiplePrivateLinks,
-    // Ownership fields are never writable through update; the stored values are authoritative.
+    // Ownership and raw schedule FK scalars are never forwarded through ...rest: the scalars would
+    // bypass the schedule ownership checks below, and ownership fields are fixed by the stored row.
+    scheduleId,
+    instantMeetingScheduleId,
     userId: _ignoredUserId,
     teamId: inputTeamId,
     profileId: _ignoredProfileId,
@@ -307,10 +310,6 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     ...(enablePerHostLocations !== undefined && { enablePerHostLocations }),
   };
   data.locations = locations ?? undefined;
-  delete data.team;
-  delete data.owner;
-  delete data.parent;
-  delete data.profile;
 
   if (periodType) {
     data.periodType = handlePeriodType(periodType);
@@ -393,49 +392,42 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     throw new TRPCError({ code: "BAD_REQUEST", message: t(bookerLayoutsError) });
   }
 
-  if (schedule) {
-    // Check that the schedule belongs to the user
-    const userScheduleQuery = await ctx.prisma.schedule.findFirst({
-      where: {
-        userId: ctx.user.id,
-        id: schedule,
-      },
-    });
-    if (userScheduleQuery) {
-      data.schedule = {
-        connect: {
-          id: schedule,
-        },
-      };
-    }
-  }
-  // allows unsetting a schedule through { schedule: null, ... }
-  else if (null === schedule || schedule === 0) {
-    data.schedule = {
-      disconnect: true,
-    };
-  }
-
-  if (instantMeetingSchedule) {
-    const ownsInstantMeetingSchedule = await ctx.prisma.schedule.findFirst({
-      where: {
-        userId: ctx.user.id,
-        id: instantMeetingSchedule,
-      },
+  const assertScheduleOwnedByCaller = async (scheduleToCheck: number, message: string) => {
+    const owned = await ctx.prisma.schedule.findFirst({
+      where: { userId: ctx.user.id, id: scheduleToCheck },
       select: { id: true },
     });
-    if (!ownsInstantMeetingSchedule) {
-      throw new TRPCError({ code: "FORBIDDEN", message: "The instant meeting schedule is not owned by you" });
+    if (!owned) {
+      throw new TRPCError({ code: "FORBIDDEN", message });
     }
-    data.instantMeetingSchedule = {
-      connect: {
-        id: instantMeetingSchedule,
-      },
-    };
-  } else if (schedule === null) {
-    data.instantMeetingSchedule = {
-      disconnect: true,
-    };
+  };
+
+  // The relation input and the raw scalar FK are two spellings of the same field; both must pass the check.
+  const effectiveSchedule = schedule !== undefined ? schedule : scheduleId;
+  const effectiveInstantMeetingSchedule =
+    instantMeetingSchedule !== undefined ? instantMeetingSchedule : instantMeetingScheduleId;
+
+  for (const candidate of [schedule, scheduleId]) {
+    if (candidate) await assertScheduleOwnedByCaller(candidate, "The schedule is not owned by you");
+  }
+  for (const candidate of [instantMeetingSchedule, instantMeetingScheduleId]) {
+    if (candidate) {
+      await assertScheduleOwnedByCaller(candidate, "The instant meeting schedule is not owned by you");
+    }
+  }
+
+  if (effectiveSchedule) {
+    data.schedule = { connect: { id: effectiveSchedule } };
+  }
+  // allows unsetting a schedule through { schedule: null, ... }
+  else if (effectiveSchedule === null || effectiveSchedule === 0) {
+    data.schedule = { disconnect: true };
+  }
+
+  if (effectiveInstantMeetingSchedule) {
+    data.instantMeetingSchedule = { connect: { id: effectiveInstantMeetingSchedule } };
+  } else if (effectiveSchedule === null || effectiveInstantMeetingSchedule === null) {
+    data.instantMeetingSchedule = { disconnect: true };
   }
 
   const membershipRepo = new MembershipRepository(ctx.prisma);
@@ -559,12 +551,16 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     (hosts || effectiveAssignAllTeamMembers || rewriteStoredHosts)
   ) {
     const teamMemberIds = await membershipRepo.listAcceptedTeamMemberIds({ teamId });
+    // A type switch without a hosts payload must not fail on stored hosts who left the team; dropping them
+    // lets buildHostsWrite delete their rows.
+    const acceptedMemberSet = new Set(teamMemberIds);
+    const storedHostsStillInTeam = eventType.hosts.filter((host) => acceptedMemberSet.has(host.userId));
     const result = buildHostsWrite({
       existingHosts: eventType.hosts,
       inputHosts:
         hosts ??
         (rewriteStoredHosts
-          ? eventType.hosts.map(({ userId, isFixed, priority, weight, scheduleId, groupId }) => ({
+          ? storedHostsStillInTeam.map(({ userId, isFixed, priority, weight, scheduleId, groupId }) => ({
               userId,
               isFixed: isSwitchingFromCollective ? false : isFixed,
               priority,
