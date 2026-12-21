@@ -5,14 +5,12 @@ const teamId = z.number().int().positive();
 const memberUserId = z.number().int().positive();
 
 export const ZTeamIdInputSchema = z.object({ teamId });
-export type TTeamIdInputSchema = z.infer<typeof ZTeamIdInputSchema>;
 
 export const ZCreateTeamInputSchema = z.object({
   name: z.string().trim().min(1).max(100),
   slug: z.string().trim().min(1).max(100).optional(),
   bio: z.string().max(1000).optional(),
 });
-export type TCreateTeamInputSchema = z.infer<typeof ZCreateTeamInputSchema>;
 
 export const ZUpdateTeamInputSchema = z.object({
   teamId,
@@ -32,24 +30,19 @@ export const ZUpdateTeamInputSchema = z.object({
   isPrivate: z.boolean().optional(),
   hideBookATeamMember: z.boolean().optional(),
 });
-export type TUpdateTeamInputSchema = z.infer<typeof ZUpdateTeamInputSchema>;
 
 export const ZInviteMemberInputSchema = z.object({
   teamId,
   email: z.string().trim().email(),
   role: z.nativeEnum(MembershipRole).default(MembershipRole.MEMBER),
 });
-export type TInviteMemberInputSchema = z.infer<typeof ZInviteMemberInputSchema>;
 
 export const ZCancelPendingSignupInputSchema = z.object({ teamId, email: z.string().trim().email() });
-export type TCancelPendingSignupInputSchema = z.infer<typeof ZCancelPendingSignupInputSchema>;
 
 export const ZRemoveMemberInputSchema = z.object({ teamId, memberUserId });
-export type TRemoveMemberInputSchema = z.infer<typeof ZRemoveMemberInputSchema>;
 
 export const ZChangeMemberRoleInputSchema = z.object({
   teamId,
   memberUserId,
   role: z.nativeEnum(MembershipRole),
 });
-export type TChangeMemberRoleInputSchema = z.infer<typeof ZChangeMemberRoleInputSchema>;
