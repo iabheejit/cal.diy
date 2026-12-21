@@ -123,3 +123,6 @@ _pagefind/
 .claude/orchestra/*.out.json
 .claude/fox-board.html
 .claude/.fox-board.pid
+
+# Agent audit worktrees (local, temporary)
+.claude/worktrees/
