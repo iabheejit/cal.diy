@@ -29,12 +29,8 @@ export function getEffectiveRole(
   return orgMembership && hasHigherPrivilege(orgMembership, membershipRole) ? orgMembership : membershipRole;
 }
 
-export async function getTeamPermissions(
-  _userId: number,
-  _teamId: number,
-  effectiveRole: MembershipRole
-): Promise<TeamPermissions> {
-  return getFallbackPermissions(effectiveRole);
+export function getTeamPermissions(role: MembershipRole): TeamPermissions {
+  return getFallbackPermissions(role);
 }
 
 function getFallbackPermissions(role: MembershipRole): TeamPermissions {
@@ -49,22 +45,10 @@ function getFallbackPermissions(role: MembershipRole): TeamPermissions {
   };
 }
 
-export async function buildTeamPermissionsMap(
-  memberships: Array<{ team: { id: number; parentId?: number | null }; role: MembershipRole }>,
-  teamMemberships: MembershipWithRole[],
-  userId: number
-): Promise<Map<number, TeamPermissions>> {
-  const permissionPromises = memberships.map(async (membership) => {
-    const orgMembership = teamMemberships.find(
-      (teamM) => teamM.teamId === membership.team.parentId
-    )?.membershipRole;
-
-    const effectiveRole = getEffectiveRole(orgMembership, membership.role);
-    const permissions = await getTeamPermissions(userId, membership.team.id, effectiveRole);
-
-    return [membership.team.id, permissions] as const;
-  });
-
-  const results = await Promise.all(permissionPromises);
-  return new Map(results);
+// Based on the team membership alone: the server checks (createEventPbacProcedure, create handler)
+// ignore org roles, so the UI flags must not grant more than the server will accept.
+export function buildTeamPermissionsMap(
+  memberships: Array<{ team: { id: number }; role: MembershipRole }>
+): Map<number, TeamPermissions> {
+  return new Map(memberships.map((membership) => [membership.team.id, getTeamPermissions(membership.role)]));
 }

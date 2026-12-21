@@ -1,3 +1,4 @@
+import type { ITeamPermissionServiceDeps } from "@calcom/features/teams/services/TeamPermissionService";
 import type { PrismaClient } from "@calcom/prisma";
 import { MembershipRole } from "@calcom/prisma/enums";
 import { TRPCError } from "@trpc/server";
@@ -41,19 +42,17 @@ vi.mock("../teamAccessUseCase", () => ({
   }),
 }));
 
-const { rolesByTeam } = vi.hoisted(() => ({ rolesByTeam: new Map<number, string>() }));
+const { rolesByTeam } = vi.hoisted(() => ({ rolesByTeam: new Map<number, MembershipRole>() }));
 
 vi.mock("@calcom/features/teams/di/TeamPermissionService.container", async () => {
   const { TeamPermissionService } = await import("@calcom/features/teams/services/TeamPermissionService");
-  const membershipRepository = {
-    findAcceptedRoleByUserIdAndTeamId: async ({ teamId }: { teamId: number }) => rolesByTeam.get(teamId) ?? null,
-    findAcceptedTeamRolesByUserId: async () => [],
+  const membershipRepository: ITeamPermissionServiceDeps["membershipRepository"] = {
+    findAcceptedRoleByUserIdAndTeamId: async ({ teamId }) => rolesByTeam.get(teamId) ?? null,
+    findAcceptedTeamRolesByUserId: async () =>
+      [...rolesByTeam.entries()].map(([teamId, role]) => ({ teamId, role })),
   };
   return {
-    getTeamPermissionService: () =>
-      new TeamPermissionService({
-        membershipRepository,
-      } as unknown as ConstructorParameters<typeof TeamPermissionService>[0]),
+    getTeamPermissionService: () => new TeamPermissionService({ membershipRepository }),
   };
 });
 
@@ -232,7 +231,9 @@ describe("getUserEventGroups", () => {
             (m) => opts?.where?.accepted === undefined || m.accepted === opts.where.accepted
           )
       );
-      mockFilterTeamsByEventTypeReadPermission.mockImplementation(async (memberships: unknown[]) => memberships);
+      mockFilterTeamsByEventTypeReadPermission.mockImplementation(
+        async (memberships: unknown[]) => memberships
+      );
 
       const result = await getUserEventGroups({ ctx: mockCtx, input: null });
 
@@ -245,6 +246,25 @@ describe("getUserEventGroups", () => {
       expect(result.teamPermissions[100]).toEqual({ canCreateEventType: false });
       expect(result.teamPermissions[200]).toEqual({ canCreateEventType: true });
       expect(result.teamPermissions[300]).toBeUndefined();
+    });
+
+    it("does not grant profile-level create/edit to an org ADMIN who is only a MEMBER of the sub-team", async () => {
+      const { ProfileRepository } = await import("@calcom/features/profile/repositories/ProfileRepository");
+
+      const orgMembership = makeMembership(900, MembershipRole.ADMIN, true);
+      const base = makeMembership(100, MembershipRole.MEMBER, true);
+      const subTeamMembership = { ...base, team: { ...base.team, parentId: 900 } };
+      rolesByTeam.set(100, MembershipRole.MEMBER);
+
+      vi.mocked(ProfileRepository.findByUpIdWithAuth).mockResolvedValue(mockProfile);
+      mockFindAllByUpIdIncludeTeam.mockResolvedValue([orgMembership, subTeamMembership]);
+      mockFilterTeamsByEventTypeReadPermission.mockResolvedValue([subTeamMembership]);
+
+      const result = await getUserEventGroups({ ctx: mockCtx, input: null });
+
+      const subTeamProfile = result.profiles.find((profile) => profile.teamId === 100);
+      expect(subTeamProfile).toMatchObject({ canCreateEventTypes: false, canUpdateEventTypes: false });
+      expect(result.teamPermissions[100]).toEqual({ canCreateEventType: false });
     });
 
     it("grants create permission to an OWNER", async () => {

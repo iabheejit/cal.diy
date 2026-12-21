@@ -28,28 +28,35 @@ describe("TeamPermissionService", () => {
       findAcceptedRoleByUserIdAndTeamId: async ({ userId, teamId }) =>
         rows.find((row) => row.accepted && row.userId === userId && row.teamId === teamId)?.role ?? null,
       findAcceptedTeamRolesByUserId: async ({ userId }) =>
-        rows.filter((row) => row.accepted && row.userId === userId).map(({ teamId, role }) => ({ teamId, role })),
+        rows
+          .filter((row) => row.accepted && row.userId === userId)
+          .map(({ teamId, role }) => ({ teamId, role })),
     };
     service = new TeamPermissionService({ membershipRepository });
   });
 
   describe("checkPermission", () => {
     it.each([OWNER, ADMIN, MEMBER])("lets accepted member %s read", async (userId) => {
-      expect(await service.checkPermission({ userId, teamId: TEAM, permission: "eventType.read" })).toBe(true);
+      expect(await service.checkPermission({ userId, teamId: TEAM, permission: "eventType.read" })).toBe(
+        true
+      );
     });
 
     it.each([OUTSIDER, PENDING_ADMIN])("denies read to non-member or pending user %s", async (userId) => {
-      expect(await service.checkPermission({ userId, teamId: TEAM, permission: "eventType.read" })).toBe(false);
+      expect(await service.checkPermission({ userId, teamId: TEAM, permission: "eventType.read" })).toBe(
+        false
+      );
     });
 
-    it.each(["eventType.create", "eventType.update", "eventType.delete"])(
-      "allows ADMIN and OWNER but not MEMBER for %s by default",
-      async (permission) => {
-        expect(await service.checkPermission({ userId: OWNER, teamId: TEAM, permission })).toBe(true);
-        expect(await service.checkPermission({ userId: ADMIN, teamId: TEAM, permission })).toBe(true);
-        expect(await service.checkPermission({ userId: MEMBER, teamId: TEAM, permission })).toBe(false);
-      }
-    );
+    it.each([
+      "eventType.create",
+      "eventType.update",
+      "eventType.delete",
+    ])("allows ADMIN and OWNER but not MEMBER for %s by default", async (permission) => {
+      expect(await service.checkPermission({ userId: OWNER, teamId: TEAM, permission })).toBe(true);
+      expect(await service.checkPermission({ userId: ADMIN, teamId: TEAM, permission })).toBe(true);
+      expect(await service.checkPermission({ userId: MEMBER, teamId: TEAM, permission })).toBe(false);
+    });
 
     it("denies a pending ADMIN invite and a non-member", async () => {
       const permission = "eventType.update";
@@ -87,34 +94,35 @@ describe("TeamPermissionService", () => {
 
   describe("hasPermission", () => {
     it("matches checkPermission", async () => {
-      expect(await service.hasPermission({ userId: ADMIN, teamId: TEAM, permission: "eventType.update" })).toBe(
-        true
-      );
-      expect(await service.hasPermission({ userId: MEMBER, teamId: TEAM, permission: "eventType.update" })).toBe(
-        false
-      );
+      expect(
+        await service.hasPermission({ userId: ADMIN, teamId: TEAM, permission: "eventType.update" })
+      ).toBe(true);
+      expect(
+        await service.hasPermission({ userId: MEMBER, teamId: TEAM, permission: "eventType.update" })
+      ).toBe(false);
     });
   });
 
   describe("getTeamIdsWithPermission", () => {
     it("returns every accepted team for a read permission", async () => {
-      expect(await service.getTeamIdsWithPermission({ userId: MEMBER, permission: "eventType.read" })).toEqual([
-        TEAM,
-        OTHER_TEAM,
-      ]);
+      expect(
+        await service.getTeamIdsWithPermission({ userId: MEMBER, permission: "eventType.read" })
+      ).toEqual([TEAM, OTHER_TEAM]);
     });
 
     it("returns only teams where the role is allowed for write permissions", async () => {
-      expect(await service.getTeamIdsWithPermission({ userId: MEMBER, permission: "eventType.create" })).toEqual([
-        OTHER_TEAM,
-      ]);
+      expect(
+        await service.getTeamIdsWithPermission({ userId: MEMBER, permission: "eventType.create" })
+      ).toEqual([OTHER_TEAM]);
     });
 
     it("excludes pending memberships and returns nothing for outsiders", async () => {
-      expect(await service.getTeamIdsWithPermission({ userId: PENDING_ADMIN, permission: "eventType.create" })).toEqual(
-        []
-      );
-      expect(await service.getTeamIdsWithPermission({ userId: OUTSIDER, permission: "eventType.read" })).toEqual([]);
+      expect(
+        await service.getTeamIdsWithPermission({ userId: PENDING_ADMIN, permission: "eventType.create" })
+      ).toEqual([]);
+      expect(
+        await service.getTeamIdsWithPermission({ userId: OUTSIDER, permission: "eventType.read" })
+      ).toEqual([]);
     });
   });
 });

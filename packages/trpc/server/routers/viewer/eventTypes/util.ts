@@ -1,5 +1,5 @@
-import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
 import type { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
+import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { markdownToSafeHTML } from "@calcom/lib/markdownToSafeHTML";
 import prisma from "@calcom/prisma";
@@ -129,6 +129,7 @@ export const createEventPbacProcedure = (
           team: {
             select: {
               members: {
+                where: { accepted: true },
                 select: {
                   userId: true,
                 },

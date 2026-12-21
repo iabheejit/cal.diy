@@ -1,3 +1,4 @@
+import type { ITeamPermissionServiceDeps } from "@calcom/features/teams/services/TeamPermissionService";
 import type { PrismaClient } from "@calcom/prisma";
 import { MembershipRole } from "@calcom/prisma/enums";
 import { TRPCError } from "@trpc/server";
@@ -5,24 +6,26 @@ import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { authedProcedure } from "../../../procedures/authedProcedure";
 import { createEventPbacProcedure, ensureEmailOrPhoneNumberIsPresent } from "../util";
 
+type FindUniqueArgs = {
+  select: { team: { select: { members: { where?: { accepted?: boolean } } } } };
+};
 type FakeMembership = { role: MembershipRole; accepted: boolean };
-const memberships = vi.hoisted(() => new Map<string, { role: string; accepted: boolean }>());
+const memberships = vi.hoisted(() => new Map<string, { role: MembershipRole; accepted: boolean }>());
 
 vi.mock("@calcom/features/teams/di/TeamPermissionService.container", async () => {
   const { TeamPermissionService: RealService } = await import(
     "@calcom/features/teams/services/TeamPermissionService"
   );
   // Mirrors the real repository contract: pending memberships are invisible.
-  const membershipRepository = {
-    findAcceptedRoleByUserIdAndTeamId: async ({ userId, teamId }: { userId: number; teamId: number }) => {
+  const membershipRepository: ITeamPermissionServiceDeps["membershipRepository"] = {
+    findAcceptedRoleByUserIdAndTeamId: async ({ userId, teamId }) => {
       const row = memberships.get(`${userId}:${teamId}`);
       return row?.accepted ? row.role : null;
     },
     findAcceptedTeamRolesByUserId: async () => [],
   };
   return {
-    getTeamPermissionService: () =>
-      new RealService({ membershipRepository } as unknown as ConstructorParameters<typeof RealService>[0]),
+    getTeamPermissionService: () => new RealService({ membershipRepository }),
   };
 });
 
@@ -313,6 +316,42 @@ describe("createEventPbacProcedure", () => {
       ).resolves.not.toThrow();
     });
 
+    it("should deny assigning a pending (unaccepted) member to a team event", async () => {
+      const allMembers = [
+        { userId: 1, accepted: true },
+        { userId: 2, accepted: true },
+        { userId: 3, accepted: false },
+      ];
+      const findUnique = vi.fn().mockImplementation(async (args: FindUniqueArgs) => {
+        const acceptedOnly = args.select.team.select.members.where?.accepted === true;
+        return {
+          ...teamEvent,
+          team: { members: allMembers.filter((m) => !acceptedOnly || m.accepted) },
+        };
+      });
+      mockPrisma.eventType.findUnique = findUnique;
+
+      const middleware = getMiddleware(createEventPbacProcedure("eventType.update"));
+      const result = middleware({
+        ctx: mockCtx,
+        input: { id: 2, users: [1, 3] },
+        next: mockNext,
+        path: "test",
+        type: "mutation",
+        getRawInput: async () => ({}),
+        meta: undefined,
+      });
+
+      await expect(result).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            team: { select: { members: { where: { accepted: true }, select: { userId: true } } } },
+          }),
+        })
+      );
+    });
+
     it("should deny assigning non-team members to team event", async () => {
       mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
 
@@ -523,7 +562,13 @@ describe("createEventPbacProcedure", () => {
     it("should deny an ADMIN when only OWNER is allowed", async () => {
       mockPrisma.eventType.findUnique = vi
         .fn()
-        .mockResolvedValue({ id: 2, userId: null, teamId: 10, users: [], team: { members: [{ userId: 1 }] } });
+        .mockResolvedValue({
+          id: 2,
+          userId: null,
+          teamId: 10,
+          users: [],
+          team: { members: [{ userId: 1 }] },
+        });
 
       const middleware = getMiddleware(createEventPbacProcedure("eventType.create", [MembershipRole.OWNER]));
 

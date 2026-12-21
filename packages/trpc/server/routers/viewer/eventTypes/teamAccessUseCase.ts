@@ -1,7 +1,6 @@
-import type { Membership, Team } from "@calcom/prisma/client";
-
 import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
 import type { TeamPermissionService } from "@calcom/features/teams/services/TeamPermissionService";
+import type { Membership, Team } from "@calcom/prisma/client";
 
 type TeamMembershipWithTeam = Membership & {
   team: Team & {
@@ -17,7 +16,12 @@ type TeamMembershipWithTeam = Membership & {
 };
 
 export class TeamAccessUseCase {
-  constructor(private permissionCheckService: Pick<TeamPermissionService, "checkPermission"> = getTeamPermissionService()) {}
+  constructor(
+    private permissionCheckService: Pick<
+      TeamPermissionService,
+      "checkPermission"
+    > = getTeamPermissionService()
+  ) {}
 
   async filterTeamsByEventTypeReadPermission(
     memberships: TeamMembershipWithTeam[],

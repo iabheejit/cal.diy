@@ -1,24 +1,23 @@
+import type { ITeamPermissionServiceDeps } from "@calcom/features/teams/services/TeamPermissionService";
 import { MembershipRole, SchedulingType } from "@calcom/prisma/enums";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHandler } from "./create.handler";
 
 const { rolesByTeam, mockCreate } = vi.hoisted(() => ({
-  rolesByTeam: new Map<number, string>(),
+  rolesByTeam: new Map<number, MembershipRole>(),
   mockCreate: vi.fn(),
 }));
 
 vi.mock("@calcom/features/teams/di/TeamPermissionService.container", async () => {
   const { TeamPermissionService } = await import("@calcom/features/teams/services/TeamPermissionService");
   // Only accepted memberships are present in this map, matching the repository contract.
-  const membershipRepository = {
-    findAcceptedRoleByUserIdAndTeamId: async ({ teamId }: { teamId: number }) => rolesByTeam.get(teamId) ?? null,
-    findAcceptedTeamRolesByUserId: async () => [],
+  const membershipRepository: ITeamPermissionServiceDeps["membershipRepository"] = {
+    findAcceptedRoleByUserIdAndTeamId: async ({ teamId }) => rolesByTeam.get(teamId) ?? null,
+    findAcceptedTeamRolesByUserId: async () =>
+      [...rolesByTeam.entries()].map(([teamId, role]) => ({ teamId, role })),
   };
   return {
-    getTeamPermissionService: () =>
-      new TeamPermissionService({
-        membershipRepository,
-      } as unknown as ConstructorParameters<typeof TeamPermissionService>[0]),
+    getTeamPermissionService: () => new TeamPermissionService({ membershipRepository }),
   };
 });
 
@@ -98,7 +97,10 @@ describe("createHandler team permissions", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it.each([MembershipRole.ADMIN, MembershipRole.OWNER])("lets a team %s create a round robin event", async (role) => {
+  it.each([
+    MembershipRole.ADMIN,
+    MembershipRole.OWNER,
+  ])("lets a team %s create a round robin event", async (role) => {
     rolesByTeam.set(TEAM_ID, role);
 
     const result = await createHandler({

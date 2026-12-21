@@ -1,16 +1,15 @@
 import type { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
 import type { ProfileRepository } from "@calcom/features/profile/repositories/ProfileRepository";
 import { teamMetadataSchema } from "@calcom/prisma/zod-utils";
-
 import type { TeamAccessUseCase } from "../teamAccessUseCase";
 import {
-  shouldListUserEvents,
-  shouldIncludeTeamMembership,
   createTeamSlug,
   type FilterContext,
+  shouldIncludeTeamMembership,
+  shouldListUserEvents,
 } from "../utils/filterUtils";
 import { buildTeamPermissionsMap, getEffectiveRole, type TeamPermissions } from "../utils/permissionUtils";
-import { createUserEventGroup, createTeamEventGroup, type EventTypeGroup } from "../utils/transformUtils";
+import { createTeamEventGroup, createUserEventGroup, type EventTypeGroup } from "../utils/transformUtils";
 
 export interface EventGroupBuilderDependencies {
   membershipRepository: typeof MembershipRepository;
@@ -74,7 +73,7 @@ export class EventGroupBuilder {
     }));
 
     // Build permissions map
-    const teamPermissionsMap = await buildTeamPermissionsMap(memberships, teamMemberships, userId);
+    const teamPermissionsMap = buildTeamPermissionsMap(memberships);
 
     // Build event type groups
     const eventTypeGroups: EventTypeGroup[] = [];
@@ -102,10 +101,7 @@ export class EventGroupBuilder {
             throw new Error(`Permissions not found for team ${membership.team.id}`);
           }
 
-          const teamSlug = createTeamSlug(
-            membership.team.slug,
-            !!membership.team.parentId
-          );
+          const teamSlug = createTeamSlug(membership.team.slug, !!membership.team.parentId);
 
           return createTeamEventGroup(membership, effectiveRole, teamSlug, permissions);
         })
