@@ -1,6 +1,6 @@
-import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
-import type { TeamPermissionService } from "@calcom/features/teams/services/TeamPermissionService";
+import { isRoleAllowedFor } from "@calcom/features/teams/services/TeamPermissionService";
 import type { Membership, Team } from "@calcom/prisma/client";
+import { MembershipRole } from "@calcom/prisma/enums";
 
 type TeamMembershipWithTeam = Membership & {
   team: Team & {
@@ -15,39 +15,22 @@ type TeamMembershipWithTeam = Membership & {
   };
 };
 
+const EVENT_TYPE_READ_ROLES: MembershipRole[] = [
+  MembershipRole.ADMIN,
+  MembershipRole.OWNER,
+  MembershipRole.MEMBER,
+];
+
 export class TeamAccessUseCase {
-  constructor(
-    private permissionCheckService: Pick<
-      TeamPermissionService,
-      "checkPermission"
-    > = getTeamPermissionService()
-  ) {}
-
+  // The membership role is already loaded, so no per-team permission lookups are needed.
   async filterTeamsByEventTypeReadPermission(
-    memberships: TeamMembershipWithTeam[],
-    userId: number
+    memberships: TeamMembershipWithTeam[]
   ): Promise<TeamMembershipWithTeam[]> {
-    const filteredMemberships = await Promise.all(
-      memberships.map(async (membership) => {
-        // Organization memberships are excluded from this logic
-        if (membership.team.isOrganization) {
-          return null;
-        }
-
-        // Check if user has eventType.read permission for this team
-        const hasPermission = await this.permissionCheckService.checkPermission({
-          userId,
-          teamId: membership.team.id,
-          permission: "eventType.read",
-          fallbackRoles: ["ADMIN", "OWNER", "MEMBER"], // All roles can read event types by default
-        });
-
-        return hasPermission ? membership : null;
-      })
-    );
-
-    return filteredMemberships.filter(
-      (membership): membership is TeamMembershipWithTeam => membership !== null
+    return memberships.filter(
+      (membership) =>
+        !membership.team.isOrganization &&
+        membership.accepted &&
+        isRoleAllowedFor("eventType.read", membership.role, EVENT_TYPE_READ_ROLES)
     );
   }
 }

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { TeamEventHostSyncService } from "@calcom/features/host/services/TeamEventHostSyncService";
 import type { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
 import type { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { WEBAPP_URL } from "@calcom/lib/constants";
@@ -23,6 +24,7 @@ export interface ITeamServiceDeps {
   userRepository: Pick<UserRepository, "findByEmail">;
   inviteTokenRepository: TeamInviteTokenRepository;
   inviteNotifier: ITeamInviteNotifier;
+  hostSyncService: Pick<TeamEventHostSyncService, "addAcceptedMemberToAssignAllEventTypes">;
 }
 
 export class TeamService {
@@ -188,6 +190,7 @@ export class TeamService {
   async acceptInvite({ teamId, userId }: Actor) {
     await this.requirePendingInvite({ teamId, userId });
     await this.deps.membershipRepository.markAccepted({ teamId, userId });
+    await this.deps.hostSyncService.addAcceptedMemberToAssignAllEventTypes({ teamId, userId });
   }
 
   async declineInvite({ teamId, userId }: Actor) {

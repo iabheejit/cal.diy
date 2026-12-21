@@ -148,6 +148,8 @@ function setup() {
 
   const inviteNotifier: ITeamInviteNotifier = { sendInvite: vi.fn(async () => undefined) };
 
+  const hostSyncService = { addAcceptedMemberToAssignAllEventTypes: vi.fn(async () => undefined) };
+
   const deps: ITeamServiceDeps = {
     teamRepository: teamRepository as unknown as TeamRepository,
     membershipRepository: membershipRepository as unknown as MembershipRepository,
@@ -161,6 +163,7 @@ function setup() {
     },
     inviteTokenRepository: inviteTokenRepository as unknown as TeamInviteTokenRepository,
     inviteNotifier,
+    hostSyncService,
   };
 
   return {
@@ -172,6 +175,7 @@ function setup() {
     membershipRepository,
     inviteTokenRepository,
     inviteNotifier,
+    hostSyncService,
   };
 }
 
@@ -424,6 +428,19 @@ describe("TeamService", () => {
     it("accepts a pending invite", async () => {
       await ctx.service.acceptInvite({ teamId: TEAM_ID, userId: OUTSIDER });
       expect(ctx.find(TEAM_ID, OUTSIDER)?.accepted).toBe(true);
+    });
+
+    it("syncs hosts for assign-all event types after accepting", async () => {
+      await ctx.service.acceptInvite({ teamId: TEAM_ID, userId: OUTSIDER });
+      expect(ctx.hostSyncService.addAcceptedMemberToAssignAllEventTypes).toHaveBeenCalledWith({
+        teamId: TEAM_ID,
+        userId: OUTSIDER,
+      });
+    });
+
+    it("does not sync hosts when there is no pending invite", async () => {
+      await expect(ctx.service.acceptInvite({ teamId: TEAM_ID, userId: MEMBER })).rejects.toThrow();
+      expect(ctx.hostSyncService.addAcceptedMemberToAssignAllEventTypes).not.toHaveBeenCalled();
     });
 
     it("declines a pending invite", async () => {

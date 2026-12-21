@@ -2,6 +2,7 @@ import { bindModuleToClassOnToken, createModule, type ModuleLoader } from "@calc
 import { moduleLoader as userRepositoryModuleLoader } from "@calcom/features/di/modules/User";
 import { TeamService } from "@calcom/features/teams/services/TeamService";
 import { moduleLoader as membershipRepositoryModuleLoader } from "@calcom/features/users/di/MembershipRepository.module";
+import { moduleLoader as teamEventHostSyncServiceModuleLoader } from "./TeamEventHostSyncService.module";
 import { moduleLoader as teamInviteNotifierModuleLoader } from "./TeamInviteNotifier.module";
 import { moduleLoader as teamInviteTokenRepositoryModuleLoader } from "./TeamInviteTokenRepository.module";
 import { moduleLoader as teamRepositoryModuleLoader } from "./TeamRepository.module";
@@ -20,6 +21,7 @@ const loadModule = bindModuleToClassOnToken({
     userRepository: userRepositoryModuleLoader,
     inviteTokenRepository: teamInviteTokenRepositoryModuleLoader,
     inviteNotifier: teamInviteNotifierModuleLoader,
+    hostSyncService: teamEventHostSyncServiceModuleLoader,
   },
 });
 

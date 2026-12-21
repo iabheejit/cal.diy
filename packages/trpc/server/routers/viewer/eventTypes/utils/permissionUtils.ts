@@ -1,3 +1,4 @@
+import { isRoleAllowedFor } from "@calcom/features/teams/services/TeamPermissionService";
 import { MembershipRole } from "@calcom/prisma/enums";
 
 export interface TeamPermissions {
@@ -29,19 +30,15 @@ export function getEffectiveRole(
   return orgMembership && hasHigherPrivilege(orgMembership, membershipRole) ? orgMembership : membershipRole;
 }
 
+const ALL_ROLES: MembershipRole[] = [MembershipRole.MEMBER, MembershipRole.ADMIN, MembershipRole.OWNER];
+const MANAGE_ROLES: MembershipRole[] = [MembershipRole.ADMIN, MembershipRole.OWNER];
+
 export function getTeamPermissions(role: MembershipRole): TeamPermissions {
-  return getFallbackPermissions(role);
-}
-
-function getFallbackPermissions(role: MembershipRole): TeamPermissions {
-  const isAdminOrOwner = role === MembershipRole.ADMIN || role === MembershipRole.OWNER;
-  const isMember = role === MembershipRole.MEMBER;
-
   return {
-    canRead: isAdminOrOwner || isMember,
-    canCreate: isAdminOrOwner,
-    canEdit: isAdminOrOwner,
-    canDelete: isAdminOrOwner,
+    canRead: isRoleAllowedFor("eventType.read", role, ALL_ROLES),
+    canCreate: isRoleAllowedFor("eventType.create", role, MANAGE_ROLES),
+    canEdit: isRoleAllowedFor("eventType.update", role, MANAGE_ROLES),
+    canDelete: isRoleAllowedFor("eventType.delete", role, MANAGE_ROLES),
   };
 }
 

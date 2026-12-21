@@ -1,9 +1,26 @@
 import type { PrismaClient } from "@calcom/prisma";
-import { AppCategories } from "@calcom/prisma/enums";
+import { AppCategories, SchedulingType } from "@calcom/prisma/enums";
 import { safeCredentialSelect } from "@calcom/prisma/selects/credential";
 
 export class HostRepository {
   constructor(private prismaClient: PrismaClient) {}
+
+  async findAssignAllEventTypesByTeamId({ teamId }: { teamId: number }) {
+    return await this.prismaClient.eventType.findMany({
+      where: {
+        teamId,
+        assignAllTeamMembers: true,
+        schedulingType: { in: [SchedulingType.ROUND_ROBIN, SchedulingType.COLLECTIVE] },
+      },
+      select: { id: true, schedulingType: true },
+    });
+  }
+
+  async createManyIgnoringExisting(
+    hosts: { userId: number; eventTypeId: number; isFixed: boolean; priority: number; weight: number }[]
+  ) {
+    return await this.prismaClient.host.createMany({ data: hosts, skipDuplicates: true });
+  }
 
   async updateHostsSchedule(userId: number, oldScheduleId: number, newScheduleId: number) {
     return await this.prismaClient.host.updateMany({
@@ -203,13 +220,14 @@ export class HostRepository {
     search?: string;
     memberUserIds?: number[];
   }) {
-    const userIdFilter = memberUserIds !== undefined
-      ? cursor
-        ? { in: memberUserIds, gt: cursor }
-        : { in: memberUserIds }
-      : cursor
-        ? { gt: cursor }
-        : undefined;
+    const userIdFilter =
+      memberUserIds !== undefined
+        ? cursor
+          ? { in: memberUserIds, gt: cursor }
+          : { in: memberUserIds }
+        : cursor
+          ? { gt: cursor }
+          : undefined;
 
     const hosts = await this.prismaClient.host.findMany({
       where: {

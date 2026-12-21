@@ -278,11 +278,28 @@ describe("createEventPbacProcedure", () => {
       });
     });
 
-    it("should let a MEMBER through a .read permission", async () => {
+    it("should let a MEMBER through a .read permission when MEMBER is a fallback role", async () => {
       mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
       setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
 
-      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).resolves.not.toThrow();
+      await expect(
+        runUpdate(
+          createEventPbacProcedure("eventType.read", [
+            MembershipRole.OWNER,
+            MembershipRole.ADMIN,
+            MembershipRole.MEMBER,
+          ])
+        )
+      ).resolves.not.toThrow();
+    });
+
+    it("should honour narrowed fallback roles on a .read permission", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
     });
   });
 
