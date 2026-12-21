@@ -1,3 +1,4 @@
+import { checkRateLimitAndThrowError } from "@calcom/lib/checkRateLimitAndThrowError";
 import authedProcedure from "../../../procedures/authedProcedure";
 import { router } from "../../../trpc";
 import {
@@ -39,6 +40,7 @@ export const teamsRouter = router({
   }),
 
   inviteMember: authedProcedure.input(ZInviteMemberInputSchema).mutation(async ({ ctx, input }) => {
+    await checkRateLimitAndThrowError({ identifier: `teamInvite:${ctx.user.id}` });
     return (await teamService()).inviteMember({
       teamId: input.teamId,
       userId: ctx.user.id,
