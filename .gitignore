@@ -120,6 +120,7 @@ _pagefind/
 # Mr Fox (Fox OS) local state
 .claude/.fox-session
 .claude/.fox-sync.md
+.claude/.fox-sync.md.tmp
 .claude/orchestra/*.out.json
 .claude/fox-board.html
 .claude/.fox-board.pid
