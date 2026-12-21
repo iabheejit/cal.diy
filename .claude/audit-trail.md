@@ -241,3 +241,34 @@
   4. Owner: remove the unused i18n key team_event_type_requires_rr_or_collective (common.json not edited in this audit).
   5. Owner: the M3 plan's "13 files outside event-type paths" disclosure was wrong. Corrected in the plan's Deviations section.
 **Next Session Should Start With**: Fix the duplicate-userId dedupe in buildHostsWrite and unskip its stub. Then write the priority RTL test by unmocking PriorityDialog in EventTeamAssignmentTab.test.tsx and unskip that stub. Then replace the stub PermissionCheckService in getEventTypesByViewer.ts with getTeamPermissionService and rerun the eventtypes and getByViewer tests. Re-audit M3 before starting M4.
+
+### DevOps Audit — Milestone 3
+**Auditor**: Sanjay (Platform/SRE, 12yr)
+**Status**: OPERATIONAL_RISK (fix before next milestone; no NOT_SHIPPABLE items)
+**Deployability**:
+  - Deploy process: documented (`.claude/docs/runbooks/teams-railway-release.md`). Railway deploys `main`; repo CI does not gate that deploy.
+  - Environment config: no new env vars, no `.env.example` change needed. No feature flag or kill switch for team event types. SMTP on Railway is still unset (M2 carry).
+  - Rollback path: exists. Redeploy the previous Railway `web` deployment. `packages/prisma` is unchanged, so no migration. Team event types created under M3 remain in the DB after rollback; the runbook now asks for a check on the old build.
+**Observability**:
+  - Logging: sparse. Create-path denials and failures now go through the structured logger (4981948). Host-write and assignment paths log nothing on success or failure.
+  - Health endpoints: present (`/api/health`, liveness only; unchanged).
+  - Alerting/monitoring: none in repo; Railway dashboard logs only. Acceptable at this stage.
+**Failure Behaviour**:
+  - Downstream dependency failure: graceful. Host rows are a nested write inside the event-type update, so they commit or roll back together. Post-update steps (host-location deletes, child event types, empty host-group cleanup) are separate statements, so a failure there can leave partial state.
+  - Error visibility: generic. Unexpected create failures return a bare `BAD_REQUEST` with no message; the stack now reaches the logs. Update path rethrows non-P2002 errors as 500.
+**CI/CD Pipeline**: partial. Unit, Check types and Lint workflows exist on the branch. Not gated on the Railway deploy. Lead's test counts accepted; I reran `create.handler.test.ts` (10/10) and Biome on the touched file (clean). PR-level CI status not checked (GraphQL blocked for this session).
+**Release Path** (team mode): n/a (solo; Team Mode is off)
+**Backup & Recovery**: assumed. Runbook says no Postgres backup has been taken yet (M5 carry). No change from M2.
+**Operational Debt**:
+  - Partial-write window in the update handler after the event-type update (see Failure Behaviour).
+  - New team event types have no hosts until the assignment tab is saved; the create call does not write them.
+  - `/event-types` groups cached 60s per user with no invalidation on create, join or leave. A removed member can still see the team tab for up to a minute; server checks still apply.
+  - Stubbed `PermissionCheckService` remains in 13 files outside event-type paths (owner-accepted).
+  - Unstructured `console.*` remains elsewhere in the event-types update path.
+**Auto-Fixed**: branch `audit/fix-sanjay-m3` (from 820bd69, not pushed)
+  - `4981948` fix(ops): create-handler denials and failures use the structured `logger` (warn with user and team ids, error with the stack). Biome clean; create.handler.test.ts 10/10.
+  - `9a51035` docs(ops): Teams runbook gains a Milestone 3 section (no migrations, no flag, rollback check on old build, cache staleness, host-assignment repair, smoke steps, log search terms).
+  - `docs(ops)`: this audit entry (committed on the same branch).
+**Escalated**: None.
+**Minimum Before Production**: Acceptable for the current stage, provided the M5 items stay tracked (SMTP on Railway, first Postgres backup with a restore test, green CI before merge to `main`). Before real team owners rely on team event types: run the M3 smoke section in the runbook on the deployed build.
+

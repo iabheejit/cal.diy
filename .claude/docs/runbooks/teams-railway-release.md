@@ -37,3 +37,11 @@ Invite emails use `EMAIL_FROM`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT` and the
 ## Known gaps
 - No alerting or monitoring is configured in the repo. Use the Railway dashboard logs.
 - Repo CI does not gate Railway deploys.
+
+## Milestone 3 notes (team event types and host assignment)
+- Migrations: none. No new env vars. No feature flag or kill switch. Rollback is the Railway redeploy above. Team event types created under M3 stay in Postgres after a rollback, so on the old build check that `/event-types` still loads and that existing team event types open in the editor.
+- Permissions: creating a team event type needs ADMIN or OWNER on that team (or a system admin). Members can see team event types but cannot create them. Scheduling type must be Collective or Round robin; MANAGED is rejected.
+- Hosts: a new team event type has no hosts until the assignment tab is saved, and the create call does not write hosts. Do not share its booking link before hosts are assigned. Host rows are written in the same Prisma update as the event type. Host locations, child event types and empty host-group cleanup run as separate statements afterwards, so a failure there can leave partial state. Repair by saving the event type again.
+- Caching: `/event-types` groups are cached per user for 60 seconds (`unstable_cache`, key includes the user id). Create, join and leave do not invalidate the cache, so a new team tab can take up to a minute to appear, and a removed member can still see that team's tab for up to a minute. Accepted for this milestone. Server-side checks still apply to every action.
+- Smoke additions: as ADMIN, create a Collective team event type, confirm it appears under the team on `/event-types` within a minute, save hosts in the assignment tab, reload, and confirm the hosts match. As MEMBER, confirm there is no team option in the create dialog. A MANAGED team event shows the "can't be assigned" message.
+- Logs to search in Railway `web`: `Event type create denied` (warn, user and team ids) and `Event type create failed for user` (error, with the stack). The client only receives a generic `BAD_REQUEST` for unexpected create failures, so use these lines to diagnose.

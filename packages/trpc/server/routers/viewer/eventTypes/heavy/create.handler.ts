@@ -2,6 +2,7 @@ import { getDefaultLocations } from "@calcom/app-store/_utils/getDefaultLocation
 import { DailyLocationType } from "@calcom/app-store/constants";
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
+import logger from "@calcom/lib/logger";
 import type { PrismaClient } from "@calcom/prisma";
 import { Prisma } from "@calcom/prisma/client";
 import { MembershipRole, SchedulingType } from "@calcom/prisma/enums";
@@ -107,7 +108,7 @@ export const createHandler = async ({ ctx, input }: CreateOptions) => {
     });
 
     if (!isSystemAdmin && !hasCreatePermission) {
-      console.warn(`User ${userId} does not have eventType.create permission for team ${teamId}`);
+      logger.warn(`Event type create denied: user ${userId} lacks eventType.create on team ${teamId}`);
       throw new TRPCError({ code: "UNAUTHORIZED" });
     }
 
@@ -157,7 +158,7 @@ export const createHandler = async ({ ctx, input }: CreateOptions) => {
     });
     return { eventType };
   } catch (e) {
-    console.warn(e);
+    logger.error(`Event type create failed for user ${userId} (team ${teamId ?? "personal"})`, e);
     if (e instanceof Prisma.PrismaClientKnownRequestError) {
       if (e.code === "P2002" && Array.isArray(e.meta?.target) && e.meta?.target.includes("slug")) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "URL Slug already exists for given user." });
