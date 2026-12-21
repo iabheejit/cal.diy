@@ -157,3 +157,12 @@
 - **Carry to M4**: unique slug index (schema change, owner approval) + `findBySlug`; reserved slug list; CSP img-src for logos.
 - **Carry to M5**: SMTP on Railway; first backup + restore test; green CI before merging to main; sidebar `staleTime`.
 - **Owner decisions**: Fox OS auto-update hook (pin/vendor/accept); SMTP credentials; `UNKEY_ROOT_KEY` on Railway (rate limits fail open without it); invite status account enumeration vs plan AC3; slug index schema change; merge to `main` to deploy. Divya (UX) not in the backend team profile — consider adding for M4/M5.
+
+---
+## Milestone 3 — Team event types and host assignment
+
+### Plan Review — Milestone 3
+**Reviewer**: Vikram | **Status**: REFINE (applied)
+- Criteria rewritten to be testable (plan updated). Added AC0: every event-type permission check is a stub returning true, so any signed-in user can create/update team event types; real role checks are a prerequisite.
+- Flagged: Assignment tab stub lives in `EventTypeWebWrapper.tsx:48` (planned dir did not exist); dangling platform type import `EventTeamAssignmentTabCustomClassNames`; no host-write unit tests; `searchTeamMembers` returns emails to any member.
+- Recommended splitting into M3a/M3b. CTO decision: keep one milestone (owner asked end to end; no PR-size limit on this fork), built as four parallel file groups.
