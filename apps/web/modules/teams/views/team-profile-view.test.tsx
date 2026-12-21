@@ -1,10 +1,12 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TeamProfileForm } from "./team-profile-view";
+import { DangerZone, TeamProfileForm } from "./team-profile-view";
 
 type UpdateOptions = { onSuccess: (savedTeam: { slug: string | null }) => Promise<void> | void };
 
 const updateMutate = vi.fn();
+const deleteMutate = vi.fn();
+let deleteError: { message: string } | null = null;
 let updateOptions: UpdateOptions | undefined;
 let updateError: { message: string; data?: { zodError?: { fieldErrors: Record<string, string[]> } } } | null =
   null;
@@ -32,6 +34,9 @@ vi.mock("@calcom/trpc/react", () => ({
     }),
     viewer: {
       teams: {
+        delete: {
+          useMutation: () => ({ mutate: deleteMutate, isPending: false, error: deleteError }),
+        },
         update: {
           useMutation: (options: UpdateOptions) => {
             updateOptions = options;
@@ -64,6 +69,8 @@ describe("TeamProfileForm", () => {
   beforeEach(() => {
     updateMutate.mockClear();
     updateError = null;
+    deleteError = null;
+    deleteMutate.mockClear();
   });
 
   it("shows the slug the server stored after a save, not the one typed", async () => {
@@ -101,6 +108,15 @@ describe("TeamProfileForm", () => {
     expect(updateMutate).not.toHaveBeenCalled();
   });
 
+  it("lets a team with no stored slug save a rename", () => {
+    render(<TeamProfileForm team={{ ...team, slug: null }} canEdit />);
+    expect(screen.queryByText("team_url_required")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("team_name"), { target: { value: "Acme Inc" } });
+    expect(screen.getByRole("button", { name: "update" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "update" }));
+    expect(updateMutate).toHaveBeenCalledWith({ teamId: 5, name: "Acme Inc" });
+  });
+
   it("validates colours and https logo on the client and blocks submit", () => {
     render(<TeamProfileForm team={team} canEdit />);
     fireEvent.change(screen.getByLabelText("brand_color"), { target: { value: "red" } });
@@ -125,8 +141,23 @@ describe("TeamProfileForm", () => {
       data: { zodError: { fieldErrors: { brandColor: ["Invalid colour"] } } },
     };
     render(<TeamProfileForm team={team} canEdit />);
-    expect(screen.getByText("Invalid colour")).toBeInTheDocument();
+    const brandColorField = screen.getByLabelText("brand_color").closest("[data-testid='field-brandColor']");
+    expect(brandColorField).not.toBeNull();
+    expect(within(brandColorField as HTMLElement).getByText("Invalid colour")).toBeInTheDocument();
+    const darkField = screen
+      .getByLabelText("dark_brand_color")
+      .closest("[data-testid='field-darkBrandColor']") as HTMLElement;
+    expect(within(darkField).queryByText("Invalid colour")).not.toBeInTheDocument();
     expect(screen.queryByText("Invalid input")).not.toBeInTheDocument();
+  });
+
+  it("keeps the generic message when field errors are only on fields the form does not render", () => {
+    updateError = {
+      message: "Invalid input",
+      data: { zodError: { fieldErrors: { timeZone: ["Bad zone"] } } },
+    };
+    render(<TeamProfileForm team={team} canEdit />);
+    expect(screen.getByText("Invalid input")).toBeInTheDocument();
   });
 
   it("shows the generic message when there are no field errors", () => {
@@ -140,5 +171,14 @@ describe("TeamProfileForm", () => {
     fireEvent.change(screen.getByLabelText("team_name"), { target: { value: "Acme Inc" } });
     fireEvent.click(screen.getByRole("button", { name: "update" }));
     expect(updateMutate).toHaveBeenCalledWith({ teamId: 5, name: "Acme Inc" });
+  });
+});
+
+describe("DangerZone", () => {
+  it("shows the delete mutation error inside the confirmation dialog", () => {
+    deleteError = { message: "Cannot delete this team" };
+    render(<DangerZone team={team} />);
+    fireEvent.click(screen.getByTestId("delete-team"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Cannot delete this team");
   });
 });

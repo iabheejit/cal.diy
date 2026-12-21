@@ -110,12 +110,15 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
         : undefined,
   };
   const hasClientErrors = Object.values(clientErrors).some(Boolean);
-  const slugIsEmpty = !slug.trim();
+  // Only clearing a stored slug is blocked; a team with no slug yet can still save other edits.
+  const slugIsEmpty = !slug.trim() && (team.slug ?? "") !== "";
 
   // The server strips Zod messages to "Invalid input" and keeps the detail in zodError.
   const fieldErrors = getZodFieldErrors(update.error?.data);
   const serverError = (field: string) => fieldErrors[field]?.[0];
-  const hasServerFieldErrors = Object.values(fieldErrors).some((messages) => messages?.length);
+  // Errors on fields this form does not render would otherwise vanish, so they keep the generic message visible.
+  const renderedFields = ["name", "slug", "bio", "logoUrl", "brandColor", "darkBrandColor"];
+  const hasRenderedFieldErrors = renderedFields.some((field) => fieldErrors[field]?.length);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -137,46 +140,54 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-lg border border-subtle p-6">
       {!canEdit && <p className="text-sm text-subtle">{t("team_profile_read_only")}</p>}
-      <TextField
-        label={t("team_name")}
-        name="name"
-        required
-        maxLength={100}
-        disabled={!canEdit}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <FieldError message={serverError("name")} />
-      <TextField
-        label={t("team_url")}
-        name="slug"
-        maxLength={100}
-        disabled={!canEdit}
-        value={slug}
-        onChange={(e) => setSlug(slugify(e.target.value, true))}
-      />
-      <FieldError message={slugIsEmpty && canEdit ? t("team_url_required") : serverError("slug")} />
-      <TextAreaField
-        label={t("team_bio")}
-        name="bio"
-        maxLength={1000}
-        disabled={!canEdit}
-        value={bio}
-        onChange={(e) => setBio(e.target.value)}
-      />
-      <FieldError message={serverError("bio")} />
-      <TextField
-        label={t("team_logo_url")}
-        name="logoUrl"
-        type="url"
-        placeholder="https://"
-        disabled={!canEdit}
-        value={logoUrl}
-        onChange={(e) => setLogoUrl(e.target.value)}
-      />
-      <FieldError message={clientErrors.logoUrl ?? serverError("logoUrl")} />
+      <div data-testid="field-name">
+        <TextField
+          label={t("team_name")}
+          name="name"
+          required
+          maxLength={100}
+          disabled={!canEdit}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <FieldError message={serverError("name")} />
+      </div>
+      <div data-testid="field-slug">
+        <TextField
+          label={t("team_url")}
+          name="slug"
+          maxLength={100}
+          disabled={!canEdit}
+          value={slug}
+          onChange={(e) => setSlug(slugify(e.target.value, true))}
+        />
+        <FieldError message={slugIsEmpty && canEdit ? t("team_url_required") : serverError("slug")} />
+      </div>
+      <div data-testid="field-bio">
+        <TextAreaField
+          label={t("team_bio")}
+          name="bio"
+          maxLength={1000}
+          disabled={!canEdit}
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+        />
+        <FieldError message={serverError("bio")} />
+      </div>
+      <div data-testid="field-logoUrl">
+        <TextField
+          label={t("team_logo_url")}
+          name="logoUrl"
+          type="url"
+          placeholder="https://"
+          disabled={!canEdit}
+          value={logoUrl}
+          onChange={(e) => setLogoUrl(e.target.value)}
+        />
+        <FieldError message={clientErrors.logoUrl ?? serverError("logoUrl")} />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
+        <div data-testid="field-brandColor">
           <TextField
             label={t("brand_color")}
             name="brandColor"
@@ -187,7 +198,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
           />
           <FieldError message={clientErrors.brandColor ?? serverError("brandColor")} />
         </div>
-        <div>
+        <div data-testid="field-darkBrandColor">
           <TextField
             label={t("dark_brand_color")}
             name="darkBrandColor"
@@ -199,7 +210,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
           <FieldError message={clientErrors.darkBrandColor ?? serverError("darkBrandColor")} />
         </div>
       </div>
-      {update.error && !hasServerFieldErrors && (
+      {update.error && !hasRenderedFieldErrors && (
         <p className="text-error text-sm" role="alert">
           {update.error.message}
         </p>
@@ -218,7 +229,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
   );
 }
 
-function DangerZone({ team }: { team: Team }) {
+export function DangerZone({ team }: { team: Team }) {
   const { t } = useLocale();
   const router = useRouter();
   const utils = trpc.useUtils();
@@ -239,6 +250,7 @@ function DangerZone({ team }: { team: Team }) {
       <DeleteTeamDialog
         teamName={team.name}
         isPending={deleteTeam.isPending}
+        error={deleteTeam.error?.message}
         onConfirm={() => deleteTeam.mutate({ teamId: team.id })}
       />
     </div>
