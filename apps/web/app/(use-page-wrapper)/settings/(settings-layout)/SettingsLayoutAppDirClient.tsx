@@ -81,6 +81,12 @@ const getTabs = (
       ],
     },
     {
+      name: "teams",
+      href: "/settings/teams",
+      icon: "users",
+      children: [],
+    },
+    {
       name: "security",
       href: "/settings/security",
       icon: "key",
@@ -278,6 +284,7 @@ const useTabs = ({
 }) => {
   const session = useSession();
   const { data: user } = trpc.viewer.me.get.useQuery({ includePasswordAdded: true });
+  const { data: teamsList } = trpc.viewer.teams.list.useQuery();
   const orgBranding = null as { id?: number; slug?: string; name?: string; logoUrl?: string | null } | null;
   const isAdmin = session.data?.user.role === UserPermissionRole.ADMIN;
 
@@ -356,6 +363,13 @@ const useTabs = ({
           (childTab) => childTab.href !== "/settings/security/two-factor-auth"
         );
         return { ...tab, children: filtered };
+      } else if (tab.href === "/settings/teams") {
+        const children: VerticalTabItemProps[] = (teamsList?.teams ?? []).map((team) => ({
+          name: team.name,
+          href: `/settings/teams/${team.id}/profile`,
+          trackingMetadata: { section: "teams", page: "team_profile" },
+        }));
+        return { ...tab, children };
       } else if (tab.href === "/settings/developer") {
         const filtered = tab?.children?.filter(
           (childTab) => permissions?.canUpdateOrganization || childTab.name !== "api_docs"
@@ -368,12 +382,13 @@ const useTabs = ({
     // check if name is in adminRequiredKeys
     return processedTabs.filter((tab) => {
       if (organizationRequiredKeys.includes(tab.name)) return !!orgBranding;
+      if (tab.href === "/settings/teams") return !!tab.children?.length;
       if (tab.name === "other_teams" && !permissions?.canUpdateOrganization) return false;
 
       if (isAdmin) return true;
       return !adminRequiredKeys.includes(tab.name);
     });
-  }, [isAdmin, orgBranding, user, isDelegationCredentialEnabled, isPbacEnabled, permissions]);
+  }, [isAdmin, orgBranding, user, teamsList, isDelegationCredentialEnabled, isPbacEnabled, permissions]);
 
   return processTabsMemod;
 };

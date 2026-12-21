@@ -276,7 +276,16 @@ export class TeamService {
     return membership;
   }
 
+  // Organisations and sub-teams share the Team table; TeamRepository.findById excludes them,
+  // so an org admin can't rename, delete or manage an org through this service.
+  private async requirePlainTeam(teamId: number) {
+    const team = await this.deps.teamRepository.findById({ id: teamId });
+    if (!team) throw ErrorWithCode.Factory.NotFound(`Team ${teamId} not found`);
+    return team;
+  }
+
   private async requireRole({ teamId, userId }: Actor, required: MembershipRole): Promise<MembershipRole> {
+    await this.requirePlainTeam(teamId);
     const membership = await this.deps.membershipRepository.findUniqueByUserIdAndTeamId({ teamId, userId });
     // Pending invitees get the same answer as strangers so team existence isn't leaked.
     if (!membership || !membership.accepted) {
@@ -289,6 +298,7 @@ export class TeamService {
   }
 
   private async requirePendingInvite({ teamId, userId }: Actor) {
+    await this.requirePlainTeam(teamId);
     const membership = await this.deps.membershipRepository.findUniqueByUserIdAndTeamId({ teamId, userId });
     if (!membership || membership.accepted) {
       throw ErrorWithCode.Factory.NotFound(`No pending invite to team ${teamId} for user ${userId}`);

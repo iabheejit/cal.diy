@@ -30,6 +30,14 @@ const getNavigationItems = (): NavigationItemType[] => [
     icon: "clock",
   },
   {
+    name: "teams",
+    href: "/teams",
+    icon: "users",
+    moreOnMobile: true,
+    isCurrent: ({ pathname }) =>
+      (pathname?.startsWith("/teams") || pathname?.startsWith("/settings/teams")) ?? false,
+  },
+  {
     name: "apps",
     href: "/apps",
     icon: "grid-3x3",

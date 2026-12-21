@@ -480,6 +480,29 @@ describe("TeamService", () => {
   });
 
   describe("hardening", () => {
+    it("treats organisations and sub-teams as not found, even for their owners", async () => {
+      const ORG_ID = 30;
+      ctx.memberships.push({ teamId: ORG_ID, userId: OWNER, role: MembershipRole.OWNER, accepted: true });
+      ctx.memberships.push({
+        teamId: ORG_ID,
+        userId: OUTSIDER,
+        role: MembershipRole.MEMBER,
+        accepted: false,
+      });
+      const actor = { teamId: ORG_ID, userId: OWNER };
+      await expect(ctx.service.update({ ...actor, data: { name: "Hijacked" } })).rejects.toThrow(/not found/);
+      await expect(ctx.service.delete(actor)).rejects.toThrow(/not found/);
+      await expect(ctx.service.getForMember(actor)).rejects.toThrow(/not found/);
+      await expect(ctx.service.removeMember({ ...actor, memberUserId: OUTSIDER })).rejects.toThrow(
+        /not found/
+      );
+      await expect(ctx.service.acceptInvite({ teamId: ORG_ID, userId: OUTSIDER })).rejects.toThrow(
+        /not found/i
+      );
+      expect(ctx.teamRepository.update).not.toHaveBeenCalled();
+      expect(ctx.teamRepository.delete).not.toHaveBeenCalled();
+    });
+
     it("treats pending invitees like strangers", async () => {
       ctx.memberships.push({
         teamId: TEAM_ID,
