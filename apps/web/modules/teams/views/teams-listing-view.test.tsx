@@ -63,7 +63,9 @@ describe("TeamsListing", () => {
     render(
       <TeamsListing
         teams={[team(1, "Acme", MembershipRole.OWNER, true)]}
-        pendingInvites={[team(2, "Globex", MembershipRole.ADMIN, false)]}
+        pendingInvites={[
+          { id: 2, name: "Globex", slug: "globex", logoUrl: null, role: MembershipRole.ADMIN },
+        ]}
       />
     );
 

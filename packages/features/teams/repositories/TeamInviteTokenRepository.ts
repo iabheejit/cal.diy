@@ -38,6 +38,8 @@ export class TeamInviteTokenRepository {
     });
   }
 
+  // Expired tokens are hidden on purpose: they can no longer be redeemed, so listing them as pending
+  // signups would mislead admins. Deleting them is deferred to M3.
   async findAllByTeamId({ teamId }: { teamId: number }): Promise<TeamInviteTokenDto[]> {
     return this.prismaClient.verificationToken.findMany({
       where: { teamId, expires: { gt: new Date() } },

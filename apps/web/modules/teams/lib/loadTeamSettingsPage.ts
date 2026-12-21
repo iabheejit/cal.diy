@@ -2,12 +2,10 @@ import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
 import { getTeamService } from "@calcom/features/teams/di/TeamService.container";
 import { ErrorCode } from "@calcom/lib/errorCodes";
 import { ErrorWithCode } from "@calcom/lib/errors";
+import { MAX_POSTGRES_INT } from "@calcom/lib/postgresInt";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-
-// Team.id is an INT4 column; a larger id would make Postgres throw instead of simply not matching.
-const MAX_POSTGRES_INT = 2147483647;
 
 /**
  * Shared permission gate for /settings/teams/[id]/*. Non-members, pending invitees,

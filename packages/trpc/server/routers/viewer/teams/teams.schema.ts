@@ -1,17 +1,18 @@
+import { MAX_POSTGRES_INT } from "@calcom/lib/postgresInt";
 import { MembershipRole } from "@calcom/prisma/enums";
 import { z } from "zod";
 
-// Postgres INT4 max; larger ids would otherwise surface as a 500 from the database.
-const MAX_POSTGRES_INT = 2147483647;
 const teamId = z.number().int().positive().max(MAX_POSTGRES_INT);
 const memberUserId = z.number().int().positive().max(MAX_POSTGRES_INT);
 
 const weekDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
+// Intl accepts offsets ("+05:00") and any casing ("europe/london"), but only canonical names
+// round-trip through resolvedOptions, so that is what we store.
 const isIanaTimeZone = (value: string) => {
+  if (value.startsWith("+") || value.startsWith("-")) return false;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
+    return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone === value;
   } catch {
     return false;
   }

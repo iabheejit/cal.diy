@@ -12,6 +12,7 @@ import { TeamRoleBadge } from "../components/TeamRoleBadge";
 
 type TeamsList = RouterOutputs["viewer"]["teams"]["list"];
 type TeamRow = TeamsList["teams"][number];
+type PendingInvite = TeamsList["pendingInvites"][number];
 
 export default function TeamsListingView() {
   const { data, isPending, error } = trpc.viewer.teams.list.useQuery();
@@ -62,7 +63,7 @@ export function TeamsListing({ teams, pendingInvites }: TeamsList) {
   );
 }
 
-function TeamSummary({ team }: { team: TeamRow }) {
+function TeamSummary({ team }: { team: Pick<TeamRow, "name" | "slug"> }) {
   return (
     <div className="min-w-0">
       <p className="truncate font-medium text-emphasis">{team.name}</p>
@@ -71,7 +72,7 @@ function TeamSummary({ team }: { team: TeamRow }) {
   );
 }
 
-function PendingInviteRow({ invite }: { invite: TeamRow }) {
+function PendingInviteRow({ invite }: { invite: PendingInvite }) {
   const { t } = useLocale();
   const utils = trpc.useUtils();
   const onSettled = () => utils.viewer.teams.list.invalidate();

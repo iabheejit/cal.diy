@@ -133,7 +133,9 @@ function setup() {
       }
     ),
     findAllByTeamId: vi.fn(async ({ teamId }: { teamId: number }) =>
-      tokens.filter((t) => t.teamId === teamId).map((t, i) => ({ id: i, ...t }))
+      tokens
+        .filter((t) => t.teamId === teamId && t.expires.getTime() > Date.now())
+        .map((t, i) => ({ id: i, ...t }))
     ),
     deleteByIdentifierAndTeamId: vi.fn(
       async ({ identifier, teamId }: { identifier: string; teamId: number }) => {
@@ -168,6 +170,7 @@ function setup() {
     find,
     teamRepository,
     membershipRepository,
+    inviteTokenRepository,
     inviteNotifier,
   };
 }
@@ -203,7 +206,12 @@ describe("TeamService", () => {
     });
 
     it("lets members read the team but hides pending signups from them", async () => {
-      ctx.tokens.push({ identifier: "new@example.com", token: "t", teamId: TEAM_ID, expires: new Date() });
+      ctx.tokens.push({
+        identifier: "new@example.com",
+        token: "t",
+        teamId: TEAM_ID,
+        expires: new Date(Date.now() + 60_000),
+      });
       const memberView = await ctx.service.getForMember({ teamId: TEAM_ID, userId: MEMBER });
       expect(memberView.members).toHaveLength(3);
       expect(memberView.pendingSignups).toEqual([]);
@@ -231,6 +239,8 @@ describe("TeamService", () => {
         MembershipRole.ADMIN
       );
       expect(ctx.membershipRepository.findByTeamIdIncludeUser).not.toHaveBeenCalled();
+      expect(ctx.teamRepository.findById).toHaveBeenCalledTimes(1);
+      expect(ctx.inviteTokenRepository.findAllByTeamId).not.toHaveBeenCalled();
     });
 
     it("hides the team from non-members", async () => {
@@ -238,10 +248,30 @@ describe("TeamService", () => {
         /not found/
       );
     });
+  });
 
-    it("loads the team once when reading it for a member", async () => {
+  describe("getForMember", () => {
+    it("loads the team once", async () => {
       await ctx.service.getForMember({ teamId: TEAM_ID, userId: MEMBER });
       expect(ctx.teamRepository.findById).toHaveBeenCalledTimes(1);
+    });
+
+    it("exposes exactly the public member fields", async () => {
+      const { members } = await ctx.service.getForMember({ teamId: TEAM_ID, userId: MEMBER });
+      expect(Object.keys(members[0]).sort()).toEqual(
+        ["id", "name", "username", "email", "avatarUrl", "role", "accepted"].sort()
+      );
+    });
+
+    it("hides expired signup tokens from admins", async () => {
+      ctx.tokens.push({
+        identifier: "old@example.com",
+        token: "t",
+        teamId: TEAM_ID,
+        expires: new Date(Date.now() - 1000),
+      });
+      const view = await ctx.service.getForMember({ teamId: TEAM_ID, userId: ADMIN });
+      expect(view.pendingSignups).toEqual([]);
     });
   });
 

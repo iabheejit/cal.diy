@@ -75,6 +75,11 @@ describe("teams schemas", () => {
     expect(parse({ theme: "Dark!" }).success).toBe(false);
     expect(parse({ theme: "a".repeat(21) }).success).toBe(false);
     expect(parse({ timeZone: "Europe/London" }).success).toBe(true);
+    expect(parse({ timeZone: "UTC" }).success).toBe(true);
+    expect(parse({ timeZone: "America/New_York" }).success).toBe(true);
+    expect(parse({ timeZone: "europe/london" }).success).toBe(false);
+    expect(parse({ timeZone: "+05:00" }).success).toBe(false);
+    expect(parse({ timeZone: "-05:00" }).success).toBe(false);
     expect(parse({ timeZone: "Mars/Olympus" }).success).toBe(false);
   });
 });
