@@ -133,7 +133,11 @@ describe("getBookings - team permission scoping", () => {
         return mockQueryBuilder;
       }),
       selectAll: vi.fn(() => mockQueryBuilder),
-      where: vi.fn(() => mockQueryBuilder),
+      where: vi.fn((...args: unknown[]) => {
+        const subquery = args[2];
+        if (typeof subquery === "function") subquery({ selectFrom: () => mockQueryBuilder });
+        return mockQueryBuilder;
+      }),
       innerJoin: vi.fn(() => mockQueryBuilder),
       union: vi.fn(() => mockQueryBuilder),
       unionAll: vi.fn(() => mockQueryBuilder),
@@ -222,6 +226,102 @@ describe("getBookings - team permission scoping", () => {
     getTeamIdsWithPermission.mockResolvedValue([10]);
     mockUsers();
     await expect(run([6])).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("rejects a userIds filter for a pending invitee of a team the caller administers", async () => {
+    getTeamIdsWithPermission.mockResolvedValue([10]);
+    const memberships = [{ userId: 5, teamId: 10, accepted: false }];
+    mockPrisma.user.findMany = vi.fn(
+      (args: {
+        where?: {
+          id?: { in?: number[] };
+          teams?: { some: { teamId: { in: number[] }; accepted?: boolean } };
+        };
+      }) => {
+        const requestedIds = args?.where?.id?.in;
+        if (requestedIds) {
+          return Promise.resolve(
+            requestedIds.map((id) => ({ id, email: `u${id}@example.com` }))
+          ) as ReturnType<typeof mockPrisma.user.findMany>;
+        }
+        const some = args?.where?.teams?.some;
+        const ids = memberships
+          .filter(
+            (m) =>
+              some?.teamId.in.includes(m.teamId) &&
+              (some.accepted === undefined || m.accepted === some.accepted)
+          )
+          .map((m) => ({ id: m.userId }));
+        return Promise.resolve(ids) as ReturnType<typeof mockPrisma.user.findMany>;
+      }
+    );
+    mockPrisma.booking.groupBy = vi.fn().mockResolvedValue([]);
+
+    await expect(run([5])).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("restricts team-wide attendee, event type and creator branches to accepted memberships", async () => {
+    getTeamIdsWithPermission.mockResolvedValue([10]);
+    mockPrisma.user.findMany = vi.fn().mockResolvedValue([]);
+    mockPrisma.booking.groupBy = vi.fn().mockResolvedValue([]);
+
+    await getBookings({
+      user: mockUser,
+      prisma: mockPrisma,
+      kysely: mockKysely as unknown as Kysely<DB>,
+      bookingListingByStatus: ["upcoming"],
+      filters: {},
+      take: 10,
+      skip: 0,
+    });
+
+    const whereCalls = mockKysely._mockQueryBuilder.where.mock.calls as unknown[][];
+    const acceptedPredicates = whereCalls.filter(
+      ([column, operator, value]) => column === "Membership.accepted" && operator === "=" && value === true
+    );
+    const membershipTeamScopes = whereCalls.filter(([column]) => column === "Membership.teamId");
+    expect(membershipTeamScopes).toHaveLength(3);
+    expect(acceptedPredicates).toHaveLength(membershipTeamScopes.length);
+  });
+
+  describe("teamIds filter", () => {
+    const runWithTeamIds = (teamIds: number[]) =>
+      getBookings({
+        user: mockUser,
+        prisma: mockPrisma,
+        kysely: mockKysely as unknown as Kysely<DB>,
+        bookingListingByStatus: ["upcoming"],
+        filters: { teamIds },
+        take: 10,
+        skip: 0,
+      });
+
+    beforeEach(() => {
+      mockPrisma.membership.findMany = vi
+        .fn()
+        .mockResolvedValue([
+          { teamId: 10, role: MembershipRole.MEMBER },
+        ]) as typeof mockPrisma.membership.findMany;
+      mockPrisma.booking.groupBy = vi.fn().mockResolvedValue([]);
+      (mockPrisma.$queryRaw as ReturnType<typeof vi.fn>).mockClear();
+    });
+
+    it("rejects a filter that only targets teams the caller has no accepted membership in", async () => {
+      await expect(runWithTeamIds([99])).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(mockPrisma.membership.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 1, accepted: true } })
+      );
+    });
+
+    it("drops foreign team ids and keeps the plain member's own team", async () => {
+      await runWithTeamIds([10, 99]);
+
+      const [, joinedTeamIds] = (mockPrisma.$queryRaw as ReturnType<typeof vi.fn>).mock.calls[0] as [
+        unknown,
+        { values: number[] },
+      ];
+      expect(joinedTeamIds.values).toEqual([10]);
+    });
   });
 
   it("should allow access when filtering by own userId", async () => {
