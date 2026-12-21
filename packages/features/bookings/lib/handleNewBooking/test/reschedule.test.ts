@@ -2669,6 +2669,7 @@ describe("handleNewBooking", () => {
                       id: 102,
                     },
                   ],
+                  hosts: [{ userId: 101 }, { userId: 102 }],
                   schedulingType: SchedulingType.ROUND_ROBIN,
                   bookingFields: getDefaultBookingFields({
                     emailField: {

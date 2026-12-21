@@ -1259,6 +1259,7 @@ export class EventTypeRepository implements IEventTypesRepository {
       select: {
         id: true,
         userId: true,
+        teamId: true,
         slug: true,
         minimumBookingNotice: true,
         length: true,

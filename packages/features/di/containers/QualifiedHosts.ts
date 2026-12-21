@@ -1,32 +1,13 @@
-import type { CredentialForCalendarService } from "@calcom/types/Credential";
+import type { QualifiedHostsService } from "@calcom/features/host/services/QualifiedHostsService";
+import { createContainer } from "../di";
+import { qualifiedHostsModule } from "../modules/QualifiedHosts";
+import { DI_TOKENS } from "../tokens";
 
-type QualifiedHost = {
-  user: {
-    id: number;
-    credentials: CredentialForCalendarService[];
-  };
-  isFixed?: boolean;
-  groupId?: string | null;
-};
+export type { QualifiedHostsService };
 
-type QualifiedHostsResult = {
-  qualifiedRRHosts: QualifiedHost[];
-  allFallbackRRHosts: QualifiedHost[];
-  fixedHosts: QualifiedHost[];
-};
-
-export type QualifiedHostsService = {
-  findQualifiedHostsWithDelegationCredentials: (..._args: unknown[]) => Promise<QualifiedHostsResult>;
-};
-
-const noOpService: QualifiedHostsService = {
-  findQualifiedHostsWithDelegationCredentials: async () => ({
-    qualifiedRRHosts: [],
-    allFallbackRRHosts: [],
-    fixedHosts: [],
-  }),
-};
+const container = createContainer();
+container.load(DI_TOKENS.QUALIFIED_HOSTS_SERVICE_MODULE, qualifiedHostsModule);
 
 export function getQualifiedHostsService(): QualifiedHostsService {
-  return noOpService;
+  return container.get<QualifiedHostsService>(DI_TOKENS.QUALIFIED_HOSTS_SERVICE);
 }

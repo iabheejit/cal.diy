@@ -4,6 +4,7 @@ import { ProfileRepository } from "@calcom/features/profile/repositories/Profile
 import { withSelectedCalendars } from "@calcom/features/users/repositories/UserRepository";
 import { sentrySpan } from "@calcom/features/watchlist/lib/telemetry";
 import { filterBlockedUsers } from "@calcom/features/watchlist/operations/filter-blocked-users.controller";
+import { ErrorCode } from "@calcom/lib/errorCodes";
 import getOrgIdFromMemberOrTeamId from "@calcom/lib/getOrgIdFromMemberOrTeamId";
 import { HttpError } from "@calcom/lib/http-error";
 import { getPiiFreeUser } from "@calcom/lib/piiFreeData";
@@ -169,6 +170,10 @@ const _loadAndValidateUsers = async ({
       contactOwnerEmail,
       rrHostSubsetIds,
     });
+  if (eventType.teamId && !qualifiedRRHosts.length && !fixedHosts.length && !allFallbackRRHosts.length) {
+    logger.warn({ message: "NewBooking: team event has no hosts", eventTypeId: eventType.id });
+    throw new Error(ErrorCode.NoAvailableUsersFound);
+  }
   const allQualifiedHostsHashMap = [...qualifiedRRHosts, ...(allFallbackRRHosts ?? []), ...fixedHosts].reduce(
     (acc, host) => {
       if (host.user.id) {

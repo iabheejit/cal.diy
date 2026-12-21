@@ -1,6 +1,6 @@
+import { TEAM_DI_TOKENS } from "@calcom/features/teams/di/tokens";
 import type { IAvailableSlotsService } from "@calcom/trpc/server/routers/viewer/slots/util";
 import { AvailableSlotsService } from "@calcom/trpc/server/routers/viewer/slots/util";
-
 import { createModule } from "../di";
 import { DI_TOKENS } from "../tokens";
 
@@ -12,6 +12,7 @@ availableSlotsModule.bind(DI_TOKENS.AVAILABLE_SLOTS_SERVICE).toClass(AvailableSl
   userRepo: DI_TOKENS.USER_REPOSITORY,
   bookingRepo: DI_TOKENS.BOOKING_REPOSITORY,
   eventTypeRepo: DI_TOKENS.EVENT_TYPE_REPOSITORY,
+  teamRepo: TEAM_DI_TOKENS.TEAM_REPOSITORY,
   redisClient: DI_TOKENS.REDIS_CLIENT,
   checkBookingLimitsService: DI_TOKENS.CHECK_BOOKING_LIMITS_SERVICE,
   userAvailabilityService: DI_TOKENS.GET_USER_AVAILABILITY_SERVICE,
