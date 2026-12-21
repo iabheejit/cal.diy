@@ -1,13 +1,15 @@
-import { useState } from "react";
-import type { z } from "zod";
-
+import { useCreateEventTypeForm } from "@calcom/atoms/hooks/event-types/private/useCreateEventTypeForm";
 import { createEventTypeInput } from "@calcom/features/eventtypes/lib/types";
 import { useDebounce } from "@calcom/lib/hooks/useDebounce";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { HttpError } from "@calcom/lib/http-error";
 import type { EventType } from "@calcom/prisma/client";
 import { trpc } from "@calcom/trpc/react";
-import { useCreateEventTypeForm } from "@calcom/atoms/hooks/event-types/private/useCreateEventTypeForm";
+import { getServerErrorKey } from "@calcom/web/modules/event-types/lib/getServerErrorKey";
+import { useState } from "react";
+import type { z } from "zod";
+
+const SLUG_CONFLICT_MESSAGE = /slug.*already exists/i;
 
 export const useCreateEventType = (
   onSuccessMutation: (eventType: EventType) => void,
@@ -38,10 +40,18 @@ export const useCreateEventType = (
       }
 
       if (err.data?.code === "BAD_REQUEST") {
-        error = `${err.data.code}: ${t("error_event_type_url_duplicate")}`;
+        const trimmedMessage = err.message?.trim();
+        const serverErrorKey = trimmedMessage ? getServerErrorKey(trimmedMessage) : null;
+        if (!trimmedMessage || trimmedMessage === err.data.code) {
+          error = `${err.data.code}: ${t("unexpected_error_try_again")}`;
+        } else if (serverErrorKey) {
+          error = `${err.data.code}: ${t(serverErrorKey)}`;
+        } else if (SLUG_CONFLICT_MESSAGE.test(err.message)) {
+          error = `${err.data.code}: ${t("error_event_type_url_duplicate")}`;
+        }
       }
 
-      if (err.data?.code === "UNAUTHORIZED") {
+      if (err.data?.code === "UNAUTHORIZED" || err.data?.code === "FORBIDDEN") {
         error = `${err.data.code}: ${t("error_event_type_unauthorized_create")}`;
       }
       onErrorMutation(error);

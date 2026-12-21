@@ -4,6 +4,8 @@ export type TDeleteInputSchema = {
   id: number;
 };
 
-export const ZDeleteInputSchema: z.ZodType<TDeleteInputSchema> = z.object({
-  id: z.number(),
-});
+export const ZDeleteInputSchema: z.ZodType<TDeleteInputSchema> = z
+  .object({
+    id: z.number(),
+  })
+  .strict();

@@ -1,0 +1,47 @@
+# Session Log
+
+## 2026-12-21 | Milestone 0–1 | Railway deploy, Fox OS install, Teams backend
+**Done**:
+- Deployed Cal.diy to Railway (project `cal-diy`: Postgres + `web` from `main`; https://web-production-835a96b6.up.railway.app)
+- Installed Mr Fox (Fox OS v1.5.0): agents, commands, hooks, state files; profile `backend`
+- Planned Teams end-to-end as M1–M5
+- M1 code: TeamRepository, TeamInviteTokenRepository, MembershipRepository writes, TeamService + role rules, DI, `viewer.teams` tRPC router, unit tests
+**Next**:
+- Run tests/type-check/Biome for M1, then milestone-complete audits
+- Start M2 (team management UI)
+**Decisions**:
+- Teams rebuilt fresh as FOSS; no upstream sync; PR size cap waived
+- Work stays on branch `claude/kind-fermi-te1gkd` (session-assigned) instead of `milestone/1-teams-backend`
+**Resume**: <!-- RESUME: M1 verification — yarn install, vitest packages/features/teams, type-check -->
+
+## 2026-12-21 | Milestone 1–2 | M1 audits, M2 start (post-compaction)
+**Done**:
+- M1 committed (1bc7f65) and pushed; Rajan audit appended; Sanjay audit returned (branch audit/fix-sanjay-m1)
+- M2 plan drafted; Vikram review running
+**Next**:
+- Collect Priya/Arjun/Kavitha audits, merge fixes, CTO Consolidated, close M1
+- Implement M2 UI (teams.list split, /teams, settings team profile/members, nav)
+**Update**: M1 closed (all 5 audits merged, CTO Consolidated). M2 code done: teams.list split, getMemberActions, https/hex input rules, /teams page, New team dialog, nav item, sidebar section, /settings/teams/[id]/profile and /members. 60 tests pass; apps/web tsc 0 errors (after `cd packages/trpc && yarn build`).
+**Resume**: <!-- RESUME: M2 — manual check on Railway preview, then /mr-fox-milestone-complete audits -->
+
+## 2026-12-21 | Milestone 2 | Audits recorded, fix pass running
+- M2 audits merged (Arjun, Priya, Kavitha, Sanjay) at 51feec7; audit sections + independent review appended to audit-trail (ed1a26a).
+- Fix-pass workflow (backend/profile/members/sidebar, Sonnet implement + Opus review) running on branches fix/m2-*.
+**Resume**: <!-- RESUME: merge fix/m2-* branches, add reported i18n keys above sentinel, run tests/trpc build/web tsc, write M2 CTO Consolidated, close M2 (v2.0.0) -->
+
+## 2026-12-21 | Milestone 2 | COMPLETED (v2.0.0)
+- Audits (5) + independent Opus review → two Sonnet-implement/Opus-review fix rounds, all merged.
+- Close checks: 116 tests pass (0 skipped), apps/web tsc 0 errors, Biome 0 errors.
+- Owner decisions and M3–M5 carries listed in the M2 CTO Consolidated.
+**Resume**: <!-- RESUME: owner decisions pending; next is /mr-fox-plan-review for M3 (team event types) -->
+
+## 2026-12-21 | Milestone 3 | Build + audits merged, final fix round running
+- M3 built (permissions, host persistence, create UI, Assignment tab); 5 audits + independent review merged; m3fix round merged; per-user cache keys fixed (6282c85).
+- Final fix workflow (schedule-id bypass, wiring tests, accept-invite, client error helper) running on m3final/* branches.
+**Resume**: <!-- RESUME: merge m3final/* branches, add reported i18n keys, run trpc build + web tsc + tests + Biome, write M3 CTO Consolidated, close M3 (v3.0.0) -->
+
+## 2026-12-21 | Milestone 3 | COMPLETED (v3.0.0)
+- Final fix round (m3final/update, wiring, teams, client) merged plus direct review fixes (a03062d).
+- Close checks: 556 tests pass, apps/web tsc 0, features tsc 89 (baseline), Biome 0 errors.
+- CTO Consolidated written; owner decisions and M4/M5 carries listed there.
+**Resume**: <!-- RESUME: owner decisions pending; next is /mr-fox-plan for M4 (public team booking pages) -->

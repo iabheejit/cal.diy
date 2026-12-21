@@ -4,6 +4,7 @@ import { eventTypeAppMetadataOptionalSchema } from "@calcom/app-store/zod-utils"
 import { CalVideoSettingsRepository } from "@calcom/features/calVideoSettings/repositories/CalVideoSettingsRepository";
 import { HashedLinkRepository } from "@calcom/features/hashedLink/lib/repository/HashedLinkRepository";
 import { HashedLinkService } from "@calcom/features/hashedLink/lib/service/HashedLinkService";
+import { buildHostsWrite, isTeamSchedulingType } from "@calcom/features/host/lib/buildHostsWrite";
 import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
 import { ScheduleRepository } from "@calcom/features/schedules/repositories/ScheduleRepository";
 import tasker from "@calcom/features/tasker";
@@ -55,6 +56,55 @@ type UpdateOptions = {
   input: TUpdateInputSchema;
 };
 
+type HostResourceCheckInput = {
+  userId: number;
+  scheduleId?: number | null;
+  location?: { credentialId?: number | null } | null;
+};
+
+/**
+ * A host's schedule and conferencing credential must belong to that host; otherwise a team admin could
+ * attach another user's availability or OAuth-backed credential to an event they manage.
+ */
+async function assertHostResourcesOwnedByHosts({
+  prisma,
+  hosts,
+}: {
+  prisma: PrismaClient;
+  hosts: HostResourceCheckInput[];
+}) {
+  const scheduleOwnership = hosts
+    .filter((host) => host.scheduleId != null)
+    .map((host) => ({ id: host.scheduleId as number, userId: host.userId }));
+  if (scheduleOwnership.length > 0) {
+    const schedules = await prisma.schedule.findMany({
+      where: { OR: scheduleOwnership },
+      select: { id: true, userId: true },
+    });
+    const owned = new Set(schedules.map((schedule) => `${schedule.id}:${schedule.userId}`));
+    if (scheduleOwnership.some((check) => !owned.has(`${check.id}:${check.userId}`))) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "A host schedule is not owned by that host" });
+    }
+  }
+
+  const credentialOwnership = hosts
+    .filter((host) => host.location?.credentialId != null)
+    .map((host) => ({ id: host.location?.credentialId as number, userId: host.userId }));
+  if (credentialOwnership.length > 0) {
+    const credentials = await prisma.credential.findMany({
+      where: { OR: credentialOwnership },
+      select: { id: true, userId: true },
+    });
+    const owned = new Set(credentials.map((credential) => `${credential.id}:${credential.userId}`));
+    if (credentialOwnership.some((check) => !owned.has(`${check.id}:${check.userId}`))) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "A host conferencing credential is not owned by that host",
+      });
+    }
+  }
+}
+
 export type UpdateEventTypeReturn = Awaited<ReturnType<typeof updateHandler>>;
 
 export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
@@ -76,9 +126,14 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     hosts,
     id,
     multiplePrivateLinks,
-    // Extract this from the input so it doesn't get saved in the db
-    // eslint-disable-next-line
-    userId,
+    // Ownership and raw schedule FK scalars are never forwarded through ...rest: the scalars would
+    // bypass the schedule ownership checks below, and ownership fields are fixed by the stored row.
+    scheduleId,
+    instantMeetingScheduleId,
+    userId: _ignoredUserId,
+    teamId: inputTeamId,
+    profileId: _ignoredProfileId,
+    parentId: _ignoredParentId,
     bookingFields,
     offsetStart,
     secondaryEmailId,
@@ -110,12 +165,16 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
         },
       },
       isRRWeightsEnabled: true,
+      schedulingType: true,
+      assignAllTeamMembers: true,
       hosts: {
         select: {
           userId: true,
           priority: true,
           weight: true,
           isFixed: true,
+          scheduleId: true,
+          groupId: true,
         },
       },
       calVideoSettings: {
@@ -176,8 +235,9 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     },
   });
 
-  if (input.teamId && eventType.team?.id && input.teamId !== eventType.team.id) {
-    throw new TRPCError({ code: "UNAUTHORIZED" });
+  const storedTeamId = eventType.team?.id ?? null;
+  if (inputTeamId != null && inputTeamId !== storedTeamId) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "event_type_owner_cannot_change" });
   }
 
   const finalSeatsPerTimeSlot =
@@ -191,7 +251,21 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     });
   }
 
-  const teamId = input.teamId || eventType.team?.id;
+  const teamId = storedTeamId;
+  const effectiveSchedulingType =
+    input.schedulingType !== undefined ? input.schedulingType : eventType.schedulingType;
+  const effectiveAssignAllTeamMembers =
+    assignAllTeamMembers !== undefined ? assignAllTeamMembers : eventType.assignAllTeamMembers;
+
+  // Only validated when scheduling or hosts change so unrelated saves of legacy team rows keep working.
+  if (teamId && (input.schedulingType !== undefined || hosts !== undefined)) {
+    if (!isTeamSchedulingType(effectiveSchedulingType)) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "team_event_type_requires_rr_or_collective",
+      });
+    }
+  }
   const guestsField = bookingFields?.find((field) => field.name === "guests");
 
   ensureUniqueBookingFields(bookingFields);
@@ -318,39 +392,42 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     throw new TRPCError({ code: "BAD_REQUEST", message: t(bookerLayoutsError) });
   }
 
-  if (schedule) {
-    // Check that the schedule belongs to the user
-    const userScheduleQuery = await ctx.prisma.schedule.findFirst({
-      where: {
-        userId: ctx.user.id,
-        id: schedule,
-      },
+  const assertScheduleOwnedByCaller = async (scheduleToCheck: number, message: string) => {
+    const owned = await ctx.prisma.schedule.findFirst({
+      where: { userId: ctx.user.id, id: scheduleToCheck },
+      select: { id: true },
     });
-    if (userScheduleQuery) {
-      data.schedule = {
-        connect: {
-          id: schedule,
-        },
-      };
+    if (!owned) {
+      throw new TRPCError({ code: "FORBIDDEN", message });
+    }
+  };
+
+  // The relation input and the raw scalar FK are two spellings of the same field; both must pass the check.
+  const effectiveSchedule = schedule !== undefined ? schedule : scheduleId;
+  const effectiveInstantMeetingSchedule =
+    instantMeetingSchedule !== undefined ? instantMeetingSchedule : instantMeetingScheduleId;
+
+  for (const candidate of [schedule, scheduleId]) {
+    if (candidate) await assertScheduleOwnedByCaller(candidate, "The schedule is not owned by you");
+  }
+  for (const candidate of [instantMeetingSchedule, instantMeetingScheduleId]) {
+    if (candidate) {
+      await assertScheduleOwnedByCaller(candidate, "The instant meeting schedule is not owned by you");
     }
   }
+
+  if (effectiveSchedule) {
+    data.schedule = { connect: { id: effectiveSchedule } };
+  }
   // allows unsetting a schedule through { schedule: null, ... }
-  else if (null === schedule || schedule === 0) {
-    data.schedule = {
-      disconnect: true,
-    };
+  else if (effectiveSchedule === null || effectiveSchedule === 0) {
+    data.schedule = { disconnect: true };
   }
 
-  if (instantMeetingSchedule) {
-    data.instantMeetingSchedule = {
-      connect: {
-        id: instantMeetingSchedule,
-      },
-    };
-  } else if (schedule === null) {
-    data.instantMeetingSchedule = {
-      disconnect: true,
-    };
+  if (effectiveInstantMeetingSchedule) {
+    data.instantMeetingSchedule = { connect: { id: effectiveInstantMeetingSchedule } };
+  } else if (schedule === null || effectiveInstantMeetingSchedule === null) {
+    data.instantMeetingSchedule = { disconnect: true };
   }
 
   const membershipRepo = new MembershipRepository(ctx.prisma);
@@ -453,134 +530,55 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
 
   let hostLocationDeletions: { userId: number; eventTypeId: number }[] = [];
 
-  if (teamId && hosts) {
-    // check if all hosts can be assigned (memberships that have accepted invite)
+  // Existing hosts must be rewritten on a switch to COLLECTIVE so their stored isFixed matches the type.
+  const isSwitchingToCollective =
+    effectiveSchedulingType === SchedulingType.COLLECTIVE &&
+    eventType.schedulingType !== SchedulingType.COLLECTIVE;
+  // Same for the reverse: stored collective hosts are all isFixed=true, which would otherwise survive as fixed RR hosts.
+  const isSwitchingFromCollective =
+    effectiveSchedulingType === SchedulingType.ROUND_ROBIN &&
+    eventType.schedulingType === SchedulingType.COLLECTIVE;
+  const rewriteStoredHosts = isSwitchingToCollective || isSwitchingFromCollective;
+
+  // MANAGED parents and untyped rows keep assignAllTeamMembers but must never get Host rows.
+  if (hosts?.length) {
+    await assertHostResourcesOwnedByHosts({ prisma: ctx.prisma, hosts });
+  }
+
+  if (
+    teamId &&
+    isTeamSchedulingType(effectiveSchedulingType) &&
+    (hosts || effectiveAssignAllTeamMembers || rewriteStoredHosts)
+  ) {
     const teamMemberIds = await membershipRepo.listAcceptedTeamMemberIds({ teamId });
-    const teamMemberIdSet = new Set(teamMemberIds);
-    if (!hosts.every((host) => teamMemberIdSet.has(host.userId)) && !eventType.team?.parentId) {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-      });
+    // A type switch without a hosts payload must not fail on stored hosts who left the team; dropping them
+    // lets buildHostsWrite delete their rows.
+    const acceptedMemberSet = new Set(teamMemberIds);
+    const storedHostsStillInTeam = eventType.hosts.filter((host) => acceptedMemberSet.has(host.userId));
+    const result = buildHostsWrite({
+      existingHosts: eventType.hosts,
+      inputHosts:
+        hosts ??
+        (rewriteStoredHosts
+          ? storedHostsStillInTeam.map(({ userId, isFixed, priority, weight, scheduleId, groupId }) => ({
+              userId,
+              isFixed: isSwitchingFromCollective ? false : isFixed,
+              priority,
+              weight,
+              scheduleId,
+              groupId,
+            }))
+          : undefined),
+      effectiveSchedulingType,
+      acceptedMemberIds: teamMemberIds,
+      assignAllTeamMembers: effectiveAssignAllTeamMembers,
+      eventTypeId: id,
+    });
+    if (!result.ok) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "host_not_team_member" });
     }
-
-    const oldHostsSet = new Set(eventType.hosts.map((oldHost) => oldHost.userId));
-    const newHostsSet = new Set(hosts.map((oldHost) => oldHost.userId));
-
-    const existingHosts = hosts.filter((newHost) => oldHostsSet.has(newHost.userId));
-    hostLocationDeletions = existingHosts
-      .filter((host) => host.location === null)
-      .map((host) => ({ userId: host.userId, eventTypeId: id }));
-    const newHosts = hosts.filter((newHost) => !oldHostsSet.has(newHost.userId));
-    const removedHosts = eventType.hosts.filter((oldHost) => !newHostsSet.has(oldHost.userId));
-
-    data.hosts = {
-      deleteMany: {
-        OR: removedHosts.map((host) => ({
-          userId: host.userId,
-          eventTypeId: id,
-        })),
-      },
-      create: newHosts.map((host) => {
-        const hostData: {
-          userId: number;
-          isFixed: boolean;
-          priority: number;
-          weight: number;
-          groupId: string | null | undefined;
-          scheduleId?: number | null | undefined;
-          location?: {
-            create: {
-              type: string;
-              credentialId: number | null | undefined;
-              link: string | null | undefined;
-              address: string | null | undefined;
-              phoneNumber: string | null | undefined;
-            };
-          };
-        } = {
-          userId: host.userId,
-          isFixed: data.schedulingType === SchedulingType.COLLECTIVE || host.isFixed || false,
-          priority: host.priority ?? 2,
-          weight: host.weight ?? 100,
-          groupId: host.groupId,
-          scheduleId: host.scheduleId ?? null,
-        };
-        if (host.location) {
-          hostData.location = {
-            create: {
-              type: host.location.type,
-              credentialId: host.location.credentialId,
-              link: host.location.link,
-              address: host.location.address,
-              phoneNumber: host.location.phoneNumber,
-            },
-          };
-        }
-        return hostData;
-      }),
-      update: existingHosts.map((host) => {
-        const updateData: {
-          isFixed: boolean | undefined;
-          priority: number;
-          weight: number;
-          scheduleId: number | null | undefined;
-          groupId: string | null | undefined;
-          location?: {
-            upsert: {
-              create: {
-                type: string;
-                credentialId: number | null | undefined;
-                link: string | null | undefined;
-                address: string | null | undefined;
-                phoneNumber: string | null | undefined;
-              };
-              update: {
-                type: string;
-                credentialId: number | null | undefined;
-                link: string | null | undefined;
-                address: string | null | undefined;
-                phoneNumber: string | null | undefined;
-              };
-            };
-          };
-        } = {
-          isFixed: data.schedulingType === SchedulingType.COLLECTIVE || host.isFixed,
-          priority: host.priority ?? 2,
-          weight: host.weight ?? 100,
-          scheduleId: host.scheduleId === undefined ? undefined : host.scheduleId,
-          groupId: host.groupId,
-        };
-        if (host.location) {
-          updateData.location = {
-            upsert: {
-              create: {
-                type: host.location.type,
-                credentialId: host.location.credentialId,
-                link: host.location.link,
-                address: host.location.address,
-                phoneNumber: host.location.phoneNumber,
-              },
-              update: {
-                type: host.location.type,
-                credentialId: host.location.credentialId,
-                link: host.location.link,
-                address: host.location.address,
-                phoneNumber: host.location.phoneNumber,
-              },
-            },
-          };
-        }
-        return {
-          where: {
-            userId_eventTypeId: {
-              userId: host.userId,
-              eventTypeId: id,
-            },
-          },
-          data: updateData,
-        };
-      }),
-    };
+    hostLocationDeletions = result.hostLocationDeletions;
+    data.hosts = result.write;
   }
 
   if (input.metadata?.disableStandardEmails?.all) {

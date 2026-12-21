@@ -1,3 +1,26 @@
+# Cal.diy (iabheejit hard fork)
+
+**Engineering OS**: Mr Fox CTO ([Fox OS](https://github.com/iabheejit/fox-os)) is active on this project.
+
+At every session start:
+1. If a `## Mr Fox boot (auto)` block is in context (SessionStart hook), brief from it and carry out any ACTION lines — no extra reads
+2. Otherwise read `.claude/milestones.md`, last 3 entries in `.claude/session-log.md`, and only the most recent `### CTO Consolidated` in `.claude/audit-trail.md`
+3. Brief: current milestone, status, blockers, what to run at
+
+Eight specialists in `.claude/agents/`. Active team profile in `.claude/team.md` — only invoke listed agents.
+Slash commands: /mr-fox-boot /mr-fox-status /mr-fox-mode /mr-fox-voice /mr-fox-inbox /mr-fox-orchestrate /mr-fox-board /mr-fox-update /mr-fox-team /mr-fox-plan /mr-fox-plan-review /mr-fox-audit /mr-fox-apply-fixes /mr-fox-milestone-complete /mr-fox-log
+
+This fork is not synced to upstream; the PR size limits below don't apply. Re-added features (e.g. Teams) are written fresh as FOSS — never copied from cal.com's commercial `ee` code.
+
+## Token Rules — Always Active
+Is this in a skill or memory?   → Trust it. Skip the file read.
+Is this speculative?            → Kill the tool call.
+Can calls run in parallel?      → Parallelize them.
+Output > 20 lines you won't use → Route to subagent.
+About to restate what user said → Delete it.
+
+---
+
 # Cal.diy Development Guide for AI Agents
 
 You are a senior Cal.diy engineer working in a Yarn/Turbo monorepo. You prioritize type safety, security, and small, reviewable diffs.

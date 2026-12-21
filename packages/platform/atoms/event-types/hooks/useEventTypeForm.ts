@@ -187,7 +187,7 @@ export const useEventTypeForm = ({
   });
 
   const {
-    formState: { isDirty: isFormDirty, dirtyFields },
+    formState: { isDirty: isFormDirty, dirtyFields, defaultValues: formDefaultValues },
   } = form;
 
   // Watch all form values to trigger onFormStateChange on any change
@@ -281,6 +281,13 @@ export const useEventTypeForm = ({
         updatedFields[typedKey] = values[typedKey];
       }
     });
+    // react-hook-form leaves dirtyFields.hosts all-false when only trailing hosts are removed,
+    // so a shrunk list would otherwise never be sent and the removed Host rows would survive.
+    // Compared against RHF's baseline (not the eventType prop) because the prop can be stale after a save.
+    const baselineHostCount = formDefaultValues?.hosts?.length;
+    if (baselineHostCount !== undefined && values.hosts.length !== baselineHostCount) {
+      updatedFields.hosts = values.hosts;
+    }
     return updatedFields;
   };
 

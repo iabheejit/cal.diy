@@ -25,6 +25,7 @@ import { useSession } from "next-auth/react";
 import type { ComponentProps } from "react";
 import React, { useEffect, useMemo, useState } from "react";
 import Shell from "~/shell/Shell";
+import { buildTeamSettingsTabChildren, TEAMS_SETTINGS_HREF } from "~/teams/lib/buildTeamSettingsTabChildren";
 
 const getTabs = (
   orgBranding: {
@@ -79,6 +80,12 @@ const getTabs = (
         // TODO
         // { name: "referrals", href: "/settings/my-account/referrals" },
       ],
+    },
+    {
+      name: "teams",
+      href: TEAMS_SETTINGS_HREF,
+      icon: "users",
+      children: [],
     },
     {
       name: "security",
@@ -278,6 +285,7 @@ const useTabs = ({
 }) => {
   const session = useSession();
   const { data: user } = trpc.viewer.me.get.useQuery({ includePasswordAdded: true });
+  const { data: teamsList } = trpc.viewer.teams.list.useQuery();
   const orgBranding = null as { id?: number; slug?: string; name?: string; logoUrl?: string | null } | null;
   const isAdmin = session.data?.user.role === UserPermissionRole.ADMIN;
 
@@ -356,6 +364,9 @@ const useTabs = ({
           (childTab) => childTab.href !== "/settings/security/two-factor-auth"
         );
         return { ...tab, children: filtered };
+      } else if (tab.href === TEAMS_SETTINGS_HREF) {
+        const children = buildTeamSettingsTabChildren(teamsList?.teams);
+        return { ...tab, children };
       } else if (tab.href === "/settings/developer") {
         const filtered = tab?.children?.filter(
           (childTab) => permissions?.canUpdateOrganization || childTab.name !== "api_docs"
@@ -368,12 +379,13 @@ const useTabs = ({
     // check if name is in adminRequiredKeys
     return processedTabs.filter((tab) => {
       if (organizationRequiredKeys.includes(tab.name)) return !!orgBranding;
+      if (tab.href === TEAMS_SETTINGS_HREF) return !!tab.children?.length;
       if (tab.name === "other_teams" && !permissions?.canUpdateOrganization) return false;
 
       if (isAdmin) return true;
       return !adminRequiredKeys.includes(tab.name);
     });
-  }, [isAdmin, orgBranding, user, isDelegationCredentialEnabled, isPbacEnabled, permissions]);
+  }, [isAdmin, orgBranding, user, teamsList, isDelegationCredentialEnabled, isPbacEnabled, permissions]);
 
   return processTabsMemod;
 };
@@ -461,7 +473,8 @@ const SettingsSidebarContainer = ({
               {tab.children?.map((child, index) => (
                 <div key={child.href} className="flex items-start gap-2">
                   <VerticalTabItem
-                    name={t(child.name)}
+                    name={child.skipTranslation ? child.name : t(child.name)}
+                    skipTranslation={child.skipTranslation}
                     isExternalLink={child.isExternalLink}
                     href={child.href || "/"}
                     trackingMetadata={child.trackingMetadata}

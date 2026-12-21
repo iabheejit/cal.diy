@@ -20,6 +20,7 @@ import dynamic from "next/dynamic";
 import { useRouter as useAppRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { getUpdateErrorMessageKey } from "../lib/getUpdateErrorMessageKey";
 import { EventType as EventTypeComponent } from "./EventType";
 
 type EventPermissions = {
@@ -45,7 +46,7 @@ const EventAvailabilityTab = dynamic(() =>
   import("./tabs/availability/EventAvailabilityTabWebWrapper").then((mod) => mod)
 );
 
-const EventTeamAssignmentTab = dynamic(() => Promise.resolve((_props: Record<string, unknown>) => null));
+const EventTeamAssignmentTab = dynamic(() => import("./tabs/assignment/EventTeamAssignmentTab"));
 
 const EventLimitsTab = dynamic(() => import("./tabs/limits/EventLimitsTabWebWrapper").then((mod) => mod));
 
@@ -60,7 +61,6 @@ const EventAppsTab = dynamic(() => import("./tabs/apps/EventAppsTab").then((mod)
 const EventWebhooksTab = dynamic(() =>
   import("./tabs/webhooks/EventWebhooksTab").then((mod) => mod.EventWebhooksTab)
 );
-
 
 export type EventTypeWebWrapperProps = {
   id: number;
@@ -160,6 +160,14 @@ const EventTypeWeb = ({
 
       if (err.data?.code === "PARSE_ERROR" || err.data?.code === "BAD_REQUEST") {
         message = `${err.data.code}: ${t(err.message)}`;
+      }
+
+      // Server rejections carry an i18n key as their message; translate it directly rather than
+      // running the code-prefixed string back through t().
+      const updateErrorKey = getUpdateErrorMessageKey(err.message, err.data?.code);
+      if (updateErrorKey) {
+        showToast(t(updateErrorKey), "error");
+        return;
       }
 
       if (err.data?.code === "INTERNAL_SERVER_ERROR") {
@@ -278,16 +286,7 @@ const EventTypeWeb = ({
 
   const querySchema = z.object({
     tabName: z
-      .enum([
-        "setup",
-        "availability",
-        "team",
-        "limits",
-        "advanced",
-        "recurring",
-        "apps",
-        "webhooks",
-      ])
+      .enum(["setup", "availability", "team", "limits", "advanced", "recurring", "apps", "webhooks"])
       .optional()
       .default("setup"),
   });

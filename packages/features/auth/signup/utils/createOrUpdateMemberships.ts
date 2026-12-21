@@ -1,8 +1,12 @@
 import { ProfileRepository } from "@calcom/features/profile/repositories/ProfileRepository";
+import { getTeamEventHostSyncService } from "@calcom/features/teams/di/TeamEventHostSyncService.container";
+import logger from "@calcom/lib/logger";
 import { prisma } from "@calcom/prisma";
 import type { OrganizationSettings, Team, User } from "@calcom/prisma/client";
 import { MembershipRole } from "@calcom/prisma/enums";
 import { getOrgUsernameFromEmail } from "./getOrgUsernameFromEmail";
+
+const log = logger.getSubLogger({ prefix: ["[createOrUpdateMemberships]"] });
 
 type ParentTeamData = {
   id: number;
@@ -19,7 +23,7 @@ export const createOrUpdateMemberships = async ({
     parent?: ParentTeamData | null;
   };
 }) => {
-  return await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     // Determine the organization context - either the team itself (if it's an org) or its parent
     const organizationId = team.isOrganization ? team.id : (team.parent?.id ?? null);
     const orgSettings = team.isOrganization
@@ -92,4 +96,17 @@ export const createOrUpdateMemberships = async ({
     }
     return { membership, orgMembership };
   });
+
+  // Runs after the transaction commits: the accepted membership must survive a sync failure, and the
+  // sync reads through its own connection so it needs the committed row.
+  try {
+    await getTeamEventHostSyncService().addAcceptedMemberToAssignAllEventTypes({
+      teamId: team.id,
+      userId: user.id,
+    });
+  } catch (error) {
+    log.error("Host sync failed after signup membership", { teamId: team.id, userId: user.id, error });
+  }
+
+  return result;
 };

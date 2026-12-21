@@ -29,8 +29,15 @@ export const generateMetadata = async () => {
   );
 };
 
+// The cache key is built from JSON.stringify(args), and Headers/cookies serialise to {}, so the
+// viewer id must be an explicit argument: the result depends on the viewer's permissions.
 const getCachedEventType = unstable_cache(
-  async (eventTypeId: number, headers: ReadonlyHeaders, cookies: ReadonlyRequestCookies) => {
+  async (
+    eventTypeId: number,
+    _viewerId: number,
+    headers: ReadonlyHeaders,
+    cookies: ReadonlyRequestCookies
+  ) => {
     const caller = await createRouterCaller(eventTypesRouter, await getTRPCContext(headers, cookies));
     return await caller.get({ id: eventTypeId });
   },
@@ -52,7 +59,7 @@ const ServerPage = async ({ params }: PageProps) => {
   const _headers = await headers();
   const _cookies = await cookies();
 
-  const data = await getCachedEventType(eventTypeId, _headers, _cookies);
+  const data = await getCachedEventType(eventTypeId, session.user.id, _headers, _cookies);
   if (!data?.eventType) {
     throw new Error("This event type does not exist");
   }

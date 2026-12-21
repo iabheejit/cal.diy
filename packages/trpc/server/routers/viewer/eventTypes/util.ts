@@ -1,4 +1,5 @@
 import type { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
+import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { markdownToSafeHTML } from "@calcom/lib/markdownToSafeHTML";
 import prisma from "@calcom/prisma";
@@ -12,97 +13,21 @@ import authedProcedure from "../../../procedures/authedProcedure";
 import type { TUpdateInputSchema } from "./types";
 
 type PermissionString = string;
-class PermissionCheckService {
-  constructor(_prisma?: unknown) {}
-  async checkPermission(..._args: unknown[]) { return true; }
-  async hasPermission(..._args: unknown[]) { return true; }
-  async getTeamIdsWithPermission(..._args: unknown[]): Promise<number[]> { return []; }
-}
 
 type EventType = Awaited<ReturnType<EventTypeRepository["findAllByUpId"]>>[number];
-
-export const eventOwnerProcedure = authedProcedure
-  .input(
-    z
-      .object({
-        id: z.number().optional(),
-        eventTypeId: z.number().optional(),
-        users: z.array(z.number()).optional().default([]),
-      })
-      .refine((data) => data.id !== undefined || data.eventTypeId !== undefined, {
-        message: "At least one of 'id' or 'eventTypeId' must be present",
-        path: ["id", "eventTypeId"],
-      })
-  )
-  .use(async ({ ctx, input, next }) => {
-    const id = input.eventTypeId ?? input.id;
-    // Prevent non-owners to update/delete a team event
-    const event = await ctx.prisma.eventType.findUnique({
-      where: { id },
-      include: {
-        users: {
-          select: {
-            id: true,
-          },
-        },
-        team: {
-          select: {
-            members: {
-              select: {
-                userId: true,
-                role: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (!event) {
-      throw new TRPCError({ code: "NOT_FOUND" });
-    }
-
-    const isAuthorized = (() => {
-      if (event.team) {
-        const teamMember = event.team.members.find((member) => member.userId === ctx.user.id);
-        const isOwnerOrAdmin = teamMember?.role === "ADMIN" || teamMember?.role === "OWNER";
-
-        return isOwnerOrAdmin;
-      }
-      return event.userId === ctx.user.id || event.users.find((user) => user.id === ctx.user.id);
-    })();
-
-    if (!isAuthorized) {
-      throw new TRPCError({ code: "FORBIDDEN" });
-    }
-
-    const isAllowed = (() => {
-      if (event.team) {
-        const allTeamMembers = event.team.members.map((member) => member.userId);
-        return input.users.every((userId: number) => allTeamMembers.includes(userId));
-      }
-      return input.users.every((userId: number) => userId === ctx.user.id);
-    })();
-
-    if (!isAllowed) {
-      console.warn(
-        `User ${ctx.user.id} attempted to an create an event for users ${input.users.join(", ")}.`
-      );
-      throw new TRPCError({ code: "FORBIDDEN" });
-    }
-
-    return next();
-  });
 
 /**
  * Creates an event admin procedure with configurable permissions
  * @param permission - The specific permission required (e.g., "eventType.manage", "eventType.update")
- * @param fallbackRoles - Roles to check when PBAC is disabled (defaults to ["ADMIN", "OWNER"])
+ * @param fallbackRoles - Roles to check when PBAC is disabled (defaults to every accepted member for
+ * ".read" permissions, otherwise ["ADMIN", "OWNER"])
  * @returns A procedure that checks the specified permission
  */
 export const createEventPbacProcedure = (
   permission: PermissionString,
-  fallbackRoles: MembershipRole[] = ["ADMIN", "OWNER"]
+  fallbackRoles: MembershipRole[] = permission.endsWith(".read")
+    ? ["MEMBER", "ADMIN", "OWNER"]
+    : ["ADMIN", "OWNER"]
 ) => {
   return authedProcedure
     .input(
@@ -118,6 +43,11 @@ export const createEventPbacProcedure = (
         })
     )
     .use(async ({ ctx, input, next }) => {
+      // tRPC merges every .input() parser over the same payload, so a handler schema reading `id`
+      // could otherwise act on a different event than the one authorized via `eventTypeId`.
+      if (input.id !== undefined && input.eventTypeId !== undefined && input.id !== input.eventTypeId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "id and eventTypeId must match" });
+      }
       const id = input.eventTypeId ?? input.id;
 
       const event = await ctx.prisma.eventType.findUnique({
@@ -134,6 +64,7 @@ export const createEventPbacProcedure = (
           team: {
             select: {
               members: {
+                where: { accepted: true },
                 select: {
                   userId: true,
                 },
@@ -158,7 +89,7 @@ export const createEventPbacProcedure = (
         }
       } else {
         // Team event - check PBAC/fallback permissions
-        const permissionCheckService = new PermissionCheckService();
+        const permissionCheckService = getTeamPermissionService();
         const hasPermission = await permissionCheckService.checkPermission({
           userId: ctx.user.id,
           teamId: event.teamId,

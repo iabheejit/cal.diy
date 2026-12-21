@@ -105,7 +105,6 @@ i18n.cache
 packages/**/.yarn/ci-cache/
 
 # AI - session/user specific files (keep CLAUDE.md and .cursor/skills tracked)
-.claude/plans/
 .claude/settings.local.json
 
 # Spec drafts (rough work, not ready for review)
@@ -117,3 +116,14 @@ agents/devin-knowledge.json
 
 # pagefind
 _pagefind/
+
+# Mr Fox (Fox OS) local state
+.claude/.fox-session
+.claude/.fox-sync.md
+.claude/.fox-sync.md.tmp
+.claude/orchestra/*.out.json
+.claude/fox-board.html
+.claude/.fox-board.pid
+
+# Agent audit worktrees (local, temporary)
+.claude/worktrees/

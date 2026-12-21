@@ -1,10 +1,7 @@
 import prismaMock from "@calcom/testing/lib/__mocks__/prismaMock";
-
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-
 import { TRPCError } from "@trpc/server";
-
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { duplicateHandler } from "./duplicate.handler";
 
 vi.mock("@calcom/prisma", () => ({
@@ -51,6 +48,16 @@ describe("duplicateHandler", () => {
         code: "INTERNAL_SERVER_ERROR",
         message: "Error duplicating event type PrismaClientKnownRequestError: Unique constraint failed",
       })
+    );
+  });
+
+  it("only counts accepted memberships when duplicating a team event", async () => {
+    prismaMock.eventType.findUnique.mockResolvedValue({ ...eventType, userId: 2, teamId: 10 });
+    prismaMock.membership.findFirst.mockResolvedValue(null);
+
+    await expect(duplicateHandler({ ctx, input })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(prismaMock.membership.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 1, teamId: 10, accepted: true } })
     );
   });
 });

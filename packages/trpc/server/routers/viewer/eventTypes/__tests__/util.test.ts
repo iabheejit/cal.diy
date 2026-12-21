@@ -1,9 +1,38 @@
+import type { ITeamPermissionServiceDeps } from "@calcom/features/teams/services/TeamPermissionService";
 import type { PrismaClient } from "@calcom/prisma";
 import { MembershipRole } from "@calcom/prisma/enums";
 import { TRPCError } from "@trpc/server";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
-import type { authedProcedure } from "../../../procedures/authedProcedure";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type authedProcedure from "../../../../procedures/authedProcedure";
 import { createEventPbacProcedure, ensureEmailOrPhoneNumberIsPresent } from "../util";
+
+type FindUniqueArgs = {
+  select: { team: { select: { members: { where?: { accepted?: boolean } } } } };
+};
+type FakeMembership = { role: MembershipRole; accepted: boolean };
+const memberships = vi.hoisted(() => new Map<string, { role: MembershipRole; accepted: boolean }>());
+
+vi.mock("@calcom/features/teams/di/TeamPermissionService.container", async () => {
+  const { TeamPermissionService: RealService } = await import(
+    "@calcom/features/teams/services/TeamPermissionService"
+  );
+  // Mirrors the real repository contract: pending memberships are invisible.
+  const membershipRepository: ITeamPermissionServiceDeps["membershipRepository"] = {
+    findAcceptedRoleByUserIdAndTeamId: async ({ userId, teamId }) => {
+      const row = memberships.get(`${userId}:${teamId}`);
+      return row?.accepted ? row.role : null;
+    },
+    findAcceptedTeamRolesByUserId: async () => [],
+  };
+  return {
+    getTeamPermissionService: () => new RealService({ membershipRepository }),
+  };
+});
+
+const setMembership = (userId: number, teamId: number, membership: FakeMembership | null) => {
+  if (membership) memberships.set(`${userId}:${teamId}`, membership);
+  else memberships.delete(`${userId}:${teamId}`);
+};
 
 describe("createEventPbacProcedure", () => {
   const mockPrisma = {
@@ -28,6 +57,8 @@ describe("createEventPbacProcedure", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    memberships.clear();
+    setMembership(1, 10, { role: MembershipRole.ADMIN, accepted: true });
   });
 
   describe("personal events", () => {
@@ -196,24 +227,102 @@ describe("createEventPbacProcedure", () => {
       ).resolves.not.toThrow();
     });
 
-    it("should allow org admin without team membership to access team event", async () => {
+    const runUpdate = (procedure: ReturnType<typeof createEventPbacProcedure>) =>
+      getMiddleware(procedure)({
+        ctx: mockCtx,
+        input: { id: 2 },
+        next: mockNext,
+        path: "test",
+        type: "mutation",
+        getRawInput: async () => ({}),
+        meta: undefined,
+      });
+
+    it("should allow an accepted ADMIN to update a team event", async () => {
       mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
 
-      const procedure = createEventPbacProcedure("eventType.update");
-      const middleware = getMiddleware(procedure);
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).resolves.not.toThrow();
+    });
 
-      // PermissionCheckService stub always returns true, so org admin access is always granted
+    it("should allow an accepted OWNER to update a team event", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.OWNER, accepted: true });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).resolves.not.toThrow();
+    });
+
+    it("lets an accepted MEMBER through for a .read permission without explicit roles", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).resolves.not.toThrow();
+    });
+
+    it("still denies non-members and pending members for a .read permission", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+
+      setMembership(1, 10, null);
+      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: false });
+      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("should return FORBIDDEN for a MEMBER updating a team event", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("should return FORBIDDEN for a non-member updating a team event", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, null);
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("should treat a pending (accepted=false) ADMIN invite as a non-member", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.ADMIN, accepted: false });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.update"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("should let a MEMBER through a .read permission when MEMBER is a fallback role", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
+
       await expect(
-        middleware({
-          ctx: mockCtx,
-          input: { id: 2 },
-          next: mockNext,
-          path: "test",
-          type: "mutation",
-          getRawInput: async () => ({}),
-          meta: undefined,
-        })
+        runUpdate(
+          createEventPbacProcedure("eventType.read", [
+            MembershipRole.OWNER,
+            MembershipRole.ADMIN,
+            MembershipRole.MEMBER,
+          ])
+        )
       ).resolves.not.toThrow();
+    });
+
+    it("should honour narrowed fallback roles on a .read permission", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
+
+      await expect(
+        runUpdate(createEventPbacProcedure("eventType.read", [MembershipRole.ADMIN, MembershipRole.OWNER]))
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
     });
   });
 
@@ -245,6 +354,42 @@ describe("createEventPbacProcedure", () => {
           meta: undefined,
         })
       ).resolves.not.toThrow();
+    });
+
+    it("should deny assigning a pending (unaccepted) member to a team event", async () => {
+      const allMembers = [
+        { userId: 1, accepted: true },
+        { userId: 2, accepted: true },
+        { userId: 3, accepted: false },
+      ];
+      const findUnique = vi.fn().mockImplementation(async (args: FindUniqueArgs) => {
+        const acceptedOnly = args.select.team.select.members.where?.accepted === true;
+        return {
+          ...teamEvent,
+          team: { members: allMembers.filter((m) => !acceptedOnly || m.accepted) },
+        };
+      });
+      mockPrisma.eventType.findUnique = findUnique;
+
+      const middleware = getMiddleware(createEventPbacProcedure("eventType.update"));
+      const result = middleware({
+        ctx: mockCtx,
+        input: { id: 2, users: [1, 3] },
+        next: mockNext,
+        path: "test",
+        type: "mutation",
+        getRawInput: async () => ({}),
+        meta: undefined,
+      });
+
+      await expect(result).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            team: { select: { members: { where: { accepted: true }, select: { userId: true } } } },
+          }),
+        })
+      );
     });
 
     it("should deny assigning non-team members to team event", async () => {
@@ -419,7 +564,6 @@ describe("createEventPbacProcedure", () => {
       const procedure = createEventPbacProcedure("eventType.delete");
       const middleware = getMiddleware(procedure);
 
-      // PermissionCheckService stub always returns true
       await expect(
         middleware({
           ctx: mockCtx,
@@ -436,10 +580,10 @@ describe("createEventPbacProcedure", () => {
     it("should allow access with custom fallback roles", async () => {
       mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
 
+      setMembership(1, 10, { role: MembershipRole.OWNER, accepted: true });
       const procedure = createEventPbacProcedure("eventType.create", [MembershipRole.OWNER]);
       const middleware = getMiddleware(procedure);
 
-      // PermissionCheckService stub always returns true
       await expect(
         middleware({
           ctx: mockCtx,
@@ -451,6 +595,32 @@ describe("createEventPbacProcedure", () => {
           meta: undefined,
         })
       ).resolves.not.toThrow();
+    });
+  });
+
+  describe("custom fallback roles exclude other roles", () => {
+    it("should deny an ADMIN when only OWNER is allowed", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue({
+        id: 2,
+        userId: null,
+        teamId: 10,
+        users: [],
+        team: { members: [{ userId: 1 }] },
+      });
+
+      const middleware = getMiddleware(createEventPbacProcedure("eventType.create", [MembershipRole.OWNER]));
+
+      await expect(
+        middleware({
+          ctx: mockCtx,
+          input: { id: 2 },
+          next: mockNext,
+          path: "test",
+          type: "mutation",
+          getRawInput: async () => ({}),
+          meta: undefined,
+        })
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
 

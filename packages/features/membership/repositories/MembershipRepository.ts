@@ -106,6 +106,31 @@ export class MembershipRepository {
     return !!membership;
   }
 
+  async findAcceptedRoleByUserIdAndTeamId({
+    userId,
+    teamId,
+  }: {
+    userId: number;
+    teamId: number;
+  }): Promise<MembershipRole | null> {
+    const membership = await this.prismaClient.membership.findFirst({
+      where: { userId, teamId, accepted: true },
+      select: { role: true },
+    });
+    return membership?.role ?? null;
+  }
+
+  async findAcceptedTeamRolesByUserId({
+    userId,
+  }: {
+    userId: number;
+  }): Promise<{ teamId: number; role: MembershipRole }[]> {
+    return this.prismaClient.membership.findMany({
+      where: { userId, accepted: true },
+      select: { teamId: true, role: true },
+    });
+  }
+
   async listAcceptedTeamMemberIds({ teamId }: { teamId: number }): Promise<number[]> {
     const memberships =
       (await this.prismaClient.membership.findMany({
@@ -340,6 +365,51 @@ export class MembershipRepository {
     });
   }
 
+  async createOne({
+    teamId,
+    userId,
+    role,
+    accepted,
+  }: {
+    teamId: number;
+    userId: number;
+    role: MembershipRole;
+    accepted: boolean;
+  }) {
+    return this.prismaClient.membership.create({
+      data: { teamId, userId, role, accepted },
+      select: membershipSelect,
+    });
+  }
+
+  async updateRole({ userId, teamId, role }: { userId: number; teamId: number; role: MembershipRole }) {
+    return this.prismaClient.membership.update({
+      where: { userId_teamId: { userId, teamId } },
+      data: { role },
+      select: membershipSelect,
+    });
+  }
+
+  async markAccepted({ userId, teamId }: { userId: number; teamId: number }) {
+    return this.prismaClient.membership.update({
+      where: { userId_teamId: { userId, teamId } },
+      data: { accepted: true },
+      select: membershipSelect,
+    });
+  }
+
+  async deleteByUserIdAndTeamId({ userId, teamId }: { userId: number; teamId: number }) {
+    // Host rows are keyed by user, not membership, so they would otherwise outlive the membership.
+    await this.prismaClient.$transaction([
+      this.prismaClient.host.deleteMany({ where: { userId, eventType: { teamId } } }),
+      this.prismaClient.membership.delete({ where: { userId_teamId: { userId, teamId } } }),
+    ]);
+  }
+
+  async countAcceptedByTeamIdAndRole({ teamId, role }: { teamId: number; role: MembershipRole }) {
+    return this.prismaClient.membership.count({ where: { teamId, role, accepted: true } });
+  }
+
   async findRoleByUserIdAndTeamId({ userId, teamId }: { userId: number; teamId: number }) {
     return await this.prismaClient.membership.findUnique({
       where: {
@@ -379,6 +449,27 @@ export class MembershipRepository {
           },
         },
       },
+    });
+  }
+
+  // Accepted members first, then by role so owners lead (Postgres sorts enums in declaration order, MEMBER < ADMIN < OWNER), then name/email so the order is
+  // stable across requests (Postgres returns unordered rows otherwise).
+  async findByTeamIdIncludeUser({ teamId }: { teamId: number }) {
+    return this.prismaClient.membership.findMany({
+      where: { teamId },
+      select: {
+        role: true,
+        accepted: true,
+        user: {
+          select: { id: true, name: true, username: true, email: true, avatarUrl: true },
+        },
+      },
+      orderBy: [
+        { accepted: "desc" },
+        { role: "desc" },
+        { user: { name: "asc" } },
+        { user: { email: "asc" } },
+      ],
     });
   }
 
