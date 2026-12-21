@@ -858,22 +858,6 @@ async function enrichAttendeesWithUserData<
   }));
 }
 
-/**
- * Gets event type IDs for the given team IDs using an optimized raw SQL query.
- *
- * This query uses a UNION to combine:
- * 1. Child event types whose parent belongs to the specified teams (managed event types)
- * 2. Direct team event types that belong to the specified teams
- *
- * The subquery structure `WHERE "parent"."id" IN (SELECT "id" FROM "EventType" WHERE "teamId" IN (...)))`
- * is intentional - it allows PostgreSQL to use the composite index on EventType(parentId, teamId)
- * efficiently via Nested Loop joins, resulting in ~66x faster execution compared to a direct
- * WHERE clause on parent.teamId (2.46ms vs 164ms in production benchmarks).
- *
- * @param prisma The Prisma client
- * @param teamIds Array of team IDs to filter by
- * @returns Array of event type IDs or undefined if no teamIds provided
- */
 async function getAcceptedTeamIdsFilter(
   prisma: PrismaClient,
   userId: number,
@@ -898,6 +882,22 @@ async function getAcceptedTeamIdsFilter(
   return allowedTeamIds;
 }
 
+/**
+ * Gets event type IDs for the given team IDs using an optimized raw SQL query.
+ *
+ * This query uses a UNION to combine:
+ * 1. Child event types whose parent belongs to the specified teams (managed event types)
+ * 2. Direct team event types that belong to the specified teams
+ *
+ * The subquery structure `WHERE "parent"."id" IN (SELECT "id" FROM "EventType" WHERE "teamId" IN (...)))`
+ * is intentional - it allows PostgreSQL to use the composite index on EventType(parentId, teamId)
+ * efficiently via Nested Loop joins, resulting in ~66x faster execution compared to a direct
+ * WHERE clause on parent.teamId (2.46ms vs 164ms in production benchmarks).
+ *
+ * @param prisma The Prisma client
+ * @param teamIds Array of team IDs to filter by
+ * @returns Array of event type IDs or undefined if no teamIds provided
+ */
 async function getEventTypeIdsFromTeamIdsFilter(prisma: PrismaClient, teamIds?: number[]) {
   if (!teamIds || teamIds.length === 0) {
     return undefined;
