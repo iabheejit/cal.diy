@@ -4748,7 +4748,7 @@
   "user_updated_successfully": "User updated successfully.",
   "error_updating_user": "There was an error updating this user.",
   "please_reschedule": "Please reschedule.",
-  "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑",
+  "settings_navigation": "Settings navigation",
   "cancel_invite": "Cancel invite",
   "decline": "Decline",
   "delete_team": "Delete team",
@@ -4770,5 +4770,6 @@
   "team_slug_hint": "Leave blank to generate one from the team name.",
   "team_slug_placeholder": "my-team",
   "teams_page_description": "Create teams, manage members and answer invites.",
-  "type_team_name_to_confirm": "Type {{teamName}} to confirm"
+  "type_team_name_to_confirm": "Type {{teamName}} to confirm",
+  "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }
