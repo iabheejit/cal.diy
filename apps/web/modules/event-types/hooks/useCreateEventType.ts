@@ -41,7 +41,9 @@ export const useCreateEventType = (
 
       if (err.data?.code === "BAD_REQUEST") {
         const serverErrorKey = getServerErrorKey(err.message);
-        if (serverErrorKey) {
+        if (!err.message || err.message === err.data.code) {
+          error = `${err.data.code}: ${t("unexpected_error_try_again")}`;
+        } else if (serverErrorKey) {
           error = `${err.data.code}: ${t(serverErrorKey)}`;
         } else if (SLUG_CONFLICT_MESSAGE.test(err.message)) {
           error = `${err.data.code}: ${t("error_event_type_url_duplicate")}`;
