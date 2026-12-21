@@ -30,5 +30,5 @@ export const RESERVED_TEAM_SLUGS: readonly string[] = [
 ];
 
 export function isReservedTeamSlug(slug: string): boolean {
-  return RESERVED_TEAM_SLUGS.indexOf(slug.toLowerCase()) !== -1;
+  return RESERVED_TEAM_SLUGS.includes(slug.toLowerCase());
 }
