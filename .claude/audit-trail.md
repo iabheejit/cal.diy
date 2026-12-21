@@ -26,3 +26,62 @@
 **Fundability Framing**: generic — "headline feature" with no checkable artifact. Rewritten as a concrete end-of-M1 demo built from `viewer.teams.*` calls: create, invite existing and new email, accept, remove with Host cleanup.
 **Auto-Fixed**: plan doc `.claude/plans/milestone-1-teams-backend.md` rewritten — criteria 1–10 (ambiguous criteria rewritten, criteria 7 and 10 added); Milestone Sizing and PR Split section added; Tests Required expanded with the required test additions and `teams.schema.test.ts`; Dependencies, Design Considerations, Security Considerations extended; Operational Considerations corrected (a send failure is not silent — it throws); Fundability rewritten. No source code touched. No git commands run.
 **Escalated**: None — clear to start coding once the PR split is followed. Implementation must add criterion 7's rollback and the listed test additions, which are new code, not a plan decision for the owner.
+
+### Architecture Audit — Milestone 1
+**Auditor**: Rajan (Distinguished Eng, 18yr)
+**Status**: REVIEW_NEEDED
+**System Context**: Single self-hosted fork on Railway; tens of teams / hundreds of users assumed. Read-only review of 1bc7f65.
+**Structural Assessment**: Service/repository split, pure role rules, DI and ErrorWithCode follow conventions. Leaks: cross-feature repository imports (accepted for M1); Host cascade lives in `MembershipRepository.deleteByUserIdAndTeamId` (business rule in a repository); `teamsRouter` mounted both in `viewer/_router.tsx` and at `/api/trpc/teams`.
+**Data Model**: Plain-team slug uniqueness only enforced in app code (`@@unique([slug, parentId])` treats NULL parentId as distinct) — TOCTOU race, and M4 routes by slug. `VerificationToken.teamId` unindexed. DTOs live in repository files, not `packages/lib/dto/`.
+**API Surface**: `list` mixes pending invites with memberships; mutation return shapes inconsistent.
+**Error Handling**: Rollback in `sendInviteOrRollback` can mask the original error; last-owner check is count-then-mutate (race); P2002/P2025 surface as 500s; SMTP awaited in-request with no timeout.
+**Scalability Horizon**: Nothing breaks today. `getForMember` unbounded; unindexed token lookups later.
+**Tech Debt**: `TeamRepository.delete` comment is wrong — FK is ON DELETE SET NULL; the explicit `deleteMany` is still required so invite tokens don't survive as team-less signup tokens.
+**Recommendations**: (1) partial unique index `Team(slug) WHERE parentId IS NULL` + map P2002 — before M4, schema change; (2) single router mount — before M2; (3) split `list` into teams/pendingInvites — before M2; (4) index `VerificationToken(teamId)`; (5) guard rollback; (6) last-owner check in a transaction/lock; (7) fix delete comment; (8) map P2002/P2025; (9) reusable team access helper before M3; (10) integration tests for the two cascade writes; (11) move Host cascade to service, DTOs to lib/dto; (12) async/timeout SMTP in M5; (13) no further cross-feature imports.
+
+### Plan Review — Milestone 2
+**Reviewer**: Vikram (Principal EM, 15yr)
+**Status**: REFINE
+**Objective Clarity**: Was vague on "run" teams. Rewritten to name the concrete actions: create, edit profile, manage members and invites, accept or decline.
+**Acceptance Criteria Assessment**:
+  - C1 `/teams` list and create: AMBIGUOUS — "pending invites" had no data source (`teams.list` mixes accepted and pending rows, no filter, TeamRepository.ts:85-95). Rewritten to use the P1 split, name the Accept and Decline mutations, and define the landing route.
+  - C2 profile: AMBIGUOUS — "typed confirmation" and "logo" unspecified. Rewritten: exact name match, logo is a URL field, `notFound()` for non-members via page.tsx.
+  - C3 members: AMBIGUOUS — "actions hidden/disabled where teamRoles forbids them" had no mapping. Rewritten to the P3 pure helper `getMemberActions`, with the self-row rule and last-owner error handling stated.
+  - C4 nav and sidebar: VERIFIABLE, with the file paths to confirm at implementation time (the settings sidebar file was not located in this review).
+  - C5 i18n and permission placement: VERIFIABLE — rewritten as a grep check against common.json.
+  - C6 Playwright smoke: AMBIGUOUS for M2 — needs a second-user fixture and the invite email path (a failed send rolls back). Deferred to M5 with a service-level replacement test in M2. Stated explicitly, as the owner allowed.
+**Scope Integrity**: Out of Scope is effective. Two M2-scope items were drifting in unannounced: P1 (teams.list split) and P2 (second router mount) from the M1 audit are now explicit prerequisites. The audit items 1, 5, 6, 8 and 12 are explicitly excluded or accepted in Known Limits.
+**Missing Elements**:
+  - Dependencies: M1 plus the new prerequisites P1–P4, which were not in the plan. P4 is new: `logoUrl` accepts `javascript:` (z.string().url() passes it), and brand colours are unvalidated and rendered in the UI.
+  - Test specs: none in the original. Added backend and UI specs, the 80% coverage target, and check commands.
+  - Security: added. The client-side-only delete confirmation, the last-owner race (accepted, tracked for M3), and the pending-signup visibility are covered.
+  - Design: "mobile-friendly tables" was ambiguous. Rewritten as table at md and up, cards below.
+  - Limits: `getForMember` is unbounded. Accepted for M2 with the limit stated, as the owner's note required.
+  - `teamRoles` reuse: the file only exports hasAtLeastRole, canManageMember and canAssignRole. The UI cannot read the full matrix from it, so P3 adds a pure helper and tests.
+**Milestone Sizing**: Oversized for one session, appropriate as one milestone. Kept as one milestone, executed in three ordered slices (backend, list and nav, settings pages). No PR split for size, per the owner's waiver.
+**Fundability Framing**: Generic in the original (no checkable artifact section). Added: the asset is the team UI that M3 and M4 build on, checked by the M2 service-level test, with the Playwright smoke in M5.
+**Auto-Fixed**: `.claude/plans/milestone-2-team-management-ui.md` rewritten. Objective made concrete. Added Backend prerequisites P1–P4, Test Specs, Security Considerations, Known Limits, and Milestone Sizing. C1–C6 rewritten as above. C6 deferred to M5. Out of Scope extended. Dependencies updated. Design Considerations made measurable. No source files touched. No git commands run.
+**Escalated**: None for the owner's decision. Open items for implementation, not for the owner: confirm the settings sidebar file path (C4), and confirm no client calls `/api/trpc/teams` before P2 removes the second mount. Re-run Vikram after the plan edits are accepted, or start slice 1 (backend prerequisites) directly, since the blocking gaps are closed.
+
+### Engineering Audit — Milestone 1
+**Auditor**: Arjun (Staff SWE) | **Status**: NEEDS_WORK
+- Readable vertical slice; `inviteMember` (~55 lines) is the largest method. TeamService.ts 91.8% stmts / 82.9% branches; repositories, router, DI and EmailTeamInviteNotifier at 0%.
+- Bug: `leave` accepted pending invitees (criterion 2). **Auto-fixed** `70c719d` (requireRole MEMBER + regression test).
+- Dead code removed `5e0b350`: 7 unused schema types and `TeamRepository.findBySlug` (re-add in M4).
+- Open: router/repo/notifier tests, two DI module styles, loose regex assertions, type-check baseline diff.
+- Merged into claude/kind-fermi-te1gkd at 8cfafb8.
+
+### PM Audit — Milestone 1
+**Auditor**: Kavitha (Sr. TPM) | **Status**: DRIFTED
+- Criteria 1, 3–8 PASS; 2 FAIL (`leave` for pending invitee, fixed by Arjun); 9 PARTIAL (no main type-check baseline); 10 PARTIAL (EmailTeamInviteNotifier and DI undisclosed at 0%).
+- Scope: 22 team files / 1,412 lines vs ~25 / 1,100 plan; the same commit carried 44 Fox OS tooling files and M2–M5 plans.
+- Debt: plain-text invite tokens in query string (medium), untested Host/VerificationToken cascade deletes (medium), role change/remove accept pending targets (low).
+- **Auto-fixed** `456fc0d`: test for accepted-member re-invite, renamed misnamed test. Merged at d7ed26a.
+- Demo not ready until SMTP is set on Railway.
+
+### DevOps Audit — Milestone 1
+**Auditor**: Sanjay (Platform/SRE) | **Status**: OPERATIONAL_RISK
+- Railway deploys `main` on push with no CI gate; M1 is not on `main`, so nothing is deployed. Rollback = redeploy previous deployment; no migrations in M1.
+- No SMTP variables on Railway — invites cannot send. Postgres backup schedule exists, zero backups taken, restore untested.
+- **Auto-fixed** (merged at 27b9a11): `cad9f50` start.sh exits on failed `prisma migrate deploy`; `125ae99` `/api/health` liveness route + SMTP note in .env.example; `cb4f843` TeamService logs email/rollback failures and rethrows the original error (also closes Rajan item 3); `60ca46b` runbook `.claude/docs/runbooks/teams-railway-release.md`.
+- **Escalated**: (1) `fox-boot.sh` auto-pulls github.com/iabheejit/fox-os and rewrites hooks/settings each session with no review — owner decision (pin, vendor with FOX_AUTO_UPDATE=0, or accept). (2) Set SMTP on Railway. (3) Merge to `main` to deploy.
