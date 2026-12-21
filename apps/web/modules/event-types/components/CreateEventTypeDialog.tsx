@@ -11,8 +11,11 @@ import { DialogClose, DialogContent, DialogFooter } from "@calcom/ui/components/
 import { showToast } from "@calcom/ui/components/toast";
 import { isValidPhoneNumber } from "libphonenumber-js/max";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { z } from "zod";
-import { useCreateEventType } from "~/event-types/hooks/useCreateEventType";
+import { useCreateEventType } from "@calcom/web/modules/event-types/hooks/useCreateEventType";
+import { EventTypeOwnerLine } from "./EventTypeOwnerLine";
+import { isTeamSchedulingType, SchedulingTypeRadio } from "./SchedulingTypeRadio";
 
 const WEBSITE_URL = process.env.NEXT_PUBLIC_WEBSITE_URL ?? "";
 
@@ -66,16 +69,14 @@ const querySchema = z.object({
 export function CreateEventTypeDialog({ profileOptions }: { profileOptions: ProfileOption[] }) {
   const { t } = useLocale();
   const router = useRouter();
-  const orgBranding = null;
 
   const {
-    data: { teamId, eventPage: pageSlug },
+    data: { teamId, eventPage: pageSlug, schedulingType: schedulingTypeParam },
   } = useTypedQuery(querySchema);
 
-  const teamProfile = profileOptions.find((profile) => profile.teamId === teamId);
+  const teamProfile = teamId ? profileOptions.find((profile) => profile.teamId === teamId) : undefined;
 
-  const permissions = teamProfile?.permissions ?? { canCreateEventType: false };
-
+  const isUnknownTeam = !!teamId && !teamProfile;
   const onSuccessMutation = (eventType: EventType) => {
     router.replace(`/event-types/${eventType.id}${teamId ? "?tabName=team" : ""}`);
     showToast(
@@ -105,27 +106,69 @@ export function CreateEventTypeDialog({ profileOptions }: { profileOptions: Prof
 
   const urlPrefix = WEBSITE_URL;
 
+  const schedulingTypeFromUrl = isTeamSchedulingType(schedulingTypeParam) ? schedulingTypeParam : undefined;
+
+  useEffect(() => {
+    if (!teamProfile?.teamId) {
+      form.setValue("teamId", undefined);
+      form.setValue("schedulingType", undefined);
+      return;
+    }
+    form.setValue("teamId", teamProfile.teamId);
+    if (schedulingTypeFromUrl) form.setValue("schedulingType", schedulingTypeFromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamProfile?.teamId, schedulingTypeFromUrl]);
+
+  const watchedSchedulingType = form.watch("schedulingType");
+  const schedulingType = isTeamSchedulingType(watchedSchedulingType) ? watchedSchedulingType : undefined;
+
   return (
     <Dialog
       name="new"
-      clearQueryParamsOnClose={["eventPage", "type", "description", "title", "length", "slug", "locations"]}>
+      clearQueryParamsOnClose={[
+        "eventPage",
+        "type",
+        "description",
+        "title",
+        "length",
+        "slug",
+        "locations",
+        "teamId",
+        "schedulingType",
+      ]}>
       <DialogContent
         type="creation"
         enableOverflow
         title={teamId ? t("add_new_team_event_type") : t("add_new_event_type")}
         description={t("new_event_type_to_book_description")}>
-        {teamId ? null : (
-          <CreateEventTypeForm
-            urlPrefix={urlPrefix}
-            isPending={createMutation.isPending}
-            form={form}
-            isManagedEventType={isManagedEventType}
-            handleSubmit={(values) => {
-              createMutation.mutate(values);
-            }}
-            SubmitButton={SubmitButton}
-            pageSlug={pageSlug}
-          />
+        {isUnknownTeam ? (
+          <p data-testid="team-not-allowed" className="text-default mt-3 pb-4 text-sm">
+            {t("no_permission_create_team_event_type")}
+          </p>
+        ) : (
+          <>
+            {teamProfile && (
+              <>
+                <EventTypeOwnerLine team={teamProfile} />
+                <SchedulingTypeRadio
+                  value={schedulingType}
+                  onChange={(value) => form.setValue("schedulingType", value, { shouldValidate: true })}
+                  error={!!form.formState.errors.schedulingType}
+                />
+              </>
+            )}
+            <CreateEventTypeForm
+              urlPrefix={urlPrefix}
+              isPending={createMutation.isPending}
+              form={form}
+              isManagedEventType={isManagedEventType}
+              handleSubmit={(values) => {
+                createMutation.mutate(values);
+              }}
+              SubmitButton={SubmitButton}
+              pageSlug={pageSlug}
+            />
+          </>
         )}
       </DialogContent>
     </Dialog>
