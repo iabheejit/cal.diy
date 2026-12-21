@@ -76,12 +76,13 @@ describe("team/[slug]/[type] getServerSideProps", () => {
     expect(result).toHaveProperty("props.eventData.subsetOfHosts.length", 1);
   });
 
-  it("passes an empty host list through for a private team and an anonymous viewer", async () => {
+  it("forwards an undefined viewer id and passes the (already masked) host list through for an anonymous viewer of a private team", async () => {
     getPublicSummary.mockResolvedValue({ ...team, isPrivate: true });
     getPublicEvent.mockResolvedValue(event({ hosts: [], subsetOfHosts: [] }));
 
     const result = await getServerSideProps(ctx({ slug: "acme", type: "intro" }));
 
+    expect(getPublicEvent).toHaveBeenCalledWith(expect.anything(), undefined);
     expect(result).toMatchObject({ props: { isTeamEvent: true, eventData: { subsetOfHosts: [] } } });
   });
 

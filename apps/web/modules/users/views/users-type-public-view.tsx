@@ -1,7 +1,6 @@
 "use client";
 
 import { getBookerWrapperClasses } from "@calcom/features/bookings/Booker/utils/getBookerWrapperClasses";
-import useTheme from "@calcom/lib/hooks/useTheme";
 import { BookerWebWrapper as Booker } from "@calcom/web/modules/bookings/components/BookerWebWrapper";
 import BookingPageErrorBoundary from "@components/error/BookingPageErrorBoundary";
 import type { inferSSRProps } from "@lib/types/inferSSRProps";
@@ -34,10 +33,8 @@ function Type({
   eventData,
   orgBannerUrl,
   isTeamEvent,
-  branding,
 }: PageProps) {
   const searchParams = useSearchParams();
-  useTheme(branding?.theme);
 
   return (
     <BookingPageErrorBoundary>
