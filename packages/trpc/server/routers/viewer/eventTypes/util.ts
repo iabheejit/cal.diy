@@ -19,12 +19,15 @@ type EventType = Awaited<ReturnType<EventTypeRepository["findAllByUpId"]>>[numbe
 /**
  * Creates an event admin procedure with configurable permissions
  * @param permission - The specific permission required (e.g., "eventType.manage", "eventType.update")
- * @param fallbackRoles - Roles to check when PBAC is disabled (defaults to ["ADMIN", "OWNER"])
+ * @param fallbackRoles - Roles to check when PBAC is disabled (defaults to every accepted member for
+ * ".read" permissions, otherwise ["ADMIN", "OWNER"])
  * @returns A procedure that checks the specified permission
  */
 export const createEventPbacProcedure = (
   permission: PermissionString,
-  fallbackRoles: MembershipRole[] = ["ADMIN", "OWNER"]
+  fallbackRoles: MembershipRole[] = permission.endsWith(".read")
+    ? ["MEMBER", "ADMIN", "OWNER"]
+    : ["ADMIN", "OWNER"]
 ) => {
   return authedProcedure
     .input(

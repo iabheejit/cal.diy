@@ -251,6 +251,27 @@ describe("createEventPbacProcedure", () => {
       await expect(runUpdate(createEventPbacProcedure("eventType.update"))).resolves.not.toThrow();
     });
 
+    it("lets an accepted MEMBER through for a .read permission without explicit roles", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
+
+      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).resolves.not.toThrow();
+    });
+
+    it("still denies non-members and pending members for a .read permission", async () => {
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+
+      setMembership(1, 10, null);
+      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+
+      setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: false });
+      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
     it("should return FORBIDDEN for a MEMBER updating a team event", async () => {
       mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
       setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
@@ -297,7 +318,9 @@ describe("createEventPbacProcedure", () => {
       mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
       setMembership(1, 10, { role: MembershipRole.MEMBER, accepted: true });
 
-      await expect(runUpdate(createEventPbacProcedure("eventType.read"))).rejects.toMatchObject({
+      await expect(
+        runUpdate(createEventPbacProcedure("eventType.read", [MembershipRole.ADMIN, MembershipRole.OWNER]))
+      ).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
     });
