@@ -1,15 +1,14 @@
 import {
-  updateTriggerForExistingBookings,
-  deleteWebhookScheduledTriggers,
   cancelNoShowTasksForBooking,
+  deleteWebhookScheduledTriggers,
+  updateTriggerForExistingBookings,
 } from "@calcom/features/webhooks/lib/scheduleTrigger";
 import { validateUrlForSSRFSync } from "@calcom/lib/ssrfProtection";
 import { prisma } from "@calcom/prisma";
 import type { TrpcSessionUser } from "@calcom/trpc/server/types";
-
 import { TRPCError } from "@trpc/server";
-
 import type { TEditInputSchema } from "./edit.schema";
+import { assertTeamWebhookPermission } from "./teamWebhookPermission";
 
 type EditOptions = {
   ctx: {
@@ -31,6 +30,19 @@ export const editHandler = async ({ input, ctx }: EditOptions) => {
     return null;
   }
 
+  if (webhook.teamId) {
+    await assertTeamWebhookPermission({
+      userId: ctx.user.id,
+      teamId: webhook.teamId,
+      permission: "webhook.update",
+    });
+  }
+
+  // Moving a webhook between teams (or onto one) would bypass the permission check on the destination.
+  if (data.teamId !== undefined && data.teamId !== webhook.teamId) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Webhook cannot be moved to another team" });
+  }
+
   // SSRF validation: only validate if URL is being changed
   if (data.subscriberUrl && data.subscriberUrl !== webhook.subscriberUrl) {
     const validation = validateUrlForSSRFSync(data.subscriberUrl);
@@ -49,7 +61,7 @@ export const editHandler = async ({ input, ctx }: EditOptions) => {
     }
   }
 
-  const updatedWebhook= await prisma.webhook.update({
+  const updatedWebhook = await prisma.webhook.update({
     where: {
       id,
     },
