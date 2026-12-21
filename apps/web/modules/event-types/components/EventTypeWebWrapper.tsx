@@ -5,7 +5,7 @@ import { useHandleRouteChange } from "@calcom/atoms/event-types/hooks/useHandleR
 import { useTabsNavigations } from "@calcom/atoms/event-types/hooks/useTabsNavigations";
 import type { ChildrenEventType } from "@calcom/features/eventtypes/components/ChildrenEventTypeSelect";
 import type { EventTypeSetupProps } from "@calcom/features/eventtypes/lib/types";
-import { WEBSITE_URL } from "@calcom/lib/constants";
+import { buildEventTypePublicUrl } from "@calcom/lib/eventTypePublicUrl";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { useTypedQuery } from "@calcom/lib/hooks/useTypedQuery";
 import { HttpError } from "@calcom/lib/http-error";
@@ -183,10 +183,12 @@ const EventTypeWeb = ({
 
   const orgBranding = null as { id: number; [key: string]: unknown } | null;
 
-  const bookerUrl = orgBranding ? "" : WEBSITE_URL;
-  const permalink = `${bookerUrl}/${team ? `team/${team.slug}` : eventType.users[0].username}/${
-    eventType.slug
-  }`;
+  const permalink = buildEventTypePublicUrl({
+    bookerUrl: eventType.bookerUrl,
+    team,
+    username: eventType.users[0]?.username,
+    eventSlug: eventType.slug,
+  });
 
   const tabMap = {
     setup: (

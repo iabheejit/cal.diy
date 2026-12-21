@@ -90,3 +90,38 @@ describe("TeamPublicService.getPublicProfile", () => {
     expect(teamRepository.findBySlug).not.toHaveBeenCalled();
   });
 });
+
+describe("TeamPublicService.getPublicSummary", () => {
+  it("returns branding fields without reading events or members", async () => {
+    const { service, teamRepository, membershipRepository } = setup(makeTeam({ isPrivate: true }));
+
+    const summary = await service.getPublicSummary({ slug: "ACME" });
+
+    expect(summary).toEqual({
+      id: 1,
+      slug: "acme",
+      name: "Acme",
+      logoUrl: "/api/avatar/00000000-0000-0000-0000-000000000000.png",
+      isPrivate: true,
+      theme: null,
+      brandColor: "#111111",
+      darkBrandColor: "#eeeeee",
+    });
+    expect(teamRepository.findBySlug).toHaveBeenCalledWith({ slug: "acme" });
+    expect(teamRepository.findPublicEventTypesByTeamId).not.toHaveBeenCalled();
+    expect(membershipRepository.findAcceptedByTeamIdIncludePublicUser).not.toHaveBeenCalled();
+  });
+
+  it("returns null for a reserved slug without querying", async () => {
+    const { service, teamRepository } = setup(makeTeam());
+
+    expect(await service.getPublicSummary({ slug: "Settings" })).toBeNull();
+    expect(teamRepository.findBySlug).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the repository finds no root team", async () => {
+    const { service } = setup(null);
+
+    expect(await service.getPublicSummary({ slug: "ghost" })).toBeNull();
+  });
+});
