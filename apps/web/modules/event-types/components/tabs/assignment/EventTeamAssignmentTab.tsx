@@ -8,7 +8,8 @@ import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { SchedulingType } from "@calcom/prisma/enums";
 import classNames from "@calcom/ui/classNames";
 import { SettingsToggle } from "@calcom/ui/components/form/switch/SettingsToggle";
-import type { Dispatch, SetStateAction } from "react";
+import Link from "next/link";
+import { type Dispatch, type SetStateAction, useId } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import {
   type AssignmentMember,
@@ -45,8 +46,16 @@ const SCHEDULING_TYPE_CHOICES = [
   },
 ] as const;
 
-const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssignmentTabProps) => {
+const EventTeamAssignmentTab = ({
+  teamMembers,
+  eventType,
+  customClassNames,
+}: EventTeamAssignmentTabProps) => {
   const { t } = useLocale();
+  const hostsLabelId = useId();
+  const fixedHostsLabelId = useId();
+  const rrHostsLabelId = useId();
+  const schedulingTypeLabelId = useId();
   const { watch, setValue } = useFormContext<FormValues>();
   const schedulingType = watch("schedulingType");
   const hosts = watch("hosts") ?? [];
@@ -91,6 +100,9 @@ const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssi
     );
   };
 
+  const teamId = eventType?.team?.id;
+  const hasNoHosts = !assignAllTeamMembers && hosts.length === 0;
+
   const fixedHosts = hosts.filter((host) => host.isFixed);
   const rrHosts = hosts.filter((host) => !host.isFixed);
 
@@ -112,8 +124,13 @@ const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssi
       className={classNames("flex flex-col gap-6", customClassNames?.container)}
       data-testid="team-assignment-tab">
       <div className={classNames("flex flex-col gap-2", customClassNames?.schedulingTypeContainer)}>
-        <p className="text-emphasis text-sm font-medium">{t("scheduling_type")}</p>
-        <div role="radiogroup" aria-label={t("scheduling_type")} className="flex flex-col gap-2 sm:flex-row">
+        <p id={schedulingTypeLabelId} className="text-emphasis text-sm font-medium">
+          {t("scheduling_type")}
+        </p>
+        <div
+          role="radiogroup"
+          aria-labelledby={schedulingTypeLabelId}
+          className="flex flex-col gap-2 sm:flex-row">
           {SCHEDULING_TYPE_CHOICES.map((choice) => (
             <label
               key={choice.value}
@@ -142,12 +159,35 @@ const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssi
         onActive={onAssignAllActive}
       />
 
+      {teamMembers.length === 0 && (
+        <p className="text-subtle text-sm" data-testid="no-team-members-hint">
+          {t("no_team_members_to_assign")}{" "}
+          {teamId ? (
+            <Link
+              href={`/settings/teams/${teamId}/members`}
+              className="text-emphasis underline"
+              data-testid="invite-team-members-link">
+              {t("invite_team_members")}
+            </Link>
+          ) : null}
+        </p>
+      )}
+
+      {hasNoHosts && (
+        <p role="status" className="text-attention text-sm" data-testid="no-hosts-notice">
+          {t("no_hosts_assigned_event_not_bookable")}
+        </p>
+      )}
+
       {!assignAllTeamMembers && (
         <div className={classNames("flex flex-col gap-6", customClassNames?.hostsContainer)}>
           {isCollective ? (
             <div data-testid="collective-hosts">
-              <p className="text-emphasis mb-2 text-sm font-medium">{t("hosts")}</p>
+              <p id={hostsLabelId} className="text-emphasis mb-2 text-sm font-medium">
+                {t("hosts")}
+              </p>
               <CheckedTeamSelect
+                aria-labelledby={hostsLabelId}
                 isRRWeightsEnabled={false}
                 options={memberOptions}
                 value={hostsToOptions(hosts, teamMembers)}
@@ -159,8 +199,11 @@ const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssi
           ) : (
             <>
               <div data-testid="fixed-hosts">
-                <p className="text-emphasis mb-2 text-sm font-medium">{t("fixed_hosts")}</p>
+                <p id={fixedHostsLabelId} className="text-emphasis mb-2 text-sm font-medium">
+                  {t("fixed_hosts")}
+                </p>
                 <CheckedTeamSelect
+                  aria-labelledby={fixedHostsLabelId}
                   isRRWeightsEnabled={false}
                   options={optionsExcluding(rrHosts)}
                   value={hostsToOptions(fixedHosts, teamMembers)}
@@ -170,8 +213,11 @@ const EventTeamAssignmentTab = ({ teamMembers, customClassNames }: EventTeamAssi
                 />
               </div>
               <div data-testid="round-robin-hosts">
-                <p className="text-emphasis mb-2 text-sm font-medium">{t("round_robin_hosts")}</p>
+                <p id={rrHostsLabelId} className="text-emphasis mb-2 text-sm font-medium">
+                  {t("round_robin_hosts")}
+                </p>
                 <CheckedTeamSelect
+                  aria-labelledby={rrHostsLabelId}
                   isRRWeightsEnabled={isRRWeightsEnabled}
                   options={optionsExcluding(fixedHosts)}
                   value={hostsToOptions(rrHosts, teamMembers)}
