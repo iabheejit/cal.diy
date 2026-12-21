@@ -529,7 +529,9 @@ export const getPublicEvent = async (
       length: eventWithUserProfiles.length,
     });
   }
-  const canView = await canViewPrivateTeamMembers({ userId: currentUserId, teamId: event.teamId });
+  const canView = event.team?.isPrivate
+    ? await canViewPrivateTeamMembers({ userId: currentUserId, teamId: event.teamId })
+    : true;
   const visible = maskPrivateTeamMembers({
     isPrivateTeam: !!event.team?.isPrivate,
     canView,

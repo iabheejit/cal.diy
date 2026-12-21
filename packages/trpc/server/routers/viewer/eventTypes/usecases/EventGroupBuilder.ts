@@ -47,13 +47,9 @@ export class EventGroupBuilder {
       { where: { accepted: true } }
     );
 
-    // Filter memberships based on PBAC permissions
+    // Keep memberships whose team role may read event types
     const accessibleMemberships =
       await this.dependencies.teamAccessUseCase.filterTeamsByEventTypeReadPermission(profileMemberships);
-
-    if (!accessibleMemberships) {
-      throw new Error("Failed to filter team memberships");
-    }
 
     const memberships = accessibleMemberships.map((membership) => ({
       ...membership,

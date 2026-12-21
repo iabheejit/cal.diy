@@ -136,7 +136,7 @@ export function buildHostsWrite({
 }: BuildHostsWriteParams): BuildHostsWriteResult {
   // Last entry wins so a repeated userId never produces two rows for the unique (userId, eventTypeId) key.
   const dedupedInput = inputHosts
-    ? [...new Map(inputHosts.map((host) => [host.userId, host])).values()]
+    ? Array.from(new Map(inputHosts.map((host) => [host.userId, host])).values())
     : undefined;
   const hosts = assignAllTeamMembers
     ? expandToAcceptedMembers(acceptedMemberIds, dedupedInput, oldHosts)

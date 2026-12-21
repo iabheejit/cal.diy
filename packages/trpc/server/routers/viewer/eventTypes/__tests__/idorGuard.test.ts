@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@calcom/prisma";
 import type { TRPCError } from "@trpc/server";
 import { describe, expect, it, vi } from "vitest";
-import type { authedProcedure } from "../../../procedures/authedProcedure";
+import type authedProcedure from "../../../../procedures/authedProcedure";
 import { ZDeleteInputSchema } from "../delete.schema";
 import { ZGetInputSchema } from "../get.schema";
 import { createEventPbacProcedure } from "../util";

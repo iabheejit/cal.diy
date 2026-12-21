@@ -1,12 +1,11 @@
 import type { HostRepository } from "@calcom/features/host/repositories/HostRepository";
+import { DEFAULT_HOST_PRIORITY, DEFAULT_HOST_WEIGHT } from "@calcom/features/host/lib/buildHostsWrite";
 import { SchedulingType } from "@calcom/prisma/enums";
 
 export interface ITeamEventHostSyncServiceDeps {
   hostRepository: Pick<HostRepository, "findAssignAllEventTypesByTeamId" | "createManyIgnoringExisting">;
 }
 
-const DEFAULT_PRIORITY = 2;
-const DEFAULT_WEIGHT = 100;
 
 export class TeamEventHostSyncService {
   constructor(private readonly deps: ITeamEventHostSyncServiceDeps) {}
@@ -22,8 +21,8 @@ export class TeamEventHostSyncService {
         userId,
         eventTypeId: id,
         isFixed: schedulingType === SchedulingType.COLLECTIVE,
-        priority: DEFAULT_PRIORITY,
-        weight: DEFAULT_WEIGHT,
+        priority: DEFAULT_HOST_PRIORITY,
+        weight: DEFAULT_HOST_WEIGHT,
       }))
     );
   }
