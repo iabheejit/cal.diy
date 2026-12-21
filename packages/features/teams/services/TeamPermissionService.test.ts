@@ -1,6 +1,10 @@
 import { MembershipRole } from "@calcom/prisma/enums";
 import { beforeEach, describe, expect, it } from "vitest";
-import { type ITeamPermissionServiceDeps, TeamPermissionService } from "./TeamPermissionService";
+import {
+  type ITeamPermissionServiceDeps,
+  isRoleAllowedFor,
+  TeamPermissionService,
+} from "./TeamPermissionService";
 
 type Row = { userId: number; teamId: number; role: MembershipRole; accepted: boolean };
 
@@ -113,5 +117,25 @@ describe("TeamPermissionService", () => {
         await service.getTeamIdsWithPermission({ userId: OUTSIDER, permission: "eventType.read" })
       ).toEqual([]);
     });
+  });
+});
+
+describe("isRoleAllowedFor", () => {
+  const adminOwner = [MembershipRole.ADMIN, MembershipRole.OWNER];
+
+  it("opens .read to every role when no fallback roles are given", () => {
+    for (const role of Object.values(MembershipRole)) {
+      expect(isRoleAllowedFor("eventType.read", role)).toBe(true);
+    }
+  });
+
+  it("narrows .read to the supplied fallback roles", () => {
+    expect(isRoleAllowedFor("team.read", MembershipRole.MEMBER, adminOwner)).toBe(false);
+    expect(isRoleAllowedFor("team.read", MembershipRole.ADMIN, adminOwner)).toBe(true);
+  });
+
+  it("defaults non-read permissions to ADMIN and OWNER", () => {
+    expect(isRoleAllowedFor("eventType.update", MembershipRole.MEMBER)).toBe(false);
+    expect(isRoleAllowedFor("eventType.update", MembershipRole.OWNER)).toBe(true);
   });
 });
