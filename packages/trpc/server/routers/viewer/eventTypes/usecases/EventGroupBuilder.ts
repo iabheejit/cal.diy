@@ -66,7 +66,7 @@ export class EventGroupBuilder {
       },
     }));
 
-    // This ensures org roles are considered when calculating effective permissions
+    // Org-raised roles only feed the displayed membershipRole; permissions come from the team role alone.
     const teamMemberships = profileMemberships.map((membership) => ({
       teamId: membership.team.id,
       membershipRole: membership.role,

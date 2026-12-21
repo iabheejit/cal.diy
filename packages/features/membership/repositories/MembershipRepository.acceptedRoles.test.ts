@@ -25,7 +25,9 @@ describe("MembershipRepository accepted role lookups", () => {
     const findMany = vi.fn().mockResolvedValue([{ teamId: 2, role: "MEMBER" }]);
     const repository = new MembershipRepository({ membership: { findMany } } as unknown as PrismaClient);
 
-    expect(await repository.findAcceptedTeamRolesByUserId({ userId: 1 })).toEqual([{ teamId: 2, role: "MEMBER" }]);
+    expect(await repository.findAcceptedTeamRolesByUserId({ userId: 1 })).toEqual([
+      { teamId: 2, role: "MEMBER" },
+    ]);
     expect(findMany).toHaveBeenCalledWith({
       where: { userId: 1, accepted: true },
       select: { teamId: true, role: true },

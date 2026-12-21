@@ -33,8 +33,7 @@ describe("buildTeamPermissionsMap", () => {
     expect(map.get(2)?.canCreate).toBe(true);
   });
 
-  it("does not raise a team MEMBER to admin permissions because of an org role", () => {
-    // The builder only receives the team membership; an org ADMIN who is merely a sub-team MEMBER must stay read-only.
+  it("maps a team MEMBER to read-only permissions", () => {
     const map = buildTeamPermissionsMap([{ team: { id: 7 }, role: MembershipRole.MEMBER }]);
 
     expect(map.get(7)).toEqual({ canRead: true, canCreate: false, canEdit: false, canDelete: false });

@@ -82,7 +82,7 @@ function PendingInviteRow({ invite }: { invite: PendingInvite }) {
   const accept = trpc.viewer.teams.acceptInvite.useMutation({
     onSuccess: () => {
       showToast(t("team_invite_accepted"), "success");
-      revalidateEventTypesList();
+      void revalidateEventTypesList().catch(() => undefined);
     },
     onError,
     onSettled,
@@ -90,7 +90,7 @@ function PendingInviteRow({ invite }: { invite: PendingInvite }) {
   const decline = trpc.viewer.teams.declineInvite.useMutation({
     onSuccess: () => {
       showToast(t("team_invite_declined"), "success");
-      revalidateEventTypesList();
+      void revalidateEventTypesList().catch(() => undefined);
     },
     onError,
     onSettled,

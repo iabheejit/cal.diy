@@ -37,7 +37,7 @@ export default function TeamMembersView({ teamId, viewerId, initialRole }: Props
   const leave = trpc.viewer.teams.leave.useMutation({
     onSuccess: async () => {
       await utils.viewer.teams.list.invalidate();
-      await revalidateEventTypesList();
+      await revalidateEventTypesList().catch(() => undefined);
       router.push("/teams");
     },
   });

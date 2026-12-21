@@ -2,7 +2,7 @@ import type { ITeamPermissionServiceDeps } from "@calcom/features/teams/services
 import type { PrismaClient } from "@calcom/prisma";
 import { MembershipRole } from "@calcom/prisma/enums";
 import { TRPCError } from "@trpc/server";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { authedProcedure } from "../../../procedures/authedProcedure";
 import { createEventPbacProcedure, ensureEmailOrPhoneNumberIsPresent } from "../util";
 
@@ -560,15 +560,13 @@ describe("createEventPbacProcedure", () => {
 
   describe("custom fallback roles exclude other roles", () => {
     it("should deny an ADMIN when only OWNER is allowed", async () => {
-      mockPrisma.eventType.findUnique = vi
-        .fn()
-        .mockResolvedValue({
-          id: 2,
-          userId: null,
-          teamId: 10,
-          users: [],
-          team: { members: [{ userId: 1 }] },
-        });
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue({
+        id: 2,
+        userId: null,
+        teamId: 10,
+        users: [],
+        team: { members: [{ userId: 1 }] },
+      });
 
       const middleware = getMiddleware(createEventPbacProcedure("eventType.create", [MembershipRole.OWNER]));
 

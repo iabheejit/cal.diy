@@ -6,7 +6,7 @@ import { TeamsListing } from "./teams-listing-view";
 
 const acceptMutate = vi.fn();
 const declineMutate = vi.fn();
-const revalidateMock = vi.hoisted(() => vi.fn());
+const revalidateMock = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const mutationOptions = vi.hoisted(() => ({
   accept: undefined as { onSuccess?: () => void } | undefined,
   decline: undefined as { onSuccess?: () => void } | undefined,

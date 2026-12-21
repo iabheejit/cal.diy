@@ -1,6 +1,5 @@
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { Avatar } from "@calcom/ui/components/avatar";
-
 import type { ProfileOption } from "./CreateEventTypeDialog";
 
 export function EventTypeOwnerLine({ team }: { team: ProfileOption }) {

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { NewTeamButton } from "./NewTeamDialog";
 
 const mocks = vi.hoisted(() => ({
-  revalidate: vi.fn(),
+  revalidate: vi.fn(() => Promise.resolve()),
   push: vi.fn(),
   mutate: vi.fn(),
   options: undefined as { onSuccess?: (team: { id: number }) => Promise<void> } | undefined,

@@ -1,3 +1,4 @@
+import process from "node:process";
 import { Dialog } from "@calcom/features/components/controlled-dialog";
 import CreateEventTypeForm from "@calcom/features/eventtypes/components/CreateEventTypeForm";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
@@ -9,11 +10,11 @@ import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
 import { DialogClose, DialogContent, DialogFooter } from "@calcom/ui/components/dialog";
 import { showToast } from "@calcom/ui/components/toast";
+import { useCreateEventType } from "@calcom/web/modules/event-types/hooks/useCreateEventType";
 import { isValidPhoneNumber } from "libphonenumber-js/max";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { z } from "zod";
-import { useCreateEventType } from "@calcom/web/modules/event-types/hooks/useCreateEventType";
 import { EventTypeOwnerLine } from "./EventTypeOwnerLine";
 import { isTeamSchedulingType, SchedulingTypeRadio } from "./SchedulingTypeRadio";
 

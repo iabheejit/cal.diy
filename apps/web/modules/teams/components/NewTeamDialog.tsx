@@ -46,7 +46,7 @@ function NewTeamForm({ onCancel }: { onCancel: () => void }) {
   const createTeam = trpc.viewer.teams.create.useMutation({
     onSuccess: async (team) => {
       await utils.viewer.teams.list.invalidate();
-      await revalidateEventTypesList();
+      await revalidateEventTypesList().catch(() => undefined);
       router.push(`/settings/teams/${team.id}/profile`);
     },
   });

@@ -45,8 +45,8 @@ import {
   CreateEventTypeDialog,
   type ProfileOption,
 } from "@calcom/web/modules/event-types/components/CreateEventTypeDialog";
-import { NewEventTypeButton } from "@calcom/web/modules/event-types/components/EventTypeOwnerSelect";
 import { DuplicateDialog } from "@calcom/web/modules/event-types/components/DuplicateDialog";
+import { NewEventTypeButton } from "@calcom/web/modules/event-types/components/EventTypeOwnerSelect";
 import { InfiniteSkeletonLoader } from "@calcom/web/modules/event-types/components/SkeletonLoader";
 import { SearchIcon } from "@coss/ui/icons";
 import { useAutoAnimate } from "@formkit/auto-animate/react";

@@ -22,7 +22,7 @@ type TestTeamData = {
 
 const mocks = vi.hoisted(() => ({
   leaveMutateAsync: vi.fn(),
-  revalidate: vi.fn(),
+  revalidate: vi.fn(() => Promise.resolve()),
   leaveOptions: undefined as { onSuccess?: () => Promise<void> } | undefined,
   changeRoleError: null as { message: string } | null,
   teamData: null as unknown,
