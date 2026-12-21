@@ -56,3 +56,7 @@
 - Built as 5 PRs (Sonnet implement, Opus review, Sonnet fix), merged on milestone/4-public-team-booking; 5 audits, fixes merged; gates G1–G3 passed.
 - Checks: 4,634 tests, web tsc 0, features tsc 89, Biome clean.
 **Resume**: <!-- RESUME: confirm M4 deploy + production smoke (team page, booking RR/collective, emails); then /mr-fox-plan M5 with M4 carry list -->
+
+## 2026-12-21 | M4→M5 | post-compact checkpoint
+- M4 merged (PR #3, d04ca1c) and deployed; production smoke workflow wf_7fff1fb3-98e running.
+<!-- RESUME: read M4 prod smoke result (wf_7fff1fb3-98e), report, give smoke cleanup SQL; then /mr-fox-plan M5 with M4 carry list + owner decisions -->

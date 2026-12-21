@@ -1,11 +1,9 @@
-import { shallow } from "zustand/shallow";
-
 import { useBookerStoreContext } from "@calcom/features/bookings/Booker/BookerStoreProvider";
-import { useSchedule } from "@calcom/web/modules/schedules/hooks/useSchedule";
+import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerTime";
 import { useCompatSearchParams } from "@calcom/lib/hooks/useCompatSearchParams";
 import { trpc } from "@calcom/trpc/react";
-
-import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerTime";
+import { useSchedule } from "@calcom/web/modules/schedules/hooks/useSchedule";
+import { shallow } from "zustand/shallow";
 
 export type useEventReturnType = ReturnType<typeof useEvent>;
 export type useScheduleForEventReturnType = ReturnType<typeof useScheduleForEvent>;
@@ -69,7 +67,8 @@ export const useScheduleForEvent = ({
   orgSlug,
   teamMemberEmail,
   isTeamEvent,
-  useApiV2 = true,
+  // This fork does not deploy API v2, so team slots must come from tRPC unless a caller opts in.
+  useApiV2 = false,
   bookerLayout,
 }: {
   username?: string | null;
