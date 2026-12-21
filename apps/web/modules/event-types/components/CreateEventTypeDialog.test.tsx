@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { UseFormReturn } from "react-hook-form";
 import { useForm } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { CreateEventTypeDialog, type ProfileOption } from "./CreateEventTypeDialog";
 import { NewEventTypeButton } from "./EventTypeOwnerSelect";
 
@@ -10,6 +9,7 @@ afterEach(cleanup);
 
 const mutate = vi.fn();
 let queryData: Record<string, unknown> = {};
+let capturedClearQueryParams: string[] | undefined;
 
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
@@ -20,7 +20,16 @@ vi.mock("next/navigation", async (importOriginal) => ({
 vi.mock("@calcom/lib/hooks/useLocale", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 vi.mock("@calcom/lib/hooks/useTypedQuery", () => ({ useTypedQuery: () => ({ data: queryData }) }));
 vi.mock("@calcom/features/components/controlled-dialog", () => ({
-  Dialog: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Dialog: ({
+    children,
+    clearQueryParamsOnClose,
+  }: {
+    children: React.ReactNode;
+    clearQueryParamsOnClose?: string[];
+  }) => {
+    capturedClearQueryParams = clearQueryParamsOnClose;
+    return <div>{children}</div>;
+  },
 }));
 vi.mock("@calcom/ui/components/dialog", () => ({
   DialogContent: ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -86,15 +95,20 @@ const fillAndSubmit = async () => {
 };
 
 describe("NewEventTypeButton", () => {
+  it("builds a team link when the only option is a team", () => {
+    render(<NewEventTypeButton profileOptions={[team]} />);
+    expect(screen.getByTestId("new-event-type")).toHaveAttribute(
+      "href",
+      "?dialog=new&eventPage=team/acme&teamId=7"
+    );
+  });
+
   it("lists personal and each team option linking with teamId", () => {
     render(<NewEventTypeButton profileOptions={[personal, team]} />);
     fireEvent.pointerDown(screen.getByTestId("new-event-type"), { button: 0, ctrlKey: false });
     fireEvent.keyDown(screen.getByTestId("new-event-type"), { key: "Enter" });
 
-    expect(screen.getByTestId("new-event-type-personal")).toHaveAttribute(
-      "href",
-      "?dialog=new&eventPage=me"
-    );
+    expect(screen.getByTestId("new-event-type-personal")).toHaveAttribute("href", "?dialog=new&eventPage=me");
     expect(screen.getByTestId("new-event-type-team-7")).toHaveAttribute(
       "href",
       "?dialog=new&eventPage=team/acme&teamId=7"
@@ -149,6 +163,24 @@ describe("CreateEventTypeDialog", () => {
     await fillAndSubmit();
     await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
     expect(mutate.mock.calls[0][0]).toMatchObject({ teamId: 7, schedulingType: "COLLECTIVE" });
+  });
+
+  it("clears teamId and schedulingType from the URL when the dialog closes", () => {
+    render(<CreateEventTypeDialog profileOptions={[personal, team]} />);
+    expect(capturedClearQueryParams).toEqual(expect.arrayContaining(["teamId", "schedulingType"]));
+  });
+
+  it("names the scheduling type radio group and links the error to it", async () => {
+    queryData = { teamId: 7 };
+    render(<CreateEventTypeDialog profileOptions={[personal, team]} />);
+    expect(screen.getByRole("radiogroup", { name: "scheduling_type" })).toBeInTheDocument();
+
+    await fillAndSubmit();
+    const error = await screen.findByTestId("scheduling-type-error");
+    expect(screen.getByRole("radiogroup", { name: "scheduling_type" })).toHaveAttribute(
+      "aria-describedby",
+      error.id
+    );
   });
 
   it("never offers managed as a scheduling type", () => {

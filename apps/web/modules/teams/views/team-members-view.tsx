@@ -8,6 +8,7 @@ import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
 import { SkeletonText } from "@calcom/ui/components/skeleton";
 import { showToast } from "@calcom/ui/components/toast";
+import { revalidateEventTypesList } from "@calcom/web/app/(use-page-wrapper)/(main-nav)/event-types/actions";
 import { useRouter } from "next/navigation";
 import { InviteMemberForm } from "../components/InviteMemberForm";
 import { MemberRow } from "../components/MemberRow";
@@ -36,6 +37,7 @@ export default function TeamMembersView({ teamId, viewerId, initialRole }: Props
   const leave = trpc.viewer.teams.leave.useMutation({
     onSuccess: async () => {
       await utils.viewer.teams.list.invalidate();
+      await revalidateEventTypesList();
       router.push("/teams");
     },
   });

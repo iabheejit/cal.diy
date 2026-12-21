@@ -6,6 +6,11 @@ import { TeamsListing } from "./teams-listing-view";
 
 const acceptMutate = vi.fn();
 const declineMutate = vi.fn();
+const revalidateMock = vi.hoisted(() => vi.fn());
+const mutationOptions = vi.hoisted(() => ({
+  accept: undefined as { onSuccess?: () => void } | undefined,
+  decline: undefined as { onSuccess?: () => void } | undefined,
+}));
 
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
@@ -24,14 +29,27 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+vi.mock("@calcom/web/app/(use-page-wrapper)/(main-nav)/event-types/actions", () => ({
+  revalidateEventTypesList: revalidateMock,
+}));
 vi.mock("@calcom/ui/components/toast", () => ({ showToast: vi.fn() }));
 vi.mock("@calcom/trpc/react", () => ({
   trpc: {
     useUtils: () => ({ viewer: { teams: { list: { invalidate: vi.fn() } } } }),
     viewer: {
       teams: {
-        acceptInvite: { useMutation: () => ({ mutate: acceptMutate, isPending: false }) },
-        declineInvite: { useMutation: () => ({ mutate: declineMutate, isPending: false }) },
+        acceptInvite: {
+          useMutation: (options: { onSuccess?: () => void }) => {
+            mutationOptions.accept = options;
+            return { mutate: acceptMutate, isPending: false };
+          },
+        },
+        declineInvite: {
+          useMutation: (options: { onSuccess?: () => void }) => {
+            mutationOptions.decline = options;
+            return { mutate: declineMutate, isPending: false };
+          },
+        },
       },
     },
   },
@@ -76,6 +94,21 @@ describe("TeamsListing", () => {
     expect(acceptMutate).toHaveBeenCalledWith({ teamId: 2 });
     fireEvent.click(screen.getByText("decline"));
     expect(declineMutate).toHaveBeenCalledWith({ teamId: 2 });
+  });
+
+  it("refreshes the event types list once an invite is accepted or declined", () => {
+    render(
+      <TeamsListing
+        teams={[]}
+        pendingInvites={[
+          { id: 2, name: "Globex", slug: "globex", logoUrl: null, role: MembershipRole.ADMIN },
+        ]}
+      />
+    );
+    mutationOptions.accept?.onSuccess?.();
+    expect(revalidateMock).toHaveBeenCalledTimes(1);
+    mutationOptions.decline?.onSuccess?.();
+    expect(revalidateMock).toHaveBeenCalledTimes(2);
   });
 
   it("shows both empty states when there is nothing", () => {

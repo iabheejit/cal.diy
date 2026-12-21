@@ -22,6 +22,8 @@ type TestTeamData = {
 
 const mocks = vi.hoisted(() => ({
   leaveMutateAsync: vi.fn(),
+  revalidate: vi.fn(),
+  leaveOptions: undefined as { onSuccess?: () => Promise<void> } | undefined,
   changeRoleError: null as { message: string } | null,
   teamData: null as unknown,
   t: vi.fn((key: string) => key),
@@ -58,6 +60,9 @@ vi.mock("next/navigation", async (importOriginal) => ({
 vi.mock("@calcom/lib/hooks/useLocale", () => ({
   useLocale: () => ({ t: mocks.t, i18n: { language: "en" } }),
 }));
+vi.mock("@calcom/web/app/(use-page-wrapper)/(main-nav)/event-types/actions", () => ({
+  revalidateEventTypesList: mocks.revalidate,
+}));
 vi.mock("@calcom/ui/components/toast", () => ({ showToast: vi.fn() }));
 vi.mock("@calcom/features/settings/appDir/SettingsHeader", () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -80,7 +85,10 @@ vi.mock("@calcom/trpc/react", () => ({
         },
         removeMember: { useMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }) },
         leave: {
-          useMutation: () => ({ mutate: vi.fn(), mutateAsync: mocks.leaveMutateAsync, isPending: false }),
+          useMutation: (options: { onSuccess?: () => Promise<void> }) => {
+            mocks.leaveOptions = options;
+            return { mutate: vi.fn(), mutateAsync: mocks.leaveMutateAsync, isPending: false };
+          },
         },
         cancelPendingSignup: {
           useMutation: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }),
@@ -127,6 +135,12 @@ describe("TeamMembersView", () => {
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("You are the last owner"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("refreshes the event types list after leaving a team", async () => {
+    renderView(MembershipRole.OWNER);
+    await mocks.leaveOptions?.onSuccess?.();
+    expect(mocks.revalidate).toHaveBeenCalledTimes(1);
   });
 
   it("shows a role-change error persistently on the affected row", () => {

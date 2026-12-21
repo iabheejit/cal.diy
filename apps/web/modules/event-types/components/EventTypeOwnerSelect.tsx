@@ -8,7 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@calcom/ui/components/dropdown";
-
 import type { ProfileOption } from "./CreateEventTypeDialog";
 
 export const buildNewEventTypeHref = (option: ProfileOption): string => {
@@ -23,7 +22,9 @@ export function NewEventTypeButton({ profileOptions }: { profileOptions: Profile
 
   if (profileOptions.length <= 1) {
     return (
-      <Button data-testid="new-event-type" href={`?dialog=new&eventPage=${profileOptions[0]?.slug ?? ""}`}>
+      <Button
+        data-testid="new-event-type"
+        href={profileOptions[0] ? buildNewEventTypeHref(profileOptions[0]) : "?dialog=new"}>
         {t("new")}
       </Button>
     );
