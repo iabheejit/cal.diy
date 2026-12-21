@@ -92,17 +92,6 @@ describe("TeamPermissionService", () => {
     });
   });
 
-  describe("hasPermission", () => {
-    it("matches checkPermission", async () => {
-      expect(
-        await service.hasPermission({ userId: ADMIN, teamId: TEAM, permission: "eventType.update" })
-      ).toBe(true);
-      expect(
-        await service.hasPermission({ userId: MEMBER, teamId: TEAM, permission: "eventType.update" })
-      ).toBe(false);
-    });
-  });
-
   describe("getTeamIdsWithPermission", () => {
     it("returns every accepted team for a read permission", async () => {
       expect(

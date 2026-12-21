@@ -35,10 +35,6 @@ export class TeamPermissionService {
     return this.isRoleAllowed(role, permission, fallbackRoles);
   }
 
-  async hasPermission(params: TeamPermissionCheck): Promise<boolean> {
-    return this.checkPermission(params);
-  }
-
   async getTeamIdsWithPermission({
     userId,
     permission,
