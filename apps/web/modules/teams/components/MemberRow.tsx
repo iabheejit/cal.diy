@@ -9,7 +9,7 @@ import { Button } from "@calcom/ui/components/button";
 import { ConfirmationDialogContent } from "@calcom/ui/components/dialog";
 import { Select } from "@calcom/ui/components/form";
 import { useState } from "react";
-import { useRoleOptions, type RoleOption } from "../lib/useRoleOptions";
+import { type RoleOption, useRoleOptions } from "../lib/useRoleOptions";
 import { TeamRoleBadge } from "./TeamRoleBadge";
 
 export type TeamMember = {
