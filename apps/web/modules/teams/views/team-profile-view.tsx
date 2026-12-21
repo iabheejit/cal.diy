@@ -108,11 +108,12 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
     },
     onError: (error) => showToast(t(error.message), "error"),
   });
-  const removeLogo = trpc.viewer.teams.update.useMutation({
+  const removeLogo = trpc.viewer.teams.removeLogo.useMutation({
     onSuccess: async () => {
       showToast(t("team_logo_removed"), "success");
       await refreshTeam();
     },
+    onError: (error) => showToast(t(error.message), "error"),
   });
 
   // Unchanged legacy values are not re-validated, since they are not sent and must not block an unrelated edit.
@@ -219,7 +220,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
                   type="button"
                   color="secondary"
                   loading={removeLogo.isPending}
-                  onClick={() => removeLogo.mutate({ teamId: team.id, logoUrl: null })}>
+                  onClick={() => removeLogo.mutate({ teamId: team.id })}>
                   {t("remove_logo")}
                 </Button>
               )}

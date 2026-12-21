@@ -19,8 +19,6 @@ const resolveTimeZone = (value: string): string | null => {
   }
 };
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Colour must be a hex value like #1a2b3c");
-// Logos are only ever stored by uploadLogo, so any other value (external URL, javascript:, data:) is refused.
-const teamLogoPath = z.string().regex(/^\/api\/avatar\/[0-9a-f-]{36}\.png$/, "Invalid logo path");
 
 // The team name is interpolated into invite emails, where ServerTrans parses a few HTML tags,
 // so a name with markup would change the text of an email sent from our own sender.
@@ -47,7 +45,6 @@ export const ZUpdateTeamInputSchema = z.object({
   name: teamName.optional(),
   slug: z.string().trim().min(1).max(100).optional(),
   bio: z.string().max(1000).nullable().optional(),
-  logoUrl: teamLogoPath.nullable().optional(),
   brandColor: hexColor.nullable().optional(),
   darkBrandColor: hexColor.nullable().optional(),
   theme: z

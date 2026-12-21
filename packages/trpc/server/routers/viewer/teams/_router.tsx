@@ -47,6 +47,11 @@ export const teamsRouter = router({
     return (await teamService()).uploadLogo({ teamId: input.teamId, userId: ctx.user.id, logo: input.logo });
   }),
 
+  removeLogo: authedProcedure.input(ZTeamIdInputSchema).mutation(async ({ ctx, input }) => {
+    await rateLimitTeamMutation(ctx.user.id);
+    return (await teamService()).removeLogo({ teamId: input.teamId, userId: ctx.user.id });
+  }),
+
   delete: authedProcedure.input(ZTeamIdInputSchema).mutation(async ({ ctx, input }) => {
     await rateLimitTeamMutation(ctx.user.id);
     await (await teamService()).delete({ teamId: input.teamId, userId: ctx.user.id });

@@ -39,19 +39,14 @@ describe("teams schemas", () => {
     ).toBe(false);
   });
 
-  it("only accepts null or an uploaded avatar path as logoUrl", () => {
-    const parse = (logoUrl: string | null) =>
-      ZUpdateTeamInputSchema.safeParse({ teamId: 1, logoUrl }).success;
-    const uuid = "123e4567-e89b-12d3-a456-426614174000";
-    expect(parse("https://example.com/logo.png")).toBe(false);
-    expect(parse("http://example.com/logo.png")).toBe(false);
-    expect(parse("javascript:alert(1)")).toBe(false);
-    expect(parse("data:image/png;base64,AAAA")).toBe(false);
-    expect(parse("/other/path.png")).toBe(false);
-    expect(parse(`/api/avatar/${uuid}.svg`)).toBe(false);
-    expect(parse(`/api/avatar/${uuid}.png?x=1`)).toBe(false);
-    expect(parse(`/api/avatar/${uuid}.png`)).toBe(true);
-    expect(parse(null)).toBe(true);
+  it("never lets update set logoUrl; logos change only through upload and removeLogo", () => {
+    const parsed = ZUpdateTeamInputSchema.safeParse({
+      teamId: 1,
+      name: "Acme",
+      logoUrl: "/api/avatar/123e4567-e89b-12d3-a456-426614174000.png",
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && "logoUrl" in parsed.data).toBe(false);
   });
 
   it("only accepts six-digit hex brand colours", () => {

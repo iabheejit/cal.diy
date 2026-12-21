@@ -37,6 +37,8 @@ export const convertSvgToPng = async (data: string) => {
   return data;
 };
 
+export const convertImageToPng = async (buffer: Buffer): Promise<Buffer> => sharp(buffer).png().toBuffer();
+
 /**
  * Detect content type from image buffer.
  * Simplified version of Next.js image optimizer's detectContentType function (https://github.com/vercel/next.js/blob/9436dce61f1a3ff9478261dc2eba47e0527acf3d/packages/next/src/server/image-optimizer.ts#L160).

@@ -1,4 +1,5 @@
 import { ErrorWithCode } from "@calcom/lib/errors";
+import { convertImageToPng } from "@calcom/lib/server/imageUtils";
 
 export const TEAM_LOGO_MAX_BYTES = 512 * 1024;
 
@@ -21,23 +22,29 @@ function detectMimeType(bytes: Buffer): LogoMimeType | null {
   return null;
 }
 
-export function parseTeamLogoDataUrl(dataUrl: string): string {
+// The stored row is always served as image/png by the avatar route, so every accepted format is re-encoded.
+// Re-encoding also drops metadata and any bytes appended after the image.
+export async function normalizeTeamLogo(dataUrl: string): Promise<string> {
   const match = DATA_URL.exec(dataUrl);
-  if (!match) throw ErrorWithCode.Factory.BadRequest("Logo must be a base64 encoded image");
+  if (!match) throw ErrorWithCode.Factory.BadRequest("team_logo_invalid_format");
 
   const base64 = match[1];
   // Checked before decoding so an oversized payload is never allocated.
   if (Math.floor((base64.length * 3) / 4) - 2 > TEAM_LOGO_MAX_BYTES) {
-    throw ErrorWithCode.Factory.BadRequest("Logo must be 512 KB or smaller");
+    throw ErrorWithCode.Factory.BadRequest("team_logo_too_large");
   }
 
   const bytes = Buffer.from(base64, "base64");
   if (bytes.length > TEAM_LOGO_MAX_BYTES) {
-    throw ErrorWithCode.Factory.BadRequest("Logo must be 512 KB or smaller");
+    throw ErrorWithCode.Factory.BadRequest("team_logo_too_large");
   }
 
-  const mimeType = detectMimeType(bytes);
-  if (!mimeType) throw ErrorWithCode.Factory.BadRequest("Logo must be a PNG, JPEG or WebP image");
+  if (!detectMimeType(bytes)) throw ErrorWithCode.Factory.BadRequest("team_logo_invalid_type");
 
-  return `data:${mimeType};base64,${base64}`;
+  try {
+    const png = await convertImageToPng(bytes);
+    return `data:image/png;base64,${png.toString("base64")}`;
+  } catch {
+    throw ErrorWithCode.Factory.BadRequest("team_logo_invalid_format");
+  }
 }

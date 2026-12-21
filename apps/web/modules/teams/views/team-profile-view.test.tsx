@@ -1,3 +1,4 @@
+import { showToast } from "@calcom/ui/components/toast";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DangerZone, TeamProfileForm } from "./team-profile-view";
@@ -5,6 +6,8 @@ import { DangerZone, TeamProfileForm } from "./team-profile-view";
 type UpdateOptions = { onSuccess: (savedTeam: { slug: string | null }) => Promise<void> | void };
 
 const updateMutate = vi.fn();
+const removeLogoMutate = vi.fn();
+let removeLogoOptions: { onError?: (e: { message: string }) => void } | undefined;
 const deleteMutate = vi.fn();
 let deleteError: { message: string } | null = null;
 let uploadOptions: { onSuccess: () => Promise<void> | void } | undefined;
@@ -45,6 +48,12 @@ vi.mock("@calcom/trpc/react", () => ({
             return { mutate: uploadMutate, isPending: false };
           },
         },
+        removeLogo: {
+          useMutation: (options: { onError?: (e: { message: string }) => void }) => {
+            removeLogoOptions = options;
+            return { mutate: removeLogoMutate, isPending: false };
+          },
+        },
         update: {
           useMutation: (options: UpdateOptions) => {
             updateOptions = options;
@@ -76,6 +85,8 @@ const team = {
 describe("TeamProfileForm", () => {
   beforeEach(() => {
     updateMutate.mockClear();
+    removeLogoMutate.mockClear();
+    vi.mocked(showToast).mockClear();
     uploadMutate.mockClear();
     updateError = null;
     deleteError = null;
@@ -146,7 +157,14 @@ describe("TeamProfileForm", () => {
       render(<TeamProfileForm team={{ ...team, logoUrl: "/api/avatar/abc.png" }} canEdit />);
       expect(screen.getByRole("img")).toHaveAttribute("src", "/api/avatar/abc.png");
       fireEvent.click(screen.getByRole("button", { name: "remove_logo" }));
-      expect(updateMutate).toHaveBeenCalledWith({ teamId: 5, logoUrl: null });
+      expect(removeLogoMutate).toHaveBeenCalledWith({ teamId: 5 });
+      expect(updateMutate).not.toHaveBeenCalled();
+    });
+
+    it("shows a translated toast when removal fails", () => {
+      render(<TeamProfileForm team={{ ...team, logoUrl: "/api/avatar/abc.png" }} canEdit />);
+      removeLogoOptions?.onError?.({ message: "forbidden_error" });
+      expect(showToast).toHaveBeenCalledWith("forbidden_error", "error");
     });
 
     it("does not send the logo through the profile save", () => {

@@ -5,6 +5,7 @@ import { moduleLoader as membershipRepositoryModuleLoader } from "@calcom/featur
 import { moduleLoader as teamEventHostSyncServiceModuleLoader } from "./TeamEventHostSyncService.module";
 import { moduleLoader as teamInviteNotifierModuleLoader } from "./TeamInviteNotifier.module";
 import { moduleLoader as teamInviteTokenRepositoryModuleLoader } from "./TeamInviteTokenRepository.module";
+import { moduleLoader as teamLogoRepositoryModuleLoader } from "./TeamLogoRepository.module";
 import { moduleLoader as teamRepositoryModuleLoader } from "./TeamRepository.module";
 import { TEAM_DI_TOKENS } from "./tokens";
 
@@ -17,6 +18,7 @@ const loadModule = bindModuleToClassOnToken({
   classs: TeamService,
   depsMap: {
     teamRepository: teamRepositoryModuleLoader,
+    teamLogoRepository: teamLogoRepositoryModuleLoader,
     membershipRepository: membershipRepositoryModuleLoader,
     userRepository: userRepositoryModuleLoader,
     inviteTokenRepository: teamInviteTokenRepositoryModuleLoader,

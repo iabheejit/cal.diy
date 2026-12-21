@@ -1,6 +1,8 @@
 export const TEAM_DI_TOKENS = {
   TEAM_REPOSITORY: Symbol("TeamRepository"),
   TEAM_REPOSITORY_MODULE: Symbol("TeamRepositoryModule"),
+  TEAM_LOGO_REPOSITORY: Symbol("TeamLogoRepository"),
+  TEAM_LOGO_REPOSITORY_MODULE: Symbol("TeamLogoRepositoryModule"),
   TEAM_INVITE_TOKEN_REPOSITORY: Symbol("TeamInviteTokenRepository"),
   TEAM_INVITE_TOKEN_REPOSITORY_MODULE: Symbol("TeamInviteTokenRepositoryModule"),
   TEAM_INVITE_NOTIFIER: Symbol("TeamInviteNotifier"),
