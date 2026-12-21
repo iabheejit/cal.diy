@@ -1,16 +1,13 @@
-import { v4 } from "uuid";
-
 import { updateTriggerForExistingBookings } from "@calcom/features/webhooks/lib/scheduleTrigger";
 import { validateUrlForSSRFSync } from "@calcom/lib/ssrfProtection";
 import { prisma } from "@calcom/prisma";
-import type { Webhook } from "@calcom/prisma/client";
-import type { Prisma } from "@calcom/prisma/client";
+import type { Prisma, Webhook } from "@calcom/prisma/client";
 import { EventTypeMetaDataSchema } from "@calcom/prisma/zod-utils";
 import type { TrpcSessionUser } from "@calcom/trpc/server/types";
-
 import { TRPCError } from "@trpc/server";
-
+import { v4 } from "uuid";
 import type { TCreateInputSchema } from "./create.schema";
+import { assertTeamWebhookPermission } from "./teamWebhookPermission";
 
 type CreateOptions = {
   ctx: {
@@ -21,6 +18,24 @@ type CreateOptions = {
 
 export const createHandler = async ({ ctx, input }: CreateOptions) => {
   const { user } = ctx;
+
+  if (input.teamId) {
+    await assertTeamWebhookPermission({
+      userId: user.id,
+      teamId: input.teamId,
+      permission: "webhook.create",
+    });
+
+    if (input.eventTypeId) {
+      const eventType = await prisma.eventType.findUnique({
+        where: { id: input.eventTypeId },
+        select: { teamId: true },
+      });
+      if (eventType?.teamId !== input.teamId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Event type does not belong to this team" });
+      }
+    }
+  }
 
   const validation = validateUrlForSSRFSync(input.subscriberUrl);
   if (!validation.isValid) {
