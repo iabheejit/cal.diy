@@ -15,6 +15,7 @@ import type { ReactElement } from "react";
 import { EventTypesWrapper } from "./EventTypesWrapper";
 
 const getCachedEventGroups: (
+  userId: number,
   headers: ReadonlyHeaders,
   cookies: ReadonlyRequestCookies,
   filters?: {
@@ -24,6 +25,7 @@ const getCachedEventGroups: (
   }
 ) => Promise<RouterOutputs["viewer"]["eventTypes"]["getUserEventGroups"]> = unstable_cache(
   async (
+    _userId: number,
     headers: ReadonlyHeaders,
     cookies: ReadonlyRequestCookies,
     filters?: {
@@ -39,7 +41,10 @@ const getCachedEventGroups: (
     return await eventTypesCaller.getUserEventGroups({ filters });
   },
   ["viewer.eventTypes.getUserEventGroups"],
-  { revalidate: 3600 } // seconds
+  // headers/cookies serialise to {} in the cache key, so the explicit userId argument is the only
+  // thing that keeps one user's groups from being served to another. The short TTL stops a freshly
+  // created or joined team from missing its tab for long.
+  { revalidate: 60 }
 );
 
 const Page = async ({ searchParams }: PageProps): Promise<ReactElement> => {
@@ -66,7 +71,7 @@ const Page = async ({ searchParams }: PageProps): Promise<ReactElement> => {
   }
 
   const filters = getTeamsFiltersFromQuery(_searchParams);
-  const userEventGroupsData = await getCachedEventGroups(_headers, _cookies, filters);
+  const userEventGroupsData = await getCachedEventGroups(session.user.id, _headers, _cookies, filters);
 
   return <EventTypesWrapper userEventGroupsData={userEventGroupsData} user={session.user} />;
 };
