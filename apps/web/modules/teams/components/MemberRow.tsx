@@ -9,6 +9,7 @@ import { Button } from "@calcom/ui/components/button";
 import { ConfirmationDialogContent } from "@calcom/ui/components/dialog";
 import { Select } from "@calcom/ui/components/form";
 import { useState } from "react";
+import { useRoleOptions, type RoleOption } from "../lib/useRoleOptions";
 import { TeamRoleBadge } from "./TeamRoleBadge";
 
 export type TeamMember = {
@@ -18,8 +19,6 @@ export type TeamMember = {
   role: MembershipRole;
   accepted: boolean;
 };
-
-type RoleOption = { label: string; value: MembershipRole };
 
 export function MemberRow({
   member,
@@ -40,11 +39,9 @@ export function MemberRow({
 }) {
   const { t } = useLocale();
   const [confirming, setConfirming] = useState<"remove" | "leave" | null>(null);
+  const isLeaving = confirming === "leave";
   const actions = getMemberActions({ actorRole, targetRole: member.role, isSelf });
-  const roleOptions: RoleOption[] = actions.assignableRoles.map((role) => ({
-    label: t(role.toLowerCase()),
-    value: role,
-  }));
+  const roleOptions = useRoleOptions(actions.assignableRoles);
 
   return (
     <li
@@ -89,16 +86,16 @@ export function MemberRow({
       <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
         <ConfirmationDialogContent
           variety="danger"
-          title={t(confirming === "leave" ? "leave_team" : "remove_member")}
-          confirmBtnText={t(confirming === "leave" ? "leave_team" : "remove_member")}
+          title={t(isLeaving ? "leave_team" : "remove_member")}
+          confirmBtnText={t(isLeaving ? "leave_team" : "remove_member")}
           isPending={isPending}
           onConfirm={(event) => {
             event.preventDefault();
-            if (confirming === "leave") onLeave();
+            if (isLeaving) onLeave();
             else onRemove();
             setConfirming(null);
           }}>
-          {t(confirming === "leave" ? "leave_team_confirmation" : "remove_member_confirmation", {
+          {t(isLeaving ? "leave_team_confirmation" : "remove_member_confirmation", {
             name: member.name || member.email,
           })}
         </ConfirmationDialogContent>

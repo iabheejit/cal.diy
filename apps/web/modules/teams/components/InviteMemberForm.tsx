@@ -9,16 +9,12 @@ import { Label, Select, TextField } from "@calcom/ui/components/form";
 import { showToast } from "@calcom/ui/components/toast";
 import type { FormEvent } from "react";
 import { useState } from "react";
-
-type RoleOption = { label: string; value: MembershipRole };
+import { useRoleOptions } from "../lib/useRoleOptions";
 
 export function InviteMemberForm({ teamId, actorRole }: { teamId: number; actorRole: MembershipRole }) {
   const { t } = useLocale();
   const utils = trpc.useUtils();
-  const roleOptions: RoleOption[] = getInvitableRoles(actorRole).map((role) => ({
-    label: t(role.toLowerCase()),
-    value: role,
-  }));
+  const roleOptions = useRoleOptions(getInvitableRoles(actorRole));
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MembershipRole>(MembershipRole.MEMBER);
 
