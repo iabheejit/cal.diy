@@ -85,3 +85,21 @@
 - No SMTP variables on Railway — invites cannot send. Postgres backup schedule exists, zero backups taken, restore untested.
 - **Auto-fixed** (merged at 27b9a11): `cad9f50` start.sh exits on failed `prisma migrate deploy`; `125ae99` `/api/health` liveness route + SMTP note in .env.example; `cb4f843` TeamService logs email/rollback failures and rethrows the original error (also closes Rajan item 3); `60ca46b` runbook `.claude/docs/runbooks/teams-railway-release.md`.
 - **Escalated**: (1) `fox-boot.sh` auto-pulls github.com/iabheejit/fox-os and rewrites hooks/settings each session with no review — owner decision (pin, vendor with FOX_AUTO_UPDATE=0, or accept). (2) Set SMTP on Railway. (3) Merge to `main` to deploy.
+
+### Security Audit — Milestone 1
+**Auditor**: Priya (Principal AppSec) | **Status**: FAIL → resolved for code, one owner decision open
+- **Critical (fixed in d4d0f51)**: TeamService guards checked membership only, so an org/sub-team OWNER/ADMIN could rename, delete or manage an org via `viewer.teams.*`. `requireRole`/`requirePendingInvite` now require `TeamRepository.findById` (plain teams only); regression test added.
+- **Critical (escalated, owner decision)**: `.claude/hooks/fox-boot.sh` clones/pulls github.com/iabheejit/fox-os and copies its hooks into `.claude/hooks/`, which run on every session event and Bash call. Options: pin a SHA, vendor with FOX_AUTO_UPDATE=0, or accept.
+- **Auto-fixed** (merged at 4ce2788): `32f21b1` rate limit on `inviteMember`; `6dcdb38` team-invite signup token bound to the invited email in selfHostedHandler (403 on mismatch). `ae705e4` superseded by M2 P4 (stricter https-only, 6-digit hex).
+- Open warnings: calcomSignupHandler has the same token/email gap; last-owner check-then-act race; no DB unique on Team.slug (schema change needs approval); plaintext invite tokens in query string; timeZone/weekStart/theme unvalidated; HTML escaping in invite email unverified.
+- Functional gap: new-user invite as ADMIN/OWNER becomes MEMBER on signup (token has no role).
+
+### CTO Consolidated — Milestone 1
+**Date**: 2026-12-21 | **Verdict**: COMPLETE with tracked debt
+- All five audits merged into `claude/kind-fermi-te1gkd`; 51 teams tests + 133 incl. auth signup pass.
+- Fixed: pending invitee `leave`, org/sub-team scope, invite rate limit, invite token bound to email, rollback no longer masks the email error, failure logging, fail-fast migrations, `/api/health`.
+- Rejected: removing `/api/trpc/teams` (Vikram P2, Rajan) — the tRPC client routes `viewer.teams.*` there.
+- Carry to M3: transactional last-owner check, calcomSignupHandler token/email binding, invite role on signup, repository/router tests.
+- Carry to M4 (needs owner approval): partial unique index on Team(slug) WHERE parentId IS NULL + P2002 mapping; re-add `findBySlug`.
+- Carry to M5: SMTP on Railway, first Postgres backup + restore test, async email, E2E.
+- **Owner decisions**: Fox OS auto-update hook (Priya/Sanjay); SMTP credentials; slug index schema change.
