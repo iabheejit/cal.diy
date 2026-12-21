@@ -272,3 +272,16 @@
 **Escalated**: None.
 **Minimum Before Production**: Acceptable for the current stage, provided the M5 items stay tracked (SMTP on Railway, first Postgres backup with a restore test, green CI before merge to `main`). Before real team owners rely on team event types: run the M3 smoke section in the runbook on the deployed build.
 
+
+### Architecture Audit — Milestone 3
+**Auditor**: Rajan | **Status**: REVIEW_NEEDED
+- Clean: `TeamPermissionService` via DI + repository; pure, tested `buildHostsWrite`; no schema change.
+- Gaps: role→permission mapping duplicated (`TeamPermissionService` vs `permissionUtils`); host defaults duplicated client/server (fixed by Arjun); `assignAllTeamMembers` does not add members who accept later (Host rows only written on save); duplicate host userIds hit P2002 and surface as "URL exists"; non-member host → bare FORBIDDEN; create returns UNAUTHORIZED for a MEMBER; `isOrgChildTeam` host-validation bypass on any row with `parentId`; UI drops existing `groupId`; N+1 in `TeamAccessUseCase`; dead `eventOwnerProcedure`; `getByViewer` still on the stub.
+- All recommendations taken into the M3 audit fix pass.
+
+### Independent Review — Milestone 3 (Opus, 3 lenses + adversarial verify)
+- 15 findings, 12 confirmed, 3 refuted.
+- Confirmed high: personal event can be moved into any team via `update.teamId`, enrolling that team's members as hosts (same as Priya #2).
+- Confirmed medium: private-team member list exposed on the public booker through the `getPublicEvent` stub; host/instant-meeting `scheduleId` ownership not checked.
+- Confirmed low: COLLECTIVE→ROUND_ROBIN switch leaves hosts fixed; editing hosts pins `scheduleId: null` hosts to their current default schedule; unlabelled host pickers; no zero-hosts warning; scheduling-type errors not localised and mislabelled as "URL exists"; personal-style URL prefix shown for team events; duplicated avatar alt text; invalid label/paragraph markup in the scheduling-type radio; inconsistent New button.
+- All taken into the M3 audit fix pass.
