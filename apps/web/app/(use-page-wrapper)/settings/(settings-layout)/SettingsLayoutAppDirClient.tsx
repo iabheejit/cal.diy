@@ -25,8 +25,7 @@ import { useSession } from "next-auth/react";
 import type { ComponentProps } from "react";
 import React, { useEffect, useMemo, useState } from "react";
 import Shell from "~/shell/Shell";
-
-const TEAMS_SETTINGS_HREF = "/settings/teams";
+import { buildTeamSettingsTabChildren, TEAMS_SETTINGS_HREF } from "~/teams/lib/buildTeamSettingsTabChildren";
 
 const getTabs = (
   orgBranding: {
@@ -366,12 +365,7 @@ const useTabs = ({
         );
         return { ...tab, children: filtered };
       } else if (tab.href === TEAMS_SETTINGS_HREF) {
-        const children: VerticalTabItemProps[] = (teamsList?.teams ?? []).map((team) => ({
-          name: team.name,
-          href: `${TEAMS_SETTINGS_HREF}/${team.id}/profile`,
-          skipTranslation: true,
-          trackingMetadata: { section: "teams", page: "team_profile" },
-        }));
+        const children = buildTeamSettingsTabChildren(teamsList?.teams);
         return { ...tab, children };
       } else if (tab.href === "/settings/developer") {
         const filtered = tab?.children?.filter(
