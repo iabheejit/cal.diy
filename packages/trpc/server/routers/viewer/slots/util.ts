@@ -370,6 +370,11 @@ export class AvailableSlotsService {
     if (isTeamEvent) {
       const team = await this.dependencies.teamRepo.findBySlug({ slug });
       if (!team) {
+        logger.warn({
+          message: "Slots: team event requested for unknown team slug",
+          teamSlug: slug,
+          eventTypeSlug,
+        });
         throw new TRPCError({ code: "NOT_FOUND" });
       }
       const teamEventType = await this.dependencies.eventTypeRepo.findFirstEventTypeId({
@@ -377,6 +382,12 @@ export class AvailableSlotsService {
         teamId: team.id,
       });
       if (!teamEventType) {
+        logger.warn({
+          message: "Slots: team event type not found",
+          teamSlug: slug,
+          eventTypeSlug,
+          teamId: team.id,
+        });
         throw new TRPCError({ code: "NOT_FOUND" });
       }
       return teamEventType.id;
