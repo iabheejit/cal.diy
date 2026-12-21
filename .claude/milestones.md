@@ -5,7 +5,7 @@
 | 1 | Teams backend (data, service, API) | COMPLETED | 2026-12-21 | 2026-12-21 | [plan](plans/milestone-1-teams-backend.md) | |
 | 2 | Team management UI | COMPLETED | 2026-12-21 | 2026-12-21 | [plan](plans/milestone-2-team-management-ui.md) | [audit](audit-trail.md#cto-consolidated--milestone-2) |
 | 3 | Team event types and host assignment | COMPLETED | 2026-12-21 | 2026-12-21 | [plan](plans/milestone-3-team-event-types.md) | [audit](audit-trail.md#cto-consolidated--milestone-3) |
-| 4 | Public team booking pages | PLANNED | 2026-12-21 | | [plan](plans/milestone-4-public-team-booking.md) | |
+| 4 | Public team booking pages | IN_PROGRESS | 2026-12-21 | | [plan](plans/milestone-4-public-team-booking.md) | |
 | 5 | Teams launch: invite polish, E2E, production deploy | PLANNED | 2026-12-21 | | [plan](plans/milestone-5-teams-launch.md) | |
 <!-- Status: PLANNED | IN_PROGRESS | COMPLETED | BLOCKED -->
 <!-- Plan links to .claude/plans/milestone-{N}-{slug}.md -->
