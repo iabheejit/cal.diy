@@ -76,16 +76,14 @@ describe("TeamsListing", () => {
     expect(declineMutate).toHaveBeenCalledWith({ teamId: 2 });
   });
 
-  it("shows the empty state and hides the invites section when there is nothing", () => {
+  it("shows both empty states when there is nothing", () => {
     render(<TeamsListing teams={[]} pendingInvites={[]} />);
     expect(screen.getByText("no_teams")).toBeInTheDocument();
-    expect(screen.queryByText("pending_invites")).not.toBeInTheDocument();
+    expect(screen.getByText("pending_invites")).toBeInTheDocument();
+    expect(screen.getByText("no_pending_invites")).toBeInTheDocument();
   });
 
-  // Gap against plan criterion 1 ("Both sections have empty states"). The view hides the
-  // Pending invites section instead. Unskip this when the section shows an empty state, and
-  // replace the hidden-section assertion above.
-  it.skip("shows an empty state under Pending invites when there are none", () => {
+  it("shows an empty state under Pending invites when there are none", () => {
     render(<TeamsListing teams={[team(1, "Acme", MembershipRole.OWNER, true)]} pendingInvites={[]} />);
     expect(screen.getByText("pending_invites")).toBeInTheDocument();
     expect(screen.getByText("no_pending_invites")).toBeInTheDocument();

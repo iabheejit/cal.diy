@@ -1,12 +1,17 @@
 import { MembershipRole } from "@calcom/prisma/enums";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import TeamMembersView from "./team-members-view";
 
 const VIEWER_ID = 1;
 
+const mocks = vi.hoisted(() => ({
+  leaveMutateAsync: vi.fn(),
+  changeRoleError: null as { message: string } | null,
+}));
+
 const teamData = {
-  role: MembershipRole.ADMIN,
+  role: MembershipRole.ADMIN as MembershipRole,
   team: { id: 7, name: "Acme" },
   members: [
     {
@@ -43,9 +48,18 @@ vi.mock("@calcom/trpc/react", () => ({
     viewer: {
       teams: {
         get: { useQuery: () => ({ data: teamData, isPending: false, error: null }) },
-        changeMemberRole: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
-        removeMember: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
-        leave: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+        changeMemberRole: {
+          useMutation: () => ({
+            mutate: vi.fn(),
+            isPending: false,
+            error: mocks.changeRoleError,
+            variables: { memberUserId: 2 },
+          }),
+        },
+        removeMember: { useMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }) },
+        leave: {
+          useMutation: () => ({ mutate: vi.fn(), mutateAsync: mocks.leaveMutateAsync, isPending: false }),
+        },
         cancelPendingSignup: {
           useMutation: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }),
         },
@@ -63,10 +77,27 @@ describe("TeamMembersView", () => {
     expect(ownRow.querySelector('[aria-label="remove_member"]')).toBeNull();
   });
 
-  // Gap against plan criterion 3 ("A last-owner error from the server is shown inline").
-  // The view currently routes these errors through showToast. Unskip when the error renders inline.
-  it.skip("shows a last-owner error inline on the members page instead of a toast", async () => {
+  it("shows a last-owner error inline inside the leave dialog and keeps it open", async () => {
+    teamData.role = MembershipRole.OWNER;
+    teamData.members[0].role = MembershipRole.OWNER;
+    mocks.leaveMutateAsync.mockRejectedValue(new Error("You are the last owner"));
     render(<TeamMembersView teamId={7} viewerId={VIEWER_ID} initialRole={MembershipRole.OWNER} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("last owner");
+
+    fireEvent.click(screen.getByRole("button", { name: "leave_team" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "leave_team" }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("You are the last owner"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows a role-change error persistently on the affected row", () => {
+    mocks.changeRoleError = { message: "Cannot demote the last owner" };
+    teamData.role = MembershipRole.OWNER;
+    render(<TeamMembersView teamId={7} viewerId={VIEWER_ID} initialRole={MembershipRole.OWNER} />);
+    expect(within(screen.getByTestId("member-row-2")).getByRole("alert")).toHaveTextContent(
+      "Cannot demote the last owner"
+    );
+    expect(within(screen.getByTestId(`member-row-${VIEWER_ID}`)).queryByRole("alert")).toBeNull();
+    mocks.changeRoleError = null;
   });
 });
