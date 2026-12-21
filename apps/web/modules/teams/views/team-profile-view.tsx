@@ -3,8 +3,9 @@
 import SettingsHeader from "@calcom/features/settings/appDir/SettingsHeader";
 import { hasAtLeastRole } from "@calcom/features/teams/lib/teamRoles";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
+import slugify from "@calcom/lib/slugify";
 import { MembershipRole } from "@calcom/prisma/enums";
-import type { RouterOutputs } from "@calcom/trpc/react";
+import type { RouterInputs, RouterOutputs } from "@calcom/trpc/react";
 import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
 import { TextAreaField, TextField } from "@calcom/ui/components/form";
@@ -48,6 +49,26 @@ export default function TeamProfileView({ teamId, initialRole }: Props) {
 
 const emptyToNull = (value: string) => (value.trim() ? value.trim() : null);
 
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+function getZodFieldErrors(data: unknown): Record<string, string[] | undefined> {
+  if (typeof data !== "object" || data === null || !("zodError" in data)) return {};
+  const { zodError } = data;
+  if (typeof zodError !== "object" || zodError === null || !("fieldErrors" in zodError)) return {};
+  const { fieldErrors } = zodError;
+  if (typeof fieldErrors !== "object" || fieldErrors === null) return {};
+  return fieldErrors as Record<string, string[] | undefined>;
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p className="text-error mt-1 text-sm" role="alert">
+      {message}
+    </p>
+  );
+}
+
 export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolean }) {
   const { t } = useLocale();
   const utils = trpc.useUtils();
@@ -70,17 +91,47 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
     },
   });
 
+  // Unchanged legacy values are not re-validated, since they are not sent and must not block an unrelated edit.
+  const isChanged = (value: string, stored: string | null) => emptyToNull(value) !== (stored ?? null);
+  const clientErrors = {
+    logoUrl:
+      isChanged(logoUrl, team.logoUrl) && logoUrl.trim() && !logoUrl.trim().startsWith("https://")
+        ? t("team_logo_url_https_error")
+        : undefined,
+    brandColor:
+      isChanged(brandColor, team.brandColor) && brandColor.trim() && !HEX_COLOR.test(brandColor.trim())
+        ? t("invalid_hex_color")
+        : undefined,
+    darkBrandColor:
+      isChanged(darkBrandColor, team.darkBrandColor) &&
+      darkBrandColor.trim() &&
+      !HEX_COLOR.test(darkBrandColor.trim())
+        ? t("invalid_hex_color")
+        : undefined,
+  };
+  const hasClientErrors = Object.values(clientErrors).some(Boolean);
+  const slugIsEmpty = !slug.trim();
+
+  // The server strips Zod messages to "Invalid input" and keeps the detail in zodError.
+  const fieldErrors = getZodFieldErrors(update.error?.data);
+  const serverError = (field: string) => fieldErrors[field]?.[0];
+  const hasServerFieldErrors = Object.values(fieldErrors).some((messages) => messages?.length);
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    update.mutate({
-      teamId: team.id,
-      name: name.trim(),
-      slug: slug.trim() || undefined,
-      bio: emptyToNull(bio),
-      logoUrl: emptyToNull(logoUrl),
-      brandColor: emptyToNull(brandColor),
-      darkBrandColor: emptyToNull(darkBrandColor),
-    });
+    if (hasClientErrors || slugIsEmpty || !name.trim()) return;
+
+    // Only changed fields are sent so a legacy stored value that no longer validates cannot block an unrelated edit.
+    const payload: RouterInputs["viewer"]["teams"]["update"] = { teamId: team.id };
+    if (name.trim() !== team.name) payload.name = name.trim();
+    if (slug.trim() !== (team.slug ?? "")) payload.slug = slug.trim();
+    if (emptyToNull(bio) !== (team.bio ?? null)) payload.bio = emptyToNull(bio);
+    if (emptyToNull(logoUrl) !== (team.logoUrl ?? null)) payload.logoUrl = emptyToNull(logoUrl);
+    if (emptyToNull(brandColor) !== (team.brandColor ?? null)) payload.brandColor = emptyToNull(brandColor);
+    if (emptyToNull(darkBrandColor) !== (team.darkBrandColor ?? null)) {
+      payload.darkBrandColor = emptyToNull(darkBrandColor);
+    }
+    update.mutate(payload);
   };
 
   return (
@@ -95,14 +146,16 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
+      <FieldError message={serverError("name")} />
       <TextField
         label={t("team_url")}
         name="slug"
         maxLength={100}
         disabled={!canEdit}
         value={slug}
-        onChange={(e) => setSlug(e.target.value)}
+        onChange={(e) => setSlug(slugify(e.target.value, true))}
       />
+      <FieldError message={slugIsEmpty && canEdit ? t("team_url_required") : serverError("slug")} />
       <TextAreaField
         label={t("team_bio")}
         name="bio"
@@ -111,6 +164,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
         value={bio}
         onChange={(e) => setBio(e.target.value)}
       />
+      <FieldError message={serverError("bio")} />
       <TextField
         label={t("team_logo_url")}
         name="logoUrl"
@@ -120,32 +174,42 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
         value={logoUrl}
         onChange={(e) => setLogoUrl(e.target.value)}
       />
+      <FieldError message={clientErrors.logoUrl ?? serverError("logoUrl")} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label={t("brand_color")}
-          name="brandColor"
-          placeholder="#292929"
-          disabled={!canEdit}
-          value={brandColor}
-          onChange={(e) => setBrandColor(e.target.value)}
-        />
-        <TextField
-          label={t("dark_brand_color")}
-          name="darkBrandColor"
-          placeholder="#fafafa"
-          disabled={!canEdit}
-          value={darkBrandColor}
-          onChange={(e) => setDarkBrandColor(e.target.value)}
-        />
+        <div>
+          <TextField
+            label={t("brand_color")}
+            name="brandColor"
+            placeholder="#292929"
+            disabled={!canEdit}
+            value={brandColor}
+            onChange={(e) => setBrandColor(e.target.value)}
+          />
+          <FieldError message={clientErrors.brandColor ?? serverError("brandColor")} />
+        </div>
+        <div>
+          <TextField
+            label={t("dark_brand_color")}
+            name="darkBrandColor"
+            placeholder="#fafafa"
+            disabled={!canEdit}
+            value={darkBrandColor}
+            onChange={(e) => setDarkBrandColor(e.target.value)}
+          />
+          <FieldError message={clientErrors.darkBrandColor ?? serverError("darkBrandColor")} />
+        </div>
       </div>
-      {update.error && (
+      {update.error && !hasServerFieldErrors && (
         <p className="text-error text-sm" role="alert">
           {update.error.message}
         </p>
       )}
       {canEdit && (
         <div className="flex justify-end">
-          <Button type="submit" loading={update.isPending} disabled={!name.trim()}>
+          <Button
+            type="submit"
+            loading={update.isPending}
+            disabled={!name.trim() || slugIsEmpty || hasClientErrors}>
             {t("update")}
           </Button>
         </div>
@@ -175,7 +239,6 @@ function DangerZone({ team }: { team: Team }) {
       <DeleteTeamDialog
         teamName={team.name}
         isPending={deleteTeam.isPending}
-        error={deleteTeam.error?.message}
         onConfirm={() => deleteTeam.mutate({ teamId: team.id })}
       />
     </div>
