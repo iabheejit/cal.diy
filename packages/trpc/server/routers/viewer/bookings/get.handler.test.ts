@@ -1,11 +1,17 @@
 import getAllUserBookings from "@calcom/features/bookings/lib/getAllUserBookings";
+import { getTeamPermissionService } from "@calcom/features/teams/di/TeamPermissionService.container";
+import type { TeamPermissionService } from "@calcom/features/teams/services/TeamPermissionService";
 import type { DB } from "@calcom/kysely";
 import type { PrismaClient } from "@calcom/prisma";
+import { MembershipRole } from "@calcom/prisma/enums";
 import type { Kysely } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getBookings, getHandler } from "./get.handler";
 
 vi.mock("@calcom/features/bookings/lib/getAllUserBookings");
+vi.mock("@calcom/features/teams/di/TeamPermissionService.container", () => ({
+  getTeamPermissionService: vi.fn(),
+}));
 vi.mock("@calcom/kysely", () => ({
   default: {
     selectFrom: vi.fn(),
@@ -94,7 +100,7 @@ describe("getHandler", () => {
   });
 });
 
-describe("getBookings - stub PermissionCheckService behavior", () => {
+describe("getBookings - team permission scoping", () => {
   const mockUser = {
     id: 1,
     email: "user@example.com",
@@ -151,15 +157,79 @@ describe("getBookings - stub PermissionCheckService behavior", () => {
 
   let mockKysely: ReturnType<typeof createMockKysely>;
 
+  const getTeamIdsWithPermission = vi.fn();
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockKysely = createMockKysely();
+    getTeamIdsWithPermission.mockResolvedValue([]);
+    vi.mocked(getTeamPermissionService).mockReturnValue({
+      getTeamIdsWithPermission,
+    } as unknown as TeamPermissionService);
+  });
+
+  it("asks the team permission service for booking.read restricted to ADMIN and OWNER, without an orgId", async () => {
+    mockPrisma.user.findMany = vi.fn().mockResolvedValue([]);
+    mockPrisma.booking.groupBy = vi.fn().mockResolvedValue([]);
+
+    await getBookings({
+      user: mockUser,
+      prisma: mockPrisma,
+      kysely: mockKysely as unknown as Kysely<DB>,
+      bookingListingByStatus: ["upcoming"],
+      filters: {},
+      take: 10,
+      skip: 0,
+    });
+
+    expect(getTeamIdsWithPermission).toHaveBeenCalledWith({
+      userId: 1,
+      permission: "booking.read",
+      fallbackRoles: [MembershipRole.ADMIN, MembershipRole.OWNER],
+    });
+  });
+
+  const mockUsers = () => {
+    mockPrisma.user.findMany = vi.fn((args: { where?: { teams?: unknown; id?: { in?: number[] } } }) => {
+      if (args?.where?.teams)
+        return Promise.resolve([{ id: 5 }]) as ReturnType<typeof mockPrisma.user.findMany>;
+      const ids = args?.where?.id?.in ?? [];
+      return Promise.resolve(ids.map((id) => ({ id, email: `u${id}@example.com` }))) as ReturnType<
+        typeof mockPrisma.user.findMany
+      >;
+    });
+    mockPrisma.booking.groupBy = vi.fn().mockResolvedValue([]);
+  };
+
+  const run = (userIds: number[]) =>
+    getBookings({
+      user: mockUser,
+      prisma: mockPrisma,
+      kysely: mockKysely as unknown as Kysely<DB>,
+      bookingListingByStatus: ["upcoming"],
+      filters: { userIds },
+      take: 10,
+      skip: 0,
+    });
+
+  it("allows a userIds filter for a member of a team the caller administers", async () => {
+    getTeamIdsWithPermission.mockResolvedValue([10]);
+    mockUsers();
+    await expect(run([5])).resolves.not.toThrow();
+  });
+
+  it("rejects a userIds filter for a user outside the teams the caller administers", async () => {
+    getTeamIdsWithPermission.mockResolvedValue([10]);
+    mockUsers();
+    await expect(run([6])).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("should allow access when filtering by own userId", async () => {
     mockPrisma.user.findMany = vi.fn((args: { where?: { id?: { in?: number[] } } }) => {
       if (args?.where?.id?.in?.includes(1)) {
-        return Promise.resolve([{ id: 1, email: "user@example.com" }]) as ReturnType<typeof mockPrisma.user.findMany>;
+        return Promise.resolve([{ id: 1, email: "user@example.com" }]) as ReturnType<
+          typeof mockPrisma.user.findMany
+        >;
       }
       return Promise.resolve([]) as ReturnType<typeof mockPrisma.user.findMany>;
     });
@@ -219,7 +289,9 @@ describe("getBookings - stub PermissionCheckService behavior", () => {
       skip: 0,
     });
 
-    expect((mockKysely as unknown as { executeQuery: ReturnType<typeof vi.fn> }).executeQuery).toHaveBeenCalled();
+    expect(
+      (mockKysely as unknown as { executeQuery: ReturnType<typeof vi.fn> }).executeQuery
+    ).toHaveBeenCalled();
   });
 
   it("should NOT fetch user IDs when no userIds filter is provided", async () => {
