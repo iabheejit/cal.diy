@@ -65,7 +65,7 @@ function setup() {
       const m = find(teamId, userId);
       return m ? { id: userId, ...m, customRoleId: null, createdAt: null, updatedAt: null } : null;
     }),
-    findMembershipsWithUserByTeamId: vi.fn(async ({ teamId }: { teamId: number }) =>
+    findByTeamIdIncludeUser: vi.fn(async ({ teamId }: { teamId: number }) =>
       memberships
         .filter((m) => m.teamId === teamId)
         .map((m) => ({
@@ -77,7 +77,6 @@ function setup() {
             username: `user${m.userId}`,
             email: `user${m.userId}@example.com`,
             avatarUrl: null,
-            timeZone: "UTC",
           },
         }))
     ),
@@ -168,6 +167,7 @@ function setup() {
     tokens,
     find,
     teamRepository,
+    membershipRepository,
     inviteNotifier,
   };
 }
@@ -225,12 +225,34 @@ describe("TeamService", () => {
     });
   });
 
+  describe("getViewerRole", () => {
+    it("returns the role without loading members or the invite list", async () => {
+      await expect(ctx.service.getViewerRole({ teamId: TEAM_ID, userId: ADMIN })).resolves.toBe(
+        MembershipRole.ADMIN
+      );
+      expect(ctx.membershipRepository.findByTeamIdIncludeUser).not.toHaveBeenCalled();
+    });
+
+    it("hides the team from non-members", async () => {
+      await expect(ctx.service.getViewerRole({ teamId: TEAM_ID, userId: OUTSIDER })).rejects.toThrow(
+        /not found/
+      );
+    });
+
+    it("loads the team once when reading it for a member", async () => {
+      await ctx.service.getForMember({ teamId: TEAM_ID, userId: MEMBER });
+      expect(ctx.teamRepository.findById).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("listForUser", () => {
     it("splits accepted teams from pending invites", async () => {
       ctx.memberships.push({ teamId: 20, userId: MEMBER, role: MembershipRole.ADMIN, accepted: false });
       const { teams, pendingInvites } = await ctx.service.listForUser({ userId: MEMBER });
       expect(teams.map((t) => t.id)).toEqual([TEAM_ID]);
-      expect(pendingInvites).toEqual([expect.objectContaining({ id: 20, role: MembershipRole.ADMIN })]);
+      expect(pendingInvites).toEqual([
+        { id: 20, name: "Acme", slug: "acme", logoUrl: null, role: MembershipRole.ADMIN },
+      ]);
     });
 
     it("walks an existing user from invite to accepted member", async () => {
