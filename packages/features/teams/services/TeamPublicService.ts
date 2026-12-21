@@ -73,12 +73,12 @@ export class TeamPublicService {
   }
 
   // Reserved paths return before any query so they never touch the database.
-  private async findPublicTeamBySlug(slug: string): Promise<PublicTeamDto | null> {
+  private async findPublicTeamBySlug(slug: string): Promise<(PublicTeamDto & { slug: string }) | null> {
     const normalizedSlug = slug.toLowerCase();
     if (isReservedTeamSlug(normalizedSlug)) return null;
 
     const team = await this.deps.teamRepository.findBySlug({ slug: normalizedSlug });
     if (!team || !team.slug) return null;
-    return team;
+    return { ...team, slug: team.slug };
   }
 }
