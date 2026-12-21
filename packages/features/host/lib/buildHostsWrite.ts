@@ -1,7 +1,7 @@
 import { SchedulingType } from "@calcom/prisma/enums";
 
-const DEFAULT_HOST_PRIORITY = 2;
-const DEFAULT_HOST_WEIGHT = 100;
+export const DEFAULT_HOST_PRIORITY = 2;
+export const DEFAULT_HOST_WEIGHT = 100;
 
 export type HostLocationInput = {
   type: string;
@@ -153,10 +153,10 @@ export function buildHostsWrite({
   const oldHostsSet = new Set(oldHosts.map((oldHost) => oldHost.userId));
   const newHostsSet = new Set(hosts.map((host) => host.userId));
 
-  const existingHosts = hosts.filter((host) => oldHostsSet.has(host.userId));
-  const newHosts = hosts.filter((host) => !oldHostsSet.has(host.userId));
+  const hostsToUpdate = hosts.filter((host) => oldHostsSet.has(host.userId));
+  const hostsToCreate = hosts.filter((host) => !oldHostsSet.has(host.userId));
   const removedHosts = oldHosts.filter((oldHost) => !newHostsSet.has(oldHost.userId));
-  const hostLocationDeletions = existingHosts
+  const hostLocationDeletions = hostsToUpdate
     .filter((host) => host.location === null)
     .map((host) => ({ userId: host.userId, eventTypeId }));
 
@@ -164,7 +164,7 @@ export function buildHostsWrite({
     deleteMany: {
       OR: removedHosts.map((host) => ({ userId: host.userId, eventTypeId })),
     },
-    create: newHosts.map((host) => {
+    create: hostsToCreate.map((host) => {
       const hostData: HostCreateData = {
         userId: host.userId,
         isFixed: isCollective || host.isFixed || false,
@@ -178,7 +178,7 @@ export function buildHostsWrite({
       }
       return hostData;
     }),
-    update: existingHosts.map((host) => {
+    update: hostsToUpdate.map((host) => {
       const updateData: HostUpdateData = {
         isFixed: isCollective || host.isFixed,
         priority: host.priority ?? DEFAULT_HOST_PRIORITY,
