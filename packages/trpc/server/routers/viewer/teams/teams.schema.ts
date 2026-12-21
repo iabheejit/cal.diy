@@ -10,17 +10,26 @@ const httpsUrl = z
   .url()
   .refine((value) => value.startsWith("https://"), "Logo URL must start with https://");
 
+// The team name is interpolated into invite emails, where ServerTrans parses a few HTML tags,
+// so a name with markup would change the text of an email sent from our own sender.
+const teamName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .refine((value) => !/[<>]/.test(value), "Team name can't contain < or >");
+
 export const ZTeamIdInputSchema = z.object({ teamId });
 
 export const ZCreateTeamInputSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: teamName,
   slug: z.string().trim().min(1).max(100).optional(),
   bio: z.string().max(1000).optional(),
 });
 
 export const ZUpdateTeamInputSchema = z.object({
   teamId,
-  name: z.string().trim().min(1).max(100).optional(),
+  name: teamName.optional(),
   slug: z.string().trim().min(1).max(100).optional(),
   bio: z.string().max(1000).nullable().optional(),
   logoUrl: httpsUrl.nullable().optional(),

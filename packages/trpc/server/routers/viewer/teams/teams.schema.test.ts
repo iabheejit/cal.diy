@@ -15,6 +15,12 @@ describe("teams schemas", () => {
     expect(ZCreateTeamInputSchema.safeParse({ name: "Acme" }).success).toBe(true);
   });
 
+  it("rejects markup characters in the team name, on create and update", () => {
+    expect(ZCreateTeamInputSchema.safeParse({ name: "<b>Support</b>" }).success).toBe(false);
+    expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, name: "Acme <i>" }).success).toBe(false);
+    expect(ZUpdateTeamInputSchema.safeParse({ teamId: 1, name: "Acme & Co" }).success).toBe(true);
+  });
+
   it("rejects a malformed invite email and defaults the role to MEMBER", () => {
     expect(ZInviteMemberInputSchema.safeParse({ teamId: 1, email: "not-an-email" }).success).toBe(false);
     const parsed = ZInviteMemberInputSchema.parse({ teamId: 1, email: "a@example.com" });
