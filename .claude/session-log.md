@@ -34,3 +34,8 @@
 - Close checks: 116 tests pass (0 skipped), apps/web tsc 0 errors, Biome 0 errors.
 - Owner decisions and M3–M5 carries listed in the M2 CTO Consolidated.
 **Resume**: <!-- RESUME: owner decisions pending; next is /mr-fox-plan-review for M3 (team event types) -->
+
+## 2026-12-21 | Milestone 3 | Build + audits merged, final fix round running
+- M3 built (permissions, host persistence, create UI, Assignment tab); 5 audits + independent review merged; m3fix round merged; per-user cache keys fixed (6282c85).
+- Final fix workflow (schedule-id bypass, wiring tests, accept-invite, client error helper) running on m3final/* branches.
+**Resume**: <!-- RESUME: merge m3final/* branches, add reported i18n keys, run trpc build + web tsc + tests + Biome, write M3 CTO Consolidated, close M3 (v3.0.0) -->
