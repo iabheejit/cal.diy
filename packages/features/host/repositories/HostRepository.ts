@@ -1,20 +1,9 @@
 import type { PrismaClient } from "@calcom/prisma";
-import { AppCategories, SchedulingType } from "@calcom/prisma/enums";
+import { AppCategories } from "@calcom/prisma/enums";
 import { safeCredentialSelect } from "@calcom/prisma/selects/credential";
 
 export class HostRepository {
   constructor(private prismaClient: PrismaClient) {}
-
-  async findAssignAllEventTypesByTeamId({ teamId }: { teamId: number }) {
-    return await this.prismaClient.eventType.findMany({
-      where: {
-        teamId,
-        assignAllTeamMembers: true,
-        schedulingType: { in: [SchedulingType.ROUND_ROBIN, SchedulingType.COLLECTIVE] },
-      },
-      select: { id: true, schedulingType: true },
-    });
-  }
 
   async createManyIgnoringExisting(
     hosts: { userId: number; eventTypeId: number; isFixed: boolean; priority: number; weight: number }[]

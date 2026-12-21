@@ -1,5 +1,6 @@
-import type { PrismaClient } from "@calcom/prisma/client";
-import { MembershipRole } from "@calcom/prisma/enums";
+import { ErrorWithCode } from "@calcom/lib/errors";
+import { Prisma, type PrismaClient } from "@calcom/prisma/client";
+import { MembershipRole, SchedulingType } from "@calcom/prisma/enums";
 
 const teamSelect = {
   id: true,
@@ -35,6 +36,49 @@ export type TeamDto = {
   createdAt: Date;
 };
 
+const publicTeamSelect = {
+  id: true,
+  slug: true,
+  name: true,
+  bio: true,
+  logoUrl: true,
+  isPrivate: true,
+  hideBookATeamMember: true,
+  theme: true,
+  brandColor: true,
+  darkBrandColor: true,
+} as const;
+
+export type PublicTeamDto = {
+  id: number;
+  slug: string | null;
+  name: string;
+  bio: string | null;
+  logoUrl: string | null;
+  isPrivate: boolean;
+  hideBookATeamMember: boolean;
+  theme: string | null;
+  brandColor: string | null;
+  darkBrandColor: string | null;
+};
+
+export type PublicTeamEventTypeDto = {
+  id: number;
+  slug: string;
+  title: string;
+  description: string | null;
+  length: number;
+  schedulingType: SchedulingType | null;
+};
+
+// The index only ever rejects a second root team with the same slug, so a P2002 here always means "taken".
+function mapSlugConflict(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    throw ErrorWithCode.Factory.BadRequest("slug_taken");
+  }
+  throw error;
+}
+
 export type TeamUpdateInput = Partial<
   Pick<
     TeamDto,
@@ -60,6 +104,25 @@ export class TeamRepository {
     return this.prismaClient.team.findFirst({
       where: { id, isOrganization: false, parentId: null },
       select: teamSelect,
+    });
+  }
+
+  async findBySlug({ slug }: { slug: string }): Promise<PublicTeamDto | null> {
+    return this.prismaClient.team.findFirst({
+      where: { slug, parentId: null, isOrganization: false },
+      select: publicTeamSelect,
+    });
+  }
+
+  async findPublicEventTypesByTeamId({ teamId }: { teamId: number }): Promise<PublicTeamEventTypeDto[]> {
+    return this.prismaClient.eventType.findMany({
+      where: {
+        teamId,
+        hidden: false,
+        OR: [{ schedulingType: null }, { schedulingType: { not: SchedulingType.MANAGED } }],
+      },
+      select: { id: true, slug: true, title: true, description: true, length: true, schedulingType: true },
+      orderBy: [{ position: "desc" }, { id: "asc" }],
     });
   }
 
@@ -99,25 +162,33 @@ export class TeamRepository {
     bio?: string | null;
     ownerId: number;
   }): Promise<TeamDto> {
-    return this.prismaClient.team.create({
-      data: {
-        name,
-        slug,
-        bio: bio ?? null,
-        members: {
-          create: { userId: ownerId, role: MembershipRole.OWNER, accepted: true },
+    try {
+      return await this.prismaClient.team.create({
+        data: {
+          name,
+          slug,
+          bio: bio ?? null,
+          members: {
+            create: { userId: ownerId, role: MembershipRole.OWNER, accepted: true },
+          },
         },
-      },
-      select: teamSelect,
-    });
+        select: teamSelect,
+      });
+    } catch (error) {
+      return mapSlugConflict(error);
+    }
   }
 
   async update({ id, data }: { id: number; data: TeamUpdateInput }): Promise<TeamDto> {
-    return this.prismaClient.team.update({
-      where: { id },
-      data,
-      select: teamSelect,
-    });
+    try {
+      return await this.prismaClient.team.update({
+        where: { id },
+        data,
+        select: teamSelect,
+      });
+    } catch (error) {
+      return mapSlugConflict(error);
+    }
   }
 
   async delete({ id }: { id: number }): Promise<void> {

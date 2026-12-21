@@ -11,7 +11,7 @@ import { eventTypeSelect } from "@calcom/lib/server/eventTypeSelect";
 import type { PrismaClient } from "@calcom/prisma";
 import { availabilityUserSelect, userSelect as userSelectWithSelectedCalendars } from "@calcom/prisma";
 import type { Prisma, EventType as PrismaEventType } from "@calcom/prisma/client";
-import { MembershipRole } from "@calcom/prisma/enums";
+import { MembershipRole, SchedulingType } from "@calcom/prisma/enums";
 import { credentialForCalendarServiceSelect } from "@calcom/prisma/selects/credential";
 import { EventTypeMetaDataSchema, rrSegmentQueryValueSchema } from "@calcom/prisma/zod-utils";
 import type { Ensure } from "@calcom/types/utils";
@@ -1095,6 +1095,17 @@ export class EventTypeRepository implements IEventTypesRepository {
       where: {
         id,
       },
+    });
+  }
+
+  async findAssignAllEventTypesByTeamId({ teamId }: { teamId: number }) {
+    return await this.prismaClient.eventType.findMany({
+      where: {
+        teamId,
+        assignAllTeamMembers: true,
+        schedulingType: { in: [SchedulingType.ROUND_ROBIN, SchedulingType.COLLECTIVE] },
+      },
+      select: { id: true, schedulingType: true },
     });
   }
 

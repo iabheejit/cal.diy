@@ -203,6 +203,33 @@ describe("TeamService", () => {
     });
   });
 
+  describe("reserved slugs", () => {
+    it.each(["team", "TEAM", "Apps", "event-types"])("rejects %s on create", async (slug) => {
+      await expect(ctx.service.create({ userId: OUTSIDER, name: "Anything", slug })).rejects.toThrow(
+        "team_slug_reserved"
+      );
+      expect(ctx.teamRepository.createWithOwner).not.toHaveBeenCalled();
+    });
+
+    it("rejects a reserved name-derived slug on create", async () => {
+      await expect(ctx.service.create({ userId: OUTSIDER, name: "  Settings " })).rejects.toThrow(
+        "team_slug_reserved"
+      );
+    });
+
+    it.each(["API", "Booking", "login"])("rejects renaming to %s case-insensitively", async (slug) => {
+      await expect(ctx.service.update({ teamId: TEAM_ID, userId: ADMIN, data: { slug } })).rejects.toThrow(
+        "team_slug_reserved"
+      );
+      expect(ctx.teamRepository.update).not.toHaveBeenCalled();
+    });
+
+    it("still allows a non-reserved rename", async () => {
+      await ctx.service.update({ teamId: TEAM_ID, userId: ADMIN, data: { slug: "My-Crew" } });
+      expect(ctx.teamRepository.update).toHaveBeenCalledWith({ id: TEAM_ID, data: { slug: "my-crew" } });
+    });
+  });
+
   describe("access control", () => {
     it("hides the team from non-members", async () => {
       await expect(ctx.service.getForMember({ teamId: TEAM_ID, userId: OUTSIDER })).rejects.toThrow(

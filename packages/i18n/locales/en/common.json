@@ -4785,5 +4785,7 @@
   "host_not_team_member": "One of the selected hosts is not an accepted member of this team.",
   "no_hosts_assigned_event_not_bookable": "No hosts are assigned, so this event type cannot be booked yet. Add at least one host or assign all team members.",
   "no_team_members_to_assign": "This team has no members to assign yet.",
+  "team_slug_reserved": "This team URL is reserved. Choose a different one.",
+  "slug_taken": "This team URL is already taken. Choose a different one.",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }

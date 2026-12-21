@@ -9,6 +9,8 @@ export const TEAM_DI_TOKENS = {
   TEAM_EVENT_HOST_SYNC_SERVICE_MODULE: Symbol("TeamEventHostSyncServiceModule"),
   TEAM_SERVICE: Symbol("TeamService"),
   TEAM_SERVICE_MODULE: Symbol("TeamServiceModule"),
+  TEAM_PUBLIC_SERVICE: Symbol("TeamPublicService"),
+  TEAM_PUBLIC_SERVICE_MODULE: Symbol("TeamPublicServiceModule"),
   TEAM_PERMISSION_SERVICE: Symbol("TeamPermissionService"),
   TEAM_PERMISSION_SERVICE_MODULE: Symbol("TeamPermissionServiceModule"),
 };
