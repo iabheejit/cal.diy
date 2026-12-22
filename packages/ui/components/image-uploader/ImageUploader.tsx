@@ -26,6 +26,9 @@ type ImageUploaderProps = {
   uploadInstruction?: string;
   disabled?: boolean;
   testId?: string;
+  // Defaults to any image so existing uploaders are unchanged.
+  allowedMimeTypes?: readonly string[];
+  rejectedTypeMessage?: string;
 };
 
 // This is separate to prevent loading the component until file upload
@@ -80,6 +83,8 @@ export default function ImageUploader({
   disabled = false,
   testId,
   buttonSize,
+  allowedMimeTypes,
+  rejectedTypeMessage,
 }: ImageUploaderProps) {
   const { t } = useLocale();
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
@@ -96,7 +101,10 @@ export default function ImageUploader({
     const limit = 5 * 1000000; // max limit 5mb
     const file = e.target.files[0];
 
-    if (file.size > limit) {
+    // accept= is only a hint: drag-and-drop and the "all files" filter bypass it.
+    if (allowedMimeTypes && !allowedMimeTypes.includes(file.type)) {
+      showToast(rejectedTypeMessage ?? t("image_type_not_allowed"), "error");
+    } else if (file.size > limit) {
       showToast(t("image_size_limit_exceed"), "error");
     } else {
       setFile(file);
@@ -163,7 +171,7 @@ export default function ImageUploader({
                 name={id}
                 placeholder={t("upload_image")}
                 className="text-default pointer-events-none absolute mt-4 opacity-0 "
-                accept="image/*"
+                accept={allowedMimeTypes ? allowedMimeTypes.join(",") : "image/*"}
               />
               {t("choose_a_file")}
             </label>

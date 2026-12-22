@@ -1,6 +1,6 @@
 import { showToast } from "@calcom/ui/components/toast";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DangerZone, TeamProfileForm } from "./team-profile-view";
 
 type UpdateOptions = { onSuccess: (savedTeam: { slug: string | null }) => Promise<void> | void };
@@ -87,7 +87,7 @@ describe("TeamProfileForm", () => {
     updateMutate.mockClear();
     removeLogoMutate.mockClear();
     vi.mocked(showToast).mockClear();
-    uploadMutate.mockClear();
+    uploadMutate.mockReset();
     updateError = null;
     deleteError = null;
     deleteMutate.mockClear();
@@ -145,7 +145,99 @@ describe("TeamProfileForm", () => {
       fireEvent.click(screen.getByTestId("open-upload-team-logo-dialog"));
       const fileInput = document.querySelector('input[type="file"]');
       expect(fileInput).toBeInTheDocument();
-      expect(fileInput).toHaveAttribute("accept", "image/*");
+      expect(fileInput).toHaveAttribute("accept", "image/png,image/jpeg,image/webp");
+    });
+
+    function chooseFile(file: File) {
+      fireEvent.click(screen.getByTestId("open-upload-team-logo-dialog"));
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+      // fireEvent.input with files bypasses the accept attribute, like drag-and-drop or "all files" does.
+      fireEvent.input(input, { target: { files: [file] } });
+    }
+
+    // The file is only ever read once it passes the type check, so a read is what opens the cropper.
+    let readAsDataURL: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      readAsDataURL = vi.spyOn(FileReader.prototype, "readAsDataURL");
+    });
+    afterEach(() => {
+      readAsDataURL.mockRestore();
+    });
+
+    it("refuses an SVG with a translated error, never reads it and sends nothing", async () => {
+      render(<TeamProfileForm team={team} canEdit />);
+      chooseFile(new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }));
+      expect(showToast).toHaveBeenCalledWith("team_logo_invalid_type", "error");
+      expect(readAsDataURL).not.toHaveBeenCalled();
+      expect(document.querySelector(".crop-container")).not.toBeInTheDocument();
+      expect(uploadMutate).not.toHaveBeenCalled();
+    });
+
+    it("accepts a PNG and opens the cropper without an error", async () => {
+      render(<TeamProfileForm team={team} canEdit />);
+      chooseFile(new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" }));
+      await waitFor(() => expect(document.querySelector(".crop-container")).toBeInTheDocument());
+      expect(readAsDataURL).toHaveBeenCalledTimes(1);
+      expect(showToast).not.toHaveBeenCalled();
+    });
+
+    describe("saving a cropped logo", () => {
+      const OriginalImage = globalThis.Image;
+
+      beforeEach(() => {
+        class LoadingImage {
+          naturalWidth = 100;
+          naturalHeight = 100;
+          private listeners: Record<string, (() => void)[]> = {};
+          addEventListener(type: string, listener: () => void) {
+            (this.listeners[type] ??= []).push(listener);
+          }
+          setAttribute() {}
+          set src(_value: string) {
+            queueMicrotask(() => this.listeners.load?.forEach((listener) => listener()));
+          }
+        }
+        globalThis.Image = LoadingImage as unknown as typeof Image;
+        // jsdom has no layout; the cropper only reports a crop area once it can measure the image and its frame.
+        vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 160,
+          bottom: 160,
+          width: 160,
+          height: 160,
+          toJSON: () => ({}),
+        });
+        vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(100);
+        vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(100);
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+          drawImage: vi.fn(),
+        } as unknown as CanvasRenderingContext2D);
+        vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,CROPPED");
+      });
+
+      afterEach(() => {
+        globalThis.Image = OriginalImage;
+        vi.restoreAllMocks();
+      });
+
+      it("uploads once and shows the success toast exactly once", async () => {
+        uploadMutate.mockImplementation(() => uploadOptions?.onSuccess());
+        render(<TeamProfileForm team={team} canEdit />);
+        chooseFile(new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" }));
+        await waitFor(() => expect(document.querySelector(".crop-container")).toBeInTheDocument());
+        fireEvent.load(document.querySelector(".crop-container img") as HTMLImageElement);
+
+        fireEvent.click(screen.getByTestId("upload-team-logo"));
+
+        await waitFor(() => expect(uploadMutate).toHaveBeenCalledTimes(1));
+        expect(uploadMutate).toHaveBeenCalledWith({ teamId: 5, logo: "data:image/png;base64,CROPPED" });
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith("team_logo_updated", "success"));
+        const successCalls = vi.mocked(showToast).mock.calls.filter(([, type]) => type === "success");
+        expect(successCalls).toEqual([["team_logo_updated", "success"]]);
+      });
     });
 
     it("hides the upload for read-only viewers", () => {

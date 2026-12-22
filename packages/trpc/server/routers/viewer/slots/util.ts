@@ -11,33 +11,13 @@ import type {
 import type { IGetAvailableSlots } from "@calcom/features/bookings/Booker/hooks/useAvailableTimeSlots";
 import type { CheckBookingLimitsService } from "@calcom/features/bookings/lib/checkBookingLimits";
 import { checkForConflicts } from "@calcom/features/bookings/lib/conflictChecker/checkForConflicts";
-
-type QualifiedHostsService = {
-  findQualifiedHostsWithDelegationCredentials: (...args: unknown[]) => Promise<{
-    qualifiedRRHosts: {
-      isFixed?: boolean;
-      groupId?: string | null;
-      user: GetAvailabilityUserWithDelegationCredentials;
-    }[];
-    allFallbackRRHosts: {
-      isFixed?: boolean;
-      groupId?: string | null;
-      user: GetAvailabilityUserWithDelegationCredentials;
-    }[];
-    fixedHosts: {
-      isFixed?: boolean;
-      groupId?: string | null;
-      user: GetAvailabilityUserWithDelegationCredentials;
-    }[];
-  }>;
-};
-
 import { isEventTypeLoggingEnabled } from "@calcom/features/bookings/lib/isEventTypeLoggingEnabled";
 import type { BookingRepository } from "@calcom/features/bookings/repositories/BookingRepository";
 import type { BusyTimesService } from "@calcom/features/busyTimes/services/getBusyTimes";
 import type { getBusyTimesService } from "@calcom/features/di/containers/BusyTimes";
 import { getDefaultEvent } from "@calcom/features/eventtypes/lib/defaultEvents";
 import type { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
+import type { QualifiedHostsService } from "@calcom/features/host/services/QualifiedHostsService";
 import type { PrismaOOORepository } from "@calcom/features/ooo/repositories/PrismaOOORepository";
 import type { IRedisService } from "@calcom/features/redis/IRedisService";
 import { buildDateRanges } from "@calcom/features/schedules/lib/date-ranges";
@@ -45,7 +25,7 @@ import getSlots from "@calcom/features/schedules/lib/slots";
 import type { ScheduleRepository } from "@calcom/features/schedules/repositories/ScheduleRepository";
 import type { ISelectedSlotRepository } from "@calcom/features/selectedSlots/repositories/ISelectedSlotRepository";
 import type { NoSlotsNotificationService } from "@calcom/features/slots/handleNotificationWhenNoSlots";
-import type { TeamRepository } from "@calcom/features/teams/repositories/TeamRepository";
+import type { TeamPublicService } from "@calcom/features/teams/services/TeamPublicService";
 import type { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { withSelectedCalendars } from "@calcom/features/users/repositories/UserRepository";
 import { filterBlockedHosts } from "@calcom/features/watchlist/operations/filter-blocked-hosts.controller";
@@ -94,7 +74,7 @@ export interface IAvailableSlotsService {
   userRepo: UserRepository;
   bookingRepo: BookingRepository;
   eventTypeRepo: EventTypeRepository;
-  teamRepo: TeamRepository;
+  teamPublicService: Pick<TeamPublicService, "getPublicSummary">;
   checkBookingLimitsService: CheckBookingLimitsService;
   userAvailabilityService: UserAvailabilityService;
   busyTimesService: BusyTimesService;
@@ -368,7 +348,7 @@ export class AvailableSlotsService {
     if (!eventTypeSlug || !slug) return null;
 
     if (isTeamEvent) {
-      const team = await this.dependencies.teamRepo.findBySlug({ slug });
+      const team = await this.dependencies.teamPublicService.getPublicSummary({ slug });
       if (!team) {
         logger.warn({
           message: "Slots: team event requested for unknown team slug",

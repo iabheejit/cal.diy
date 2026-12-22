@@ -91,6 +91,22 @@ describe("TeamPublicService.getPublicProfile", () => {
   });
 });
 
+describe("existing teams that use a word reserved later", () => {
+  it.each([
+    "forms",
+    "routing",
+    "docs",
+    "pricing",
+    "legal",
+  ])("still serves a stored team with slug %s", async (slug) => {
+    const { service, teamRepository } = setup(makeTeam({ slug }));
+
+    expect(await service.getPublicSummary({ slug })).toMatchObject({ slug });
+    expect(await service.getPublicProfile({ slug })).toMatchObject({ slug });
+    expect(teamRepository.findBySlug).toHaveBeenCalledWith({ slug });
+  });
+});
+
 describe("TeamPublicService.getPublicSummary", () => {
   it("returns branding fields without reading events or members", async () => {
     const { service, teamRepository, membershipRepository } = setup(makeTeam({ isPrivate: true }));

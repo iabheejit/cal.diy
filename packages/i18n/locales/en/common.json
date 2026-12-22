@@ -2736,6 +2736,7 @@
   "email_invite_team": "{{email}} has been invited",
   "email_invite_team_bulk": "{{userCount}} users have been invited",
   "error_collecting_card": "Error collecting card",
+  "image_type_not_allowed": "This image type is not supported",
   "image_size_limit_exceed": "Uploaded image shouldn't exceed 5mb size limit",
   "unauthorized_workflow_error_message": "{{errorCode}}: You are not authorized to enable or disable this workflow",
   "inline_embed": "Inline embed",

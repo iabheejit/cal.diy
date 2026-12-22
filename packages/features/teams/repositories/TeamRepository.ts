@@ -2,7 +2,7 @@ import { ErrorWithCode } from "@calcom/lib/errors";
 import { Prisma, type PrismaClient } from "@calcom/prisma/client";
 import { MembershipRole, SchedulingType } from "@calcom/prisma/enums";
 
-const teamSelect = {
+export const teamSelect = {
   id: true,
   name: true,
   slug: true,
