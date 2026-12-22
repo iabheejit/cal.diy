@@ -95,7 +95,7 @@ describe("inProcessRateLimit", () => {
     expect(inProcessRateLimit({ ...base, identifier: "login:victim" }).success).toBe(false);
 
     for (let i = 0; i < MAX_IN_PROCESS_RATE_LIMIT_KEYS_PER_PREFIX * 3; i++) {
-      inProcessRateLimit({ ...base, identifier: `emailVerifyCode.flood-${i}` });
+      inProcessRateLimit({ ...base, identifier: `emailVerifyCode:flood-${i}` });
     }
 
     expect(inProcessRateLimit({ ...base, identifier: "login:victim" }).success).toBe(false);
@@ -115,7 +115,7 @@ describe("inProcessRateLimit", () => {
   });
 
   it("puts identifiers without a code prefix, such as emails, in the shared bucket", () => {
-    inProcessRateLimit({ ...base, identifier: "someone@example.com" });
+    inProcessRateLimit({ ...base, identifier: "jane.doe@example.com" });
     inProcessRateLimit({ ...base, identifier: "203.0.113.5" });
     const holder = globalThis as unknown as Record<symbol, { buckets: Map<string, unknown> }>;
     expect([...holder[Symbol.for("cal.diy.inProcessRateLimitStore")].buckets.keys()]).toEqual(["shared"]);

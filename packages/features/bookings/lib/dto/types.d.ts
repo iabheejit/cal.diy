@@ -8,6 +8,7 @@ import type { TraceContext } from "@calcom/lib/tracing";
 import type { SchedulingType } from "@calcom/prisma/enums";
 
 import type { ExtendedBookingCreateBody } from "../bookingCreateBodySchema";
+import type { VerifyBookerCode } from "../handleNewBooking/createBookerCodeVerifier";
 import type { RegularBookingService } from "../service/RegularBookingService";
 
 export type BookingDataSchemaGetter = typeof getBookingDataSchema | typeof getBookingDataSchemaForApi;
@@ -38,9 +39,8 @@ export type CreateBookingMeta = {
   forcedSlug?: string;
   noEmail?: boolean;
   traceContext?: TraceContext;
-  // Set only by server code that already verified the booker's code in this request (recurring series).
-  // It must never be filled from client input.
-  verifiedBookerEmail?: string;
+  // Shared by the occurrences of a recurring request, see createBookerCodeVerifier.
+  verifyBookerCode?: VerifyBookerCode;
 } & PlatformParams;
 
 export type BookingHandlerInput = {

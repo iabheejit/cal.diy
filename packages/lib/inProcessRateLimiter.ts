@@ -33,10 +33,9 @@ function getStore(): Store {
   return holder[STORE_KEY];
 }
 
-// Identifiers are written as `<prefix>:<subject>` or `<prefix>.<subject>` by code. Anything else,
-// such as a bare value or an email, falls into the shared bucket so a caller-chosen string can
-// never create its own bucket.
-const PREFIX_PATTERN = /^([A-Za-z][A-Za-z0-9_-]*)[:.]/;
+// Code writes identifiers as `<prefix>:<subject>`. Only ":" ends a prefix: with "." a raw email such as
+// jane.doe@example.com would name its own bucket. Anything without a prefix goes to the shared bucket.
+const PREFIX_PATTERN = /^([A-Za-z][A-Za-z0-9_-]*):/;
 
 function bucketNameFor(identifier: string) {
   return PREFIX_PATTERN.exec(identifier)?.[1] ?? SHARED_BUCKET;

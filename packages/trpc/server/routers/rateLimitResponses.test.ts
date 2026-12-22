@@ -171,7 +171,7 @@ describe("auth.verifyCodeUnAuthenticated per-email limit", () => {
 
     expect(error).toBeInstanceOf(TRPCError);
     expect((error as TRPCError).code).toBe("TOO_MANY_REQUESTS");
-    expect(limiter.mock.calls[1][0].identifier.startsWith("emailVerifyCode.")).toBe(true);
+    expect(limiter.mock.calls[1][0].identifier.startsWith("emailVerifyCode:")).toBe(true);
   });
 
   it("still reports a wrong code as invalid_code when not limited", async () => {

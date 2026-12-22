@@ -2,17 +2,12 @@ import type { CreateBookingMeta, CreateRecurringBookingData } from "@calcom/feat
 import type { BookingResponse } from "@calcom/features/bookings/types";
 import { type CreationSource, SchedulingType } from "@calcom/prisma/enums";
 import type { AppsStatus } from "@calcom/types/Calendar";
+import { createBookerCodeVerifier } from "../handleNewBooking/createBookerCodeVerifier";
 import type { IBookingService } from "../interfaces/IBookingService";
 import type { RegularBookingService } from "./RegularBookingService";
 export type BookingHandlerInput = {
   bookingData: CreateRecurringBookingData;
 } & CreateBookingMeta;
-
-function getBookerEmail(responses: unknown): string | undefined {
-  if (typeof responses !== "object" || responses === null || !("email" in responses)) return undefined;
-  if (typeof responses.email !== "string") return undefined;
-  return responses.email;
-}
 
 export const handleNewRecurringBooking = async function (
   this: RecurringBookingService,
@@ -43,8 +38,6 @@ export const handleNewRecurringBooking = async function (
   const isRoundRobin = firstBooking.schedulingType === SchedulingType.ROUND_ROBIN;
 
   let luckyUsers;
-  // The code was verified by an earlier occurrence, so later ones skip the rate-limited check.
-  let verifiedBookerEmail: string | undefined;
 
   const handleBookingMeta = {
     userId: input.userId,
@@ -54,6 +47,7 @@ export const handleNewRecurringBooking = async function (
     platformBookingUrl: input.platformBookingUrl,
     platformBookingLocation: input.platformBookingLocation,
     areCalendarEventsEnabled: input.areCalendarEventsEnabled,
+    verifyBookerCode: createBookerCodeVerifier(),
   };
 
   if (isRoundRobin) {
@@ -77,7 +71,6 @@ export const handleNewRecurringBooking = async function (
       },
     });
     luckyUsers = firstBookingResult.luckyUsers;
-    verifiedBookerEmail = getBookerEmail(firstBookingResult.responses);
   }
 
   for (let key = isRoundRobin ? 1 : 0; key < data.length; key++) {
@@ -118,12 +111,10 @@ export const handleNewRecurringBooking = async function (
         hostname: input.hostname || "",
         forcedSlug: input.forcedSlug as string | undefined,
         ...handleBookingMeta,
-        verifiedBookerEmail,
       },
     });
 
     const eachRecurringBooking = await promiseEachRecurringBooking;
-    verifiedBookerEmail = getBookerEmail(eachRecurringBooking.responses);
 
     createdBookings.push(eachRecurringBooking);
 

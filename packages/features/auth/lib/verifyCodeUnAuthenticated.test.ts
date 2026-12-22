@@ -46,7 +46,7 @@ describe("verifyCodeUnAuthenticated rate limits", () => {
     expect(ipLimit).not.toHaveBeenCalled();
     expect(emailLimit).toHaveBeenCalledWith({
       rateLimitingType: "core",
-      identifier: "emailVerifyCode.hashed_a@example.com",
+      identifier: "emailVerifyCode:hashed_a@example.com",
     });
   });
 });

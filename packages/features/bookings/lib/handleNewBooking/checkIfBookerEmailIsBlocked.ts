@@ -5,19 +5,20 @@ import { extractBaseEmail } from "@calcom/lib/extract-base-email";
 import { getBlacklistedGuestEmails } from "@calcom/lib/getBlacklistedGuestEmails";
 import { HttpError } from "@calcom/lib/http-error";
 import prisma from "@calcom/prisma";
+import type { VerifyBookerCode } from "./createBookerCodeVerifier";
 
 export const checkIfBookerEmailIsBlocked = async ({
   bookerEmail,
   loggedInUserId,
   verificationCode,
   isReschedule,
-  isCodeAlreadyVerified = false,
+  verifyBookerCode = verifyCodeUnAuthenticated,
 }: {
   bookerEmail: string;
   loggedInUserId?: number;
   verificationCode?: string;
   isReschedule: boolean;
-  isCodeAlreadyVerified?: boolean;
+  verifyBookerCode?: VerifyBookerCode;
 }) => {
   const baseEmail = extractBaseEmail(bookerEmail);
 
@@ -63,14 +64,12 @@ export const checkIfBookerEmailIsBlocked = async ({
   }
 
   if (user.id !== loggedInUserId) {
-    if (isCodeAlreadyVerified) return false;
-
     // If a verification code is provided, validate it
     if (verificationCode) {
       let isValid = false;
 
       try {
-        isValid = await verifyCodeUnAuthenticated(baseEmail, verificationCode);
+        isValid = await verifyBookerCode(baseEmail, verificationCode);
       } catch (error) {
         if (error instanceof HttpError && error.statusCode === 429) throw error;
         throw new ErrorWithCode(

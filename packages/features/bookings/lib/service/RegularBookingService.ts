@@ -506,7 +506,7 @@ async function handler(
     skipEventLimitsCheck = false,
     skipCalendarSyncTaskCreation = false,
     traceContext: passedTraceContext,
-    verifiedBookerEmail,
+    verifyBookerCode = verifyCodeUnAuthenticated,
   } = input;
   let bookingEmailsAndSmsTaskerAction: BookingActionType = BookingActionMap.requested;
 
@@ -579,18 +579,13 @@ async function handler(
 
   const emailsAndSmsHandler = new BookingEmailSmsHandler({ logger: tracingLogger });
 
-  // Occurrences of one recurring request share a code; re-checking it for each would burn the per-email
-  // rate limit and fail the series halfway through.
-  const isCodeAlreadyVerified =
-    !!verifiedBookerEmail && verifiedBookerEmail.toLowerCase() === bookerEmail.toLowerCase();
-
   try {
     await checkIfBookerEmailIsBlocked({
       loggedInUserId: userId,
       bookerEmail,
       verificationCode: reqBody.verificationCode,
       isReschedule: !!rawBookingData.rescheduleUid,
-      isCodeAlreadyVerified,
+      verifyBookerCode,
     });
   } catch (error) {
     if (error instanceof ErrorWithCode) {
@@ -617,7 +612,7 @@ async function handler(
     });
   }
 
-  if (eventType.requiresBookerEmailVerification && !rawBookingData.rescheduleUid && !isCodeAlreadyVerified) {
+  if (eventType.requiresBookerEmailVerification && !rawBookingData.rescheduleUid) {
     const verificationCode = reqBody.verificationCode;
     if (!verificationCode) {
       throw new HttpError({
@@ -627,7 +622,7 @@ async function handler(
     }
 
     try {
-      await verifyCodeUnAuthenticated(bookerEmail, verificationCode);
+      await verifyBookerCode(bookerEmail, verificationCode);
     } catch (error) {
       if (error instanceof HttpError && error.statusCode === 429) throw error;
       throw new HttpError({

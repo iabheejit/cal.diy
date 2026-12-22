@@ -22,13 +22,16 @@ import { describe, expect, vi } from "vitest";
 // Only the code check is stubbed; the per-email rate limiter that the series must not exhaust is real.
 vi.mock("@calcom/lib/totp", () => ({ totpRawCheck: () => true }));
 
+const OPEN_EVENT_TYPE_ID = 2;
 const DAY_IN_MS = 1000 * 60 * 60 * 24;
 const timeout = process.env.CI ? 5000 : 30000;
 
 async function createSeries({
   requiresBookerEmailVerification,
+  withOpenEventType = false,
 }: {
   requiresBookerEmailVerification: boolean;
+  withOpenEventType?: boolean;
 }) {
   const booker = getBooker({ email: "booker@example.com", name: "Booker" });
   const organizer = getOrganizer({
@@ -53,6 +56,9 @@ async function createSeries({
           requiresBookerEmailVerification,
           users: [{ id: 101 }],
         },
+        ...(withOpenEventType
+          ? [{ id: OPEN_EVENT_TYPE_ID, slotInterval: 30, length: 30, users: [{ id: 101 }] }]
+          : []),
       ],
       organizer,
       apps: [TestData.apps["google-calendar"], TestData.apps["daily-video"]],
@@ -153,6 +159,36 @@ describe("RecurringBookingService with booker email verification", () => {
       // First occurrence and the occurrence for the other email are each verified; the rest are not.
       expect(verify.mock.calls.length).toBeGreaterThanOrEqual(2);
       expect(verify.mock.calls.length).toBeLessThan(12);
+    },
+    timeout
+  );
+
+  test.each([
+    { name: "no code", verificationCode: undefined, error: "email_verification_required" },
+    { name: "a wrong code", verificationCode: "000000", error: "invalid_verification_code" },
+  ])(
+    "refuses an event type that needs verification with $name after a booking on one that does not",
+    async ({ verificationCode, error }) => {
+      clearInProcessRateLimitStore();
+      const { bookingData } = await createSeries({
+        requiresBookerEmailVerification: true,
+        withOpenEventType: true,
+      });
+      vi.spyOn(await import("@calcom/lib/totp"), "totpRawCheck").mockImplementation(
+        (code) => code === "123456"
+      );
+      const [open, guarded] = bookingData;
+
+      await expect(
+        getRecurringBookingService().createBooking({
+          bookingData: [
+            { ...open, eventTypeId: OPEN_EVENT_TYPE_ID, verificationCode: undefined },
+            { ...guarded, verificationCode },
+          ],
+          bookingMeta: { userId: -1 },
+          creationSource: "WEBAPP",
+        })
+      ).rejects.toThrow(error);
     },
     timeout
   );

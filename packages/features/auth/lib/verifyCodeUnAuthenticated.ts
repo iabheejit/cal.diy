@@ -30,7 +30,7 @@ export const verifyCodeUnAuthenticated = async (
   // attempts for a minute. That is the price of capping guesses at a 6-digit code per address.
   await checkRateLimitAndThrowError({
     rateLimitingType: "core",
-    identifier: `emailVerifyCode.${hashEmail(email)}`,
+    identifier: `emailVerifyCode:${hashEmail(email)}`,
   });
 
   const secret = createHash("md5")
