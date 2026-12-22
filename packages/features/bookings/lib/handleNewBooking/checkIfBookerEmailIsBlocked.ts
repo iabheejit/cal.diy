@@ -11,11 +11,13 @@ export const checkIfBookerEmailIsBlocked = async ({
   loggedInUserId,
   verificationCode,
   isReschedule,
+  isCodeAlreadyVerified = false,
 }: {
   bookerEmail: string;
   loggedInUserId?: number;
   verificationCode?: string;
   isReschedule: boolean;
+  isCodeAlreadyVerified?: boolean;
 }) => {
   const baseEmail = extractBaseEmail(bookerEmail);
 
@@ -61,6 +63,8 @@ export const checkIfBookerEmailIsBlocked = async ({
   }
 
   if (user.id !== loggedInUserId) {
+    if (isCodeAlreadyVerified) return false;
+
     // If a verification code is provided, validate it
     if (verificationCode) {
       let isValid = false;

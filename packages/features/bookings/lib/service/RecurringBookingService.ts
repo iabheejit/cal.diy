@@ -8,6 +8,12 @@ export type BookingHandlerInput = {
   bookingData: CreateRecurringBookingData;
 } & CreateBookingMeta;
 
+function getBookerEmail(responses: unknown): string | undefined {
+  if (typeof responses !== "object" || responses === null || !("email" in responses)) return undefined;
+  if (typeof responses.email !== "string") return undefined;
+  return responses.email;
+}
+
 export const handleNewRecurringBooking = async function (
   this: RecurringBookingService,
   {
@@ -37,6 +43,8 @@ export const handleNewRecurringBooking = async function (
   const isRoundRobin = firstBooking.schedulingType === SchedulingType.ROUND_ROBIN;
 
   let luckyUsers;
+  // The code was verified by an earlier occurrence, so later ones skip the rate-limited check.
+  let verifiedBookerEmail: string | undefined;
 
   const handleBookingMeta = {
     userId: input.userId,
@@ -69,6 +77,7 @@ export const handleNewRecurringBooking = async function (
       },
     });
     luckyUsers = firstBookingResult.luckyUsers;
+    verifiedBookerEmail = getBookerEmail(firstBookingResult.responses);
   }
 
   for (let key = isRoundRobin ? 1 : 0; key < data.length; key++) {
@@ -109,10 +118,12 @@ export const handleNewRecurringBooking = async function (
         hostname: input.hostname || "",
         forcedSlug: input.forcedSlug as string | undefined,
         ...handleBookingMeta,
+        verifiedBookerEmail,
       },
     });
 
     const eachRecurringBooking = await promiseEachRecurringBooking;
+    verifiedBookerEmail = getBookerEmail(eachRecurringBooking.responses);
 
     createdBookings.push(eachRecurringBooking);
 

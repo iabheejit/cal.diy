@@ -18,7 +18,31 @@ describe("getRateLimitClientIp", () => {
   });
 
   it("reads x-real-ip from a Node style header record", () => {
-    expect(getRateLimitClientIp({ headers: { "x-real-ip": " 2001:DB8::1 " } })).toBe("2001:db8::1");
+    expect(getRateLimitClientIp({ headers: { "x-real-ip": " 2001:DB8::1 " } })).toBe("2001:db8:0:0::/64");
+  });
+
+  it.each([
+    ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"],
+    ["2001:db8:1:2::9", "2001:db8:1:2::/64"],
+    ["2001:DB8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2::/64"],
+    ["::1", "0:0:0:0::/64"],
+    ["::", "0:0:0:0::/64"],
+    ["fe80::1:2", "fe80:0:0:0::/64"],
+    ["::ffff:9.9.9.9", "9.9.9.9"],
+    ["::ffff:0909:0909", "9.9.9.9"],
+    ["0:0:0:0:0:ffff:9.9.9.9", "9.9.9.9"],
+    ["64:ff9b::9.9.9.9", "64:ff9b:0:0::/64"],
+  ])("uses the /64 prefix for IPv6 address %s", (address, key) => {
+    expect(getRateLimitClientIp({ headers: { "x-real-ip": address } })).toBe(key);
+  });
+
+  it("gives every address in one /64 the same key", () => {
+    const keys = new Set(
+      Array.from({ length: 50 }, (_unused, i) =>
+        getRateLimitClientIp({ headers: { "x-real-ip": `2001:db8:aaaa:bbbb::${i.toString(16)}:${i + 1}` } })
+      )
+    );
+    expect(keys.size).toBe(1);
   });
 
   it("is not changed by cf-connecting-ip, true-client-ip or x-forwarded-for", () => {
