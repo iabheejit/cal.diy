@@ -49,4 +49,12 @@ describe("verifyCodeUnAuthenticated rate limits", () => {
       identifier: "emailVerifyCode:hashed_a@example.com",
     });
   });
+
+  it("shares one per-email key between spellings that differ only in case", async () => {
+    await verifyCodeUnAuthenticated("Victim@Example.com", "123456");
+    await verifyCodeUnAuthenticated("vIctim@example.com", "123456");
+
+    const identifiers = emailLimit.mock.calls.map(([args]) => args.identifier);
+    expect(new Set(identifiers)).toEqual(new Set(["emailVerifyCode:hashed_victim@example.com"]));
+  });
 });

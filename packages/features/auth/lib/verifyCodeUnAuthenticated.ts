@@ -28,9 +28,10 @@ export const verifyCodeUnAuthenticated = async (
 
   // Accepted risk: keyed on the email alone, so a stranger who knows an address can use up its
   // attempts for a minute. That is the price of capping guesses at a 6-digit code per address.
+  // Lowercased because each spelling has its own valid code, so case variants would each get fresh guesses.
   await checkRateLimitAndThrowError({
     rateLimitingType: "core",
-    identifier: `emailVerifyCode:${hashEmail(email)}`,
+    identifier: `emailVerifyCode:${hashEmail(email.toLowerCase())}`,
   });
 
   const secret = createHash("md5")

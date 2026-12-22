@@ -21,14 +21,17 @@ export const checkIfBookerEmailIsBlocked = async ({
   verifyBookerCode?: VerifyBookerCode;
 }) => {
   const baseEmail = extractBaseEmail(bookerEmail);
+  // Accounts are stored lowercased, so the lookup must be too or "Jane@x.com" skips Jane's setting. The
+  // code below is still checked against the spelling it was issued for.
+  const normalizedBaseEmail = baseEmail.toLowerCase();
 
-  const blacklistedByEnv = getBlacklistedGuestEmails().includes(baseEmail.toLowerCase());
+  const blacklistedByEnv = getBlacklistedGuestEmails().includes(normalizedBaseEmail);
 
   const user = await prisma.user.findFirst({
     where: {
       OR: [
         {
-          email: baseEmail,
+          email: normalizedBaseEmail,
           emailVerified: {
             not: null,
           },
@@ -36,7 +39,7 @@ export const checkIfBookerEmailIsBlocked = async ({
         {
           secondaryEmails: {
             some: {
-              email: baseEmail,
+              email: normalizedBaseEmail,
               emailVerified: {
                 not: null,
               },
