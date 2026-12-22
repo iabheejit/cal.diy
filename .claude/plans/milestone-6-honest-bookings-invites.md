@@ -1,6 +1,6 @@
 # Milestone 6: Honest recurring bookings and invites
 
-**Status:** DRAFT, waiting for the owner's confirmation. Not reviewed by Vikram yet.
+**Status:** Owner go 2026-12-22 ("build M6 end to end"). Plan review by Vikram before any code.
 
 ## Objective
 Stop the app from saying something worked when it did not:
@@ -14,11 +14,10 @@ Stop the app from saying something worked when it did not:
 - `BaseEmail.sendEmail` catches the mail server's error, logs it and resolves. `TeamService.sendInviteOrRollback` already undoes the invite when sending fails, but it never hears about the failure.
 - With the `emails` kill switch on, sending is skipped and the invite still reports success.
 
-## Owner decisions needed
-- **D1 One date in a series is busy.** (a) Refuse the whole series and name the busy dates, so the visitor picks another time *(recommended)*. (b) Book the free dates and list the skipped ones.
-- **D2 An invite email is refused.** (a) Undo the invite and show an error; the admin fixes the address or tries again *(recommended, the rollback exists)*. (b) Keep the invite for people who already have an account, since the banner still shows it, and say that the email failed.
-
-The criteria below assume D1(a) and D2(a).
+## Decisions
+The owner asked for the build without choosing, so the recommended options apply and were explained in plain words first. They can be changed later.
+- **D1 One date in a series is busy:** refuse the whole series and name the busy dates. Not chosen: book the free dates and list the skipped ones.
+- **D2 An invite email is refused:** undo the invite and show an error. Not chosen: keep the invite for people who already have an account.
 
 ## Acceptance Criteria
 1. **Every date checked first.** A series with a busy date in any position is refused with 409 before anything is written: no `Booking` row, calendar event or email. Tests put the busy date first, in the middle and last, for personal, collective and round-robin events.
