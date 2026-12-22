@@ -1,6 +1,6 @@
 import { createMocks } from "node-mocks-http";
 import { expect, it, vi } from "vitest";
-import handler from "./event";
+import handler from "@pages/api/book/event";
 
 const createBooking = vi.hoisted(() => vi.fn().mockResolvedValue({ id: 1 }));
 
