@@ -2424,11 +2424,12 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
+          // The assertions above pin the new booking on host 1, so host 1 is both previous and new organizer.
+          expect(createdBooking.userId).toBe(roundRobinHost1.id);
+          await expectSuccessfulRoundRobinReschedulingEmails({
             prevOrganizer: roundRobinHost1,
-            newOrganizer: roundRobinHost2,
+            newOrganizer: roundRobinHost1,
             emails,
-            bookerReschedule: true,
           });
         },
         timeout
@@ -2573,7 +2574,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
+          await expectSuccessfulRoundRobinReschedulingEmails({
             prevOrganizer: roundRobinHost1,
             newOrganizer: roundRobinHost1, // Round robin host 2 is not available and it will be rescheduled to same user
             emails,
@@ -2775,7 +2776,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
+          await expectSuccessfulRoundRobinReschedulingEmails({
             prevOrganizer: roundRobinHost1,
             newOrganizer: roundRobinHost1, // Round robin host 2 is not available and it will be rescheduled to same user
             emails,
@@ -2933,8 +2934,9 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
-            prevOrganizer: roundRobinHost1,
+          // The original booking belonged to host 2 and the assertions above move it to host 1.
+          await expectSuccessfulRoundRobinReschedulingEmails({
+            prevOrganizer: roundRobinHost2,
             newOrganizer: roundRobinHost1,
             emails,
           });
@@ -3090,7 +3092,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
+          await expectSuccessfulRoundRobinReschedulingEmails({
             prevOrganizer: hostOfOriginalBooking,
             newOrganizer: otherHost,
             emails,
