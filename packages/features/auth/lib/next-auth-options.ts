@@ -147,6 +147,14 @@ const checkIfUserShouldBelongToOrg = async (idP: IdentityProvider, email: string
   return { orgUsername, orgId: existingOrg?.id };
 };
 
+// An OAuth account carries access, refresh and id tokens that must not reach the logs.
+const summarizeAccount = (
+  account: { type?: string; provider?: string; providerAccountId?: string } | null | undefined
+) =>
+  account
+    ? { type: account.type, provider: account.provider, providerAccountId: account.providerAccountId }
+    : null;
+
 /**
  * Authorize function for credentials provider
  * Extracted for testability
@@ -155,7 +163,15 @@ export async function authorizeCredentials(
   credentials: Record<"email" | "password" | "totpCode" | "backupCode", string> | undefined,
   request?: Parameters<typeof getRateLimitClientIp>[0]
 ): Promise<User | null> {
-  log.debug("CredentialsProvider:credentials:authorize", safeStringify({ credentials }));
+  log.debug(
+    "CredentialsProvider:credentials:authorize",
+    safeStringify({
+      hasEmail: Boolean(credentials?.email),
+      hasPassword: Boolean(credentials?.password),
+      hasTotpCode: Boolean(credentials?.totpCode),
+      hasBackupCode: Boolean(credentials?.backupCode),
+    })
+  );
   if (!credentials) {
     console.error(`For some reason credentials are missing`);
     throw new Error(ErrorCode.InternalServerError);
@@ -454,7 +470,10 @@ export const getOptions = ({
       // Available only in the first call once the user signs in. Not available in subsequent calls
       account,
     }) {
-      log.debug("callbacks:jwt", safeStringify({ token, user, account, trigger, session }));
+      log.debug(
+        "callbacks:jwt",
+        safeStringify({ token, user, account: summarizeAccount(account), trigger, session })
+      );
       // The data available in 'session' depends on what data was supplied in update method call of session
       if (trigger === "update") {
         return {
@@ -559,7 +578,10 @@ export const getOptions = ({
         return token;
       }
       if (account.type === "credentials") {
-        log.debug("callbacks:jwt:accountType:credentials", safeStringify({ account }));
+        log.debug(
+          "callbacks:jwt:accountType:credentials",
+          safeStringify({ account: summarizeAccount(account) })
+        );
         // return token if credentials,saml-idp
         if (account.provider === "saml-idp") {
           const samlIdpUser = user as SamlIdpUser;
@@ -593,7 +615,7 @@ export const getOptions = ({
       // The arguments above are from the provider so we need to look up the
       // user based on those values in order to construct a JWT.
       if (account.type === "oauth") {
-        log.debug("callbacks:jwt:accountType:oauth", safeStringify({ account }));
+        log.debug("callbacks:jwt:accountType:oauth", safeStringify({ account: summarizeAccount(account) }));
         if (!account.provider || !account.providerAccountId) {
           return { ...token, upId: user.profile?.upId ?? token.upId ?? null } as JWT;
         }
@@ -825,7 +847,15 @@ export const getOptions = ({
         account,
       } = params;
 
-      log.debug("callbacks:signin", safeStringify(params));
+      log.debug(
+        "callbacks:signin",
+        safeStringify({
+          user,
+          profile,
+          account: summarizeAccount(account),
+          hasCredentials: Boolean(params.credentials),
+        })
+      );
 
       if (account?.provider === "email") {
         return true;
