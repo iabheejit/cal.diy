@@ -8,8 +8,8 @@
 
 **Decision.**
 - With `UNKEY_ROOT_KEY` unset, `rateLimiter()` enforces the limits in `RATE_LIMITS` in memory (`packages/lib/inProcessRateLimiter.ts`). With the key set, Unkey behaves as before.
-- The counters live on `globalThis`, because Next bundles `pages/api` and `app` routes separately and each bundle would otherwise get its own store. The store holds a fixed maximum of 10,000 keys and, when full, drops expired entries first and then the oldest.
-- Per-IP keys use only `x-real-ip` (`getRateLimitClientIp`), not `cf-connecting-ip`, `true-client-ip` or `x-forwarded-for`, which a client can forge unless a proxy strips them. A missing or malformed value skips the per-IP limit instead of sharing one bucket. Keys and logs hold hashes of IPs and emails.
+- The counters live on `globalThis`, because Next bundles `pages/api` and `app` routes separately and each bundle would otherwise get its own store. Each kind of key (the text before `:`) has its own group of at most 5,000 entries, with at most 32 groups plus one shared, so flooding one form cannot evict the limits of another. A full group drops expired entries first and then the oldest.
+- Per-IP keys use only `x-real-ip` (`getRateLimitClientIp`), not `cf-connecting-ip`, `true-client-ip` or `x-forwarded-for`, which a client can forge unless a proxy strips them. IPv6 addresses count per /64 network, because one client can pick a new address per request. A missing or malformed value skips the per-IP limit instead of sharing one bucket. Keys and logs hold hashes of IPs and emails.
 - `sms` and `smsMonth` stay unenforced in process because their identifiers do not name a user or team, and exceeding them locks accounts.
 - tRPC callers get `TOO_MANY_REQUESTS` (429); the booker shows a "try again" alert.
 - The limiter is off when `NEXT_PUBLIC_IS_E2E=1`, since all E2E traffic comes from one address. Production must not set that variable.

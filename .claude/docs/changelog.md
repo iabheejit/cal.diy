@@ -3,6 +3,8 @@
 ## v5.0.0 — 2026-12-22 — Teams launch (M5)
 - **Invite banner.** People with pending team invites see a banner in the app with the count and a link to Teams. It disappears as soon as the last invite is accepted or declined.
 - **Rate limiting.** Without an Unkey key the server now enforces its declared limits itself, per instance: 10 per minute for sign-in, sign-up, password reset, team create and invite, booking and cancel, and 200 per minute for slot lookups, event-type lists and team changes. Visitors who hit the limit on a booking page see a "try again" message. Limits count by the `x-real-ip` header only. Text-message limits stay off.
+- **Limits on sign-in and email codes.** Both also have a cap of 200 per minute per visitor address. A limited sign-in or code check now says to wait a minute instead of "Something went wrong" or "invalid code".
+- **Recurring bookings with email verification.** A long series no longer runs into the code-check limit halfway through. Every occurrence is still checked; only the same email and code are remembered within one request.
 - **Team logos.** Uploading a logo is all-or-nothing, so a failed save keeps the old logo. SVG files are refused in the picker and on the server; PNG, JPEG and WebP are accepted.
 - **404 for missing event types.** Opening another user's event type, or one that does not exist, now returns a real 404 status instead of 200 with a loading skeleton. The editor no longer shows the skeleton while a page opens.
 - **Reserved team URLs.** `forms`, `routing`, `docs`, `pricing` and `legal` can't be used when creating or renaming a team. Teams that already use one keep working.

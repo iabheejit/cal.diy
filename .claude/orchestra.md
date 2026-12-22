@@ -4,7 +4,7 @@
 | WS | Scope | Branch | Owns | Status |
 |---|---|---|---|---|
 | 1 | Invite banner (AC 1) | m5/pr1-banner | shell banners, TeamInviteBanner, TopBanner default variant | MERGED |
-| 2 | Rate limiting (AC 2) | m5/pr2-ratelimit | packages/lib rate-limit files, auth/booking/slots limit call sites, error middleware | IN REVIEW (fixes d26906d) |
+| 2 | Rate limiting (AC 2) | m5/pr2-ratelimit | packages/lib rate-limit files, auth/booking/slots limit call sites, error middleware | MERGED |
 | 3 | Hardening (AC 4-8) | m5/pr3-hardening | team logo, ImageUploader, event-types/[type], slots util/DI, reserved slugs | MERGED |
 | 4 | E2E and docs (AC 6 status test, 9, 11) | m5/pr4-e2e-docs | apps/web/playwright, playwright.config.ts, .claude/docs | MERGED |
 

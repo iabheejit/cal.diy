@@ -94,6 +94,6 @@ Expected: `1 passed` for each. The journey takes about 15 seconds on a warm buil
 - The tests delete their own users, team, event type and booking. If a run was killed half way, leftovers are users with e2e-style generated usernames and teams named `E2E Team <random>`; drop the throwaway database instead of cleaning by hand.
 - `test-results/` is created in the repository root and is ignored by git.
 
-## Known behaviour of the status test
+## Why the status test exists
 
-`event-type-status.e2e.ts` expects 404 for another user's event type and for a missing id. That needs `apps/web/app/(use-page-wrapper)/event-types/[type]/loading.tsx` to be gone (PR3, `m5/pr3-hardening`): while it exists Next sends 200 with the skeleton before `notFound()` runs, and the two 404 assertions fail while the owner's 200 passes.
+`event-type-status.e2e.ts` expects 404 for another user's event type and for a missing id. Adding a `loading.tsx` to `apps/web/app/(use-page-wrapper)/event-types/[type]/` breaks it: Next then sends 200 with the skeleton before `notFound()` runs.
