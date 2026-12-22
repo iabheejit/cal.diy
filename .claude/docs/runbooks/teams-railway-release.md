@@ -1,16 +1,18 @@
 # Runbook: Release and roll back Teams on Railway
 
+For milestone 5 use `teams-launch-m5.md`. This file covers milestones 1 to 3.
+
 Railway project `cal-diy`, environment `production`, services `web` (built from the repo Dockerfile) and `Postgres`. `web` deploys from `main`.
 
 ## Before merging a Teams milestone to main
-1. Open a draft PR from the milestone branch. Confirm the `Unit` workflow passes (it runs `yarn test`, which includes `packages/features/teams`).
+1. Open a draft PR from the milestone branch. GitHub Actions has never run on this fork (checked 2026-12-22: zero workflow runs across PRs 1 to 4), so a PR with no red checks proves nothing. Until Actions is enabled, run `yarn type-check:ci --force`, `TZ=UTC yarn test` and Biome yourself and paste the results in the PR.
 2. Confirm the milestone's schema status. Milestone 1 has no migrations. If a milestone adds one, `scripts/start.sh` runs `prisma migrate deploy` before the app starts, and a failed migration now stops the container.
-3. Merge to `main`. Railway starts a deploy automatically. Repo CI does not gate that deploy, so check the workflow result before merging.
+3. Merge to `main`. Railway starts a deploy automatically. Nothing but the Docker build gates that deploy.
 
 ### Releasing M1 and M2 together (current state)
 - M1 and M2 are both on `claude/kind-fermi-te1gkd`; `main` is an ancestor of it. Merging brings about 23 commits and 46 files under `apps` and `packages`, with no Prisma migration (`packages/prisma` is unchanged), so `start.sh` has nothing new to apply.
 - M2 is UI only on top of the M1 API. Rolling back the M2 code does not touch data. A Railway redeploy of the previous deployment restores the old bundle, client and server together, so there is no client/server shape skew to manage.
-- Known from the M1 audit and still open: no SMTP on Railway, no Postgres backup yet, and no CI gate on the Railway deploy. Check the `Unit`, `Check types` and `Lint` results on the PR before merging, because the Docker build is the only gate and it does not run Biome.
+- Known from the M1 audit: no Postgres backup had been taken yet, and no CI gate on the Railway deploy. The Docker build is the only gate, and it runs neither the unit tests nor Biome.
 - The Dockerfile runs `next build`, which type-checks `apps/web`. A type error fails the image build, so a bad type change does not reach Railway, but a lint or test failure will.
 
 ## Smoke test after deploy
@@ -27,10 +29,10 @@ Railway project `cal-diy`, environment `production`, services `web` (built from 
 4. Where a step fails, copy the browser console error and the Railway `web` log line for the same time. Mutations show the server message in a toast or inline, so the message in the UI and the log line should match.
 
 ## SMTP for invites (required before invites work in production)
-Invite emails use `EMAIL_FROM`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT` and the other `EMAIL_SERVER_*` settings from `.env.example`. The committed defaults point at a local catcher (`localhost:1025`), so Railway must set real values. As of this runbook, none are set on the `web` service. Set them in Railway variables, then redeploy.
+Invite emails use `EMAIL_FROM`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT` and the other `EMAIL_SERVER_*` settings from `.env.example`. The committed defaults point at a local catcher (`localhost:1025`), so Railway must set real values. They are set, and a test email was delivered (checked 2026-12-22, milestone 5 plan). If invites fail to send, check these variables first; after changing one, redeploy.
 
 ## Rollback
-- Code: in Railway, redeploy the previous `web` deployment (the Deployments tab shows `canRollback`/`canRedeploy`). Milestone 1 has no migrations, so the database needs no rollback.
+- Code: in Railway, `web` service, Deployments tab, three dots on the previous successful deployment, **Rollback**. This restores the old Docker image and its variables without a build. **Rollback** disappears once the image passes the plan's retention period after the deployment is removed (Hobby 72 hours, Pro 120 hours); after that, revert the merge commit on `main` and let Railway build it. The next push to `main` deploys `main` again, so revert the merge there too. Milestone 1 has no migrations, so the database needs no rollback.
 - Database: Postgres backups run on the configured daily, weekly and monthly schedules. Restore from the Postgres service's backups (`restore-service-backup`), then check the restored data. Backups are only useful once one exists; at the time of writing none had been taken yet.
 - Partial invite state: if an invite email fails, `TeamService` removes the row it just wrote and logs `Team invite email failed`. If the removal also fails, it logs `Invite rollback failed, an orphaned invite row may remain`. Find the orphan in the `Membership` table (`accepted = false`) or `VerificationToken` (`teamId` set) and delete it.
 

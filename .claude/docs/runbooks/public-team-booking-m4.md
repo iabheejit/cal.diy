@@ -12,7 +12,7 @@ M4 adds public routes `/team/[slug]` and `/team/[slug]/[type]`, team slot resolu
 - **No new environment variables.** `NEXT_PUBLIC_WEBAPP_URL` must already be `https://cal.reinglobal.org`.
 
 ## Before merging to main
-1. Confirm the `Unit` workflow is green on the milestone branch. It runs the M4 suites, including `team-round-robin`, `team-collective`, `team-slots` and `QualifiedHosts`.
+1. GitHub Actions has never run on this fork (checked 2026-12-22), so run `TZ=UTC yarn test` yourself. It includes the M4 suites: `team-round-robin`, `team-collective`, `team-slots` and `QualifiedHosts`.
 2. **Gate G1 (required before the migration runs).** Duplicate root-team slugs must return zero rows. If any row returns, the index cannot be created and `prisma migrate deploy` fails. `scripts/start.sh` runs `migrate deploy` before the app starts, so the new container will not come up. Resolve the duplicates first. Do not drop the index to get past this.
    ```sql
    SELECT slug, count(*) FROM "Team"
@@ -20,7 +20,7 @@ M4 adds public routes `/team/[slug]` and `/team/[slug]/[type]`, team slot resolu
    GROUP BY slug HAVING count(*) > 1;
    ```
    Also confirm `TeamService` lowercases slugs (`slugify`, `TeamService.ts`). The exact-match index is only equivalent to a case-insensitive one if all stored slugs are lowercase.
-3. Merge to `main`. Railway starts the deploy automatically. Repo CI does not gate that deploy, so check the workflow result before merging.
+3. Merge to `main`. Railway starts the deploy automatically. Nothing but the Docker build gates that deploy.
 
 ## Before the public routes go live (Gates G2 and G3)
 - **G2**: no username may be shadowed by the new `/team/` route. Zero rows expected:
