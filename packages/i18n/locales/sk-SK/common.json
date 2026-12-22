@@ -4334,7 +4334,7 @@
   "onboarding_or_divider": "alebo",
   "onboarding_team_required": "Tím je povinný",
   "onboarding_welcome_message": "Ahoj {{userName}}",
-  "onboarding_welcome_question": "Na prispôsobenie vašej skúsenosti, na čo plánujete používať Cal.diy?",
+  "onboarding_welcome_question": "Na prispôsobenie vašej skúsenosti, na čo plánujete používať {{appName}}?",
   "onboarding_plan_personal_title": "Pre osobné použitie",
   "onboarding_plan_personal_badge": "Bezplatné",
   "onboarding_plan_personal_description": "Vhodné pre jednotlivcov, ktorí práve začínajú a potrebujú len základné funkcie.",

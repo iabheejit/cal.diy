@@ -1,4 +1,4 @@
-import { SENDER_NAME, WEBAPP_URL } from "@calcom/lib/constants";
+import { SENDER_NAME } from "@calcom/lib/constants";
 import type { TFunction } from "i18next";
 import { V2BaseEmailHtml } from "../components";
 
@@ -13,32 +13,12 @@ interface DailyVideoDownloadTranscriptEmailProps {
 export const DailyVideoDownloadTranscriptEmail = (
   props: DailyVideoDownloadTranscriptEmailProps & Partial<React.ComponentProps<typeof V2BaseEmailHtml>>
 ) => {
-  const image = `${WEBAPP_URL}/emails/logo.png`;
   return (
     <V2BaseEmailHtml
       subject={props.language("download_transcript_email_subject", {
         title: props.title,
         date: props.date,
       })}>
-      <div style={{ width: "89px", marginBottom: "35px" }}>
-        <a href={WEBAPP_URL} target="_blank" rel="noreferrer">
-          <img
-            height="19"
-            src={image}
-            style={{
-              border: "0",
-              display: "block",
-              outline: "none",
-              textDecoration: "none",
-              height: "19px",
-              width: "100%",
-              fontSize: "13px",
-            }}
-            width="89"
-            alt=""
-          />
-        </a>
-      </div>
       <p
         style={{
           fontSize: "32px",

@@ -4287,7 +4287,7 @@
   "onboarding_or_divider": "或",
   "onboarding_team_required": "需要团队",
   "onboarding_welcome_message": "您好 {{userName}}",
-  "onboarding_welcome_question": "为了个性化您的体验，您计划如何使用 Cal.diy？",
+  "onboarding_welcome_question": "为了个性化您的体验，您计划如何使用 {{appName}}？",
   "onboarding_plan_personal_title": "个人使用",
   "onboarding_plan_personal_badge": "免费",
   "onboarding_plan_personal_description": "适合刚起步并只需要基本功能的个人用户。",

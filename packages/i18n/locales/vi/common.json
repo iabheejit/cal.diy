@@ -4287,7 +4287,7 @@
   "onboarding_or_divider": "hoặc",
   "onboarding_team_required": "Cần có nhóm",
   "onboarding_welcome_message": "Xin chào {{userName}}",
-  "onboarding_welcome_question": "Để cá nhân hóa trải nghiệm của bạn, bạn dự định sử dụng Cal.diy cho mục đích gì?",
+  "onboarding_welcome_question": "Để cá nhân hóa trải nghiệm của bạn, bạn dự định sử dụng {{appName}} cho mục đích gì?",
   "onboarding_plan_personal_title": "Cho cá nhân",
   "onboarding_plan_personal_badge": "Miễn phí",
   "onboarding_plan_personal_description": "Phù hợp cho cá nhân mới bắt đầu và chỉ cần những tính năng cơ bản.",

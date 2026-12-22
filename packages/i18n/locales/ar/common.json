@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "أو",
   "onboarding_team_required": "الفريق مطلوب",
   "onboarding_welcome_message": "مرحبًا {{userName}}",
-  "onboarding_welcome_question": "لتخصيص تجربتك، ما الذي تخطط لاستخدام Cal.diy من أجله؟",
+  "onboarding_welcome_question": "لتخصيص تجربتك، ما الذي تخطط لاستخدام {{appName}} من أجله؟",
   "onboarding_plan_personal_title": "للاستخدام الشخصي",
   "onboarding_plan_personal_badge": "مجاني",
   "onboarding_plan_personal_description": "مناسب للأفراد الذين يبدأون للتو ويريدون الأساسيات فقط.",

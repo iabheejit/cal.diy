@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "vagy",
   "onboarding_team_required": "Csapat megadása kötelező",
   "onboarding_welcome_message": "Szia {{userName}}",
-  "onboarding_welcome_question": "Az élményed személyre szabásához, mire tervezed használni a Cal.diy-ot?",
+  "onboarding_welcome_question": "Az élményed személyre szabásához, mire tervezed használni a {{appName}}-ot?",
   "onboarding_plan_personal_title": "Személyes használatra",
   "onboarding_plan_personal_badge": "Ingyenes",
   "onboarding_plan_personal_description": "Jó azoknak az egyéneknek, akik most kezdenek és egyszerűen csak az alapvető funkciókat szeretnék.",

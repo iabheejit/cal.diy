@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ErrorCode } from "@calcom/features/auth/lib/ErrorCode";
+import { APP_NAME } from "@calcom/lib/constants";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,5 +111,12 @@ describe("login page signup link", () => {
   // noProcessGlobal adds this import, after which the link shows even with NEXT_PUBLIC_DISABLE_SIGNUP=true.
   it("does not import node:process, so NEXT_PUBLIC_DISABLE_SIGNUP reaches the browser", () => {
     expect(readFileSync(join(__dirname, "login-view.tsx"), "utf8")).not.toMatch(/from "(node:)?process"/);
+  });
+});
+
+describe("app name", () => {
+  it("is the heading of the sign-in page", () => {
+    renderLogin();
+    expect(screen.getByRole("heading", { name: APP_NAME })).toBeInTheDocument();
   });
 });

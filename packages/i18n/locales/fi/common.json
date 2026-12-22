@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "tai",
   "onboarding_team_required": "Tiimi vaaditaan",
   "onboarding_welcome_message": "Hei {{userName}}",
-  "onboarding_welcome_question": "Kokemuksesi personoimiseksi, mihin aiot käyttää Cal.diyia?",
+  "onboarding_welcome_question": "Kokemuksesi personoimiseksi, mihin aiot käyttää {{appName}}ia?",
   "onboarding_plan_personal_title": "Henkilökohtaiseen käyttöön",
   "onboarding_plan_personal_badge": "Ilmainen",
   "onboarding_plan_personal_description": "Hyvä yksityishenkilöille, jotka ovat vasta aloittamassa ja haluavat vain olennaiset ominaisuudet.",

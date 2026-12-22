@@ -4354,7 +4354,7 @@
   "onboarding_or_divider": "sau",
   "onboarding_team_required": "Echipa este necesară",
   "onboarding_welcome_message": "Salut {{userName}}",
-  "onboarding_welcome_question": "Pentru a vă personaliza experiența, pentru ce planificați să utilizați Cal.diy?",
+  "onboarding_welcome_question": "Pentru a vă personaliza experiența, pentru ce planificați să utilizați {{appName}}?",
   "onboarding_plan_personal_title": "Pentru uz personal",
   "onboarding_plan_personal_badge": "Gratuit",
   "onboarding_plan_personal_description": "Potrivit pentru persoanele care sunt la început și doresc doar elementele esențiale.",

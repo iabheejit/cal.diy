@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import type { TFunction } from "i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../i18n/locales/en/common.json";
@@ -61,5 +63,21 @@ describe("calendar ids", () => {
     const { default: getICalUID } = await import("../../lib/getICalUID");
     expect(getICalUID({ uid: "123" })).toBe("123@Cal.diy");
     vi.unstubAllEnvs();
+  });
+});
+
+describe("translations that name the app", () => {
+  const localesDir = path.resolve(__dirname, "../../../i18n/locales");
+  const keys = ["email_team_invite|content|invited_to_regular_team", "onboarding_welcome_question"];
+
+  it.each(readdirSync(localesDir))("%s takes the name from the installation", (locale) => {
+    const texts: Record<string, string> = JSON.parse(
+      readFileSync(path.join(localesDir, locale, "common.json"), "utf8")
+    );
+    for (const key of keys) {
+      if (!texts[key]) continue;
+      expect(texts[key].split("{{appName}}")).toHaveLength(2);
+      expect(texts[key]).not.toContain("Cal.diy");
+    }
   });
 });

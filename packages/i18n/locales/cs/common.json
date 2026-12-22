@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "nebo",
   "onboarding_team_required": "Tým je povinný",
   "onboarding_welcome_message": "Ahoj {{userName}}",
-  "onboarding_welcome_question": "Pro personalizaci vašeho zážitku, k čemu plánujete Cal.diy používat?",
+  "onboarding_welcome_question": "Pro personalizaci vašeho zážitku, k čemu plánujete {{appName}} používat?",
   "onboarding_plan_personal_title": "Pro osobní použití",
   "onboarding_plan_personal_badge": "Zdarma",
   "onboarding_plan_personal_description": "Vhodné pro jednotlivce, kteří právě začínají a potřebují pouze základní funkce.",

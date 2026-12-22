@@ -4309,7 +4309,7 @@
   "onboarding_or_divider": "ili",
   "onboarding_team_required": "Tim je obavezan",
   "onboarding_welcome_message": "Zdravo {{userName}}",
-  "onboarding_welcome_question": "Da bismo personalizovali vaše iskustvo, za šta planirate da koristite Cal.diy?",
+  "onboarding_welcome_question": "Da bismo personalizovali vaše iskustvo, za šta planirate da koristite {{appName}}?",
   "onboarding_plan_personal_title": "Za ličnu upotrebu",
   "onboarding_plan_personal_badge": "Besplatno",
   "onboarding_plan_personal_description": "Dobro za pojedince koji tek počinju i jednostavno žele osnovne funkcije.",

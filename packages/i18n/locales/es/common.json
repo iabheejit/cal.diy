@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "o",
   "onboarding_team_required": "El equipo es obligatorio",
   "onboarding_welcome_message": "Hola {{userName}}",
-  "onboarding_welcome_question": "Para personalizar tu experiencia, ¿para qué planeas usar Cal.diy?",
+  "onboarding_welcome_question": "Para personalizar tu experiencia, ¿para qué planeas usar {{appName}}?",
   "onboarding_plan_personal_title": "Para uso personal",
   "onboarding_plan_personal_badge": "Gratis",
   "onboarding_plan_personal_description": "Ideal para personas que están empezando y simplemente quieren lo esencial.",

@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "edo",
   "onboarding_team_required": "Taldea beharrezkoa da",
   "onboarding_welcome_message": "Kaixo {{userName}}",
-  "onboarding_welcome_question": "Zure esperientzia pertsonalizatzeko, zertarako erabiltzeko asmoa duzu Cal.diy?",
+  "onboarding_welcome_question": "Zure esperientzia pertsonalizatzeko, zertarako erabiltzeko asmoa duzu {{appName}}?",
   "onboarding_plan_personal_title": "Erabilera pertsonalerako",
   "onboarding_plan_personal_badge": "Doakoa",
   "onboarding_plan_personal_description": "Egokia hasten ari diren eta oinarrizkoak bakarrik nahi dituzten pertsonentzat.",

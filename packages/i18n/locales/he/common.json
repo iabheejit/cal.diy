@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "או",
   "onboarding_team_required": "נדרש צוות",
   "onboarding_welcome_message": "שלום {{userName}}",
-  "onboarding_welcome_question": "כדי להתאים אישית את החוויה שלך, למה אתה מתכנן להשתמש ב-Cal.diy?",
+  "onboarding_welcome_question": "כדי להתאים אישית את החוויה שלך, למה אתה מתכנן להשתמש ב-{{appName}}?",
   "onboarding_plan_personal_title": "לשימוש אישי",
   "onboarding_plan_personal_badge": "חינם",
   "onboarding_plan_personal_description": "מתאים לאנשים פרטיים שרק מתחילים ופשוט רוצים את הבסיס.",

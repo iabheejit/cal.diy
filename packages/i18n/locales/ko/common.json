@@ -4334,7 +4334,7 @@
   "onboarding_or_divider": "또는",
   "onboarding_team_required": "팀이 필요합니다",
   "onboarding_welcome_message": "안녕하세요 {{userName}}님",
-  "onboarding_welcome_question": "경험을 개인화하기 위해 Cal.diy을 어떤 용도로 사용하실 계획인가요?",
+  "onboarding_welcome_question": "경험을 개인화하기 위해 {{appName}}을 어떤 용도로 사용하실 계획인가요?",
   "onboarding_plan_personal_title": "개인 용도",
   "onboarding_plan_personal_badge": "무료",
   "onboarding_plan_personal_description": "이제 막 시작하고 필수 기능만 원하는 개인에게 적합합니다.",

@@ -3,6 +3,7 @@
 ## v5.1.1 — 2026-12-22 — Own name and support address
 - **Emails use the name and support address of this installation**, set with `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_SUPPORT_MAIL_ADDRESS`. Before, some support links went to cal.com. Both are needed when the image is built, so changing them needs a new build.
 - **Shorter team invite:** no banner image, slogan or sign-off, in every language.
+- The sign-in page heading, the welcome question and the sign-in link email also use the app name.
 - The logo picture at the bottom of emails is now the app name as text.
 - Calendar IDs of bookings keep the `@Cal.diy` ending whatever the app is called, so existing calendar events still match.
 

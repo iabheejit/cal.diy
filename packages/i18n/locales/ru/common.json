@@ -4354,7 +4354,7 @@
   "onboarding_or_divider": "или",
   "onboarding_team_required": "Требуется команда",
   "onboarding_welcome_message": "Привет, {{userName}}",
-  "onboarding_welcome_question": "Чтобы персонализировать ваш опыт, для чего вы планируете использовать Cal.diy?",
+  "onboarding_welcome_question": "Чтобы персонализировать ваш опыт, для чего вы планируете использовать {{appName}}?",
   "onboarding_plan_personal_title": "Для личного использования",
   "onboarding_plan_personal_badge": "Бесплатно",
   "onboarding_plan_personal_description": "Подходит для тех, кто только начинает и хочет получить только самое необходимое.",

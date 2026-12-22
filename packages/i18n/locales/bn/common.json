@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "বা",
   "onboarding_team_required": "টিম প্রয়োজন",
   "onboarding_welcome_message": "হ্যালো {{userName}}",
-  "onboarding_welcome_question": "আপনার অভিজ্ঞতা ব্যক্তিগতকরণের জন্য, আপনি Cal.diy কী উদ্দেশ্যে ব্যবহার করতে চান?",
+  "onboarding_welcome_question": "আপনার অভিজ্ঞতা ব্যক্তিগতকরণের জন্য, আপনি {{appName}} কী উদ্দেশ্যে ব্যবহার করতে চান?",
   "onboarding_plan_personal_title": "ব্যক্তিগত ব্যবহারের জন্য",
   "onboarding_plan_personal_badge": "বিনামূল্যে",
   "onboarding_plan_personal_description": "যারা সবে শুরু করেছেন এবং শুধুমাত্র প্রয়োজনীয় বিষয়গুলি চান তাদের জন্য উপযুক্ত।",

@@ -4403,7 +4403,7 @@
   "onboarding_or_divider": "または",
   "onboarding_team_required": "チームが必要です",
   "onboarding_welcome_message": "こんにちは、{{userName}} さん",
-  "onboarding_welcome_question": "体験をパーソナライズするため、Cal.diy をどのような用途でご利用予定ですか？",
+  "onboarding_welcome_question": "体験をパーソナライズするため、{{appName}} をどのような用途でご利用予定ですか？",
   "onboarding_plan_personal_title": "個人利用",
   "onboarding_plan_personal_badge": "無料",
   "onboarding_plan_personal_description": "始めたばかりで、必要最低限の機能だけを求める個人の方に最適です。",

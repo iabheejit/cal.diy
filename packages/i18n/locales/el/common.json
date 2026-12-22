@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "ή",
   "onboarding_team_required": "Απαιτείται ομάδα",
   "onboarding_welcome_message": "Γεια σου {{userName}}",
-  "onboarding_welcome_question": "Για να εξατομικεύσουμε την εμπειρία σας, για τι σκοπεύετε να χρησιμοποιήσετε το Cal.diy;",
+  "onboarding_welcome_question": "Για να εξατομικεύσουμε την εμπειρία σας, για τι σκοπεύετε να χρησιμοποιήσετε το {{appName}};",
   "onboarding_plan_personal_title": "Για προσωπική χρήση",
   "onboarding_plan_personal_badge": "Δωρεάν",
   "onboarding_plan_personal_description": "Κατάλληλο για άτομα που μόλις ξεκινούν και θέλουν απλώς τα βασικά.",

@@ -4334,7 +4334,7 @@
   "onboarding_or_divider": "lub",
   "onboarding_team_required": "Zespół jest wymagany",
   "onboarding_welcome_message": "Cześć {{userName}}",
-  "onboarding_welcome_question": "Aby spersonalizować Twoje doświadczenie, do czego planujesz używać Cal.diy?",
+  "onboarding_welcome_question": "Aby spersonalizować Twoje doświadczenie, do czego planujesz używać {{appName}}?",
   "onboarding_plan_personal_title": "Do użytku osobistego",
   "onboarding_plan_personal_badge": "Darmowe",
   "onboarding_plan_personal_description": "Dobre dla osób, które dopiero zaczynają i potrzebują tylko podstawowych funkcji.",

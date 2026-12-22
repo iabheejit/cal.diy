@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "või",
   "onboarding_team_required": "Meeskond on kohustuslik",
   "onboarding_welcome_message": "Tere, {{userName}}",
-  "onboarding_welcome_question": "Et kogemust isikupärastada, milleks plaanid Cal.diy-i kasutada?",
+  "onboarding_welcome_question": "Et kogemust isikupärastada, milleks plaanid {{appName}}-i kasutada?",
   "onboarding_plan_personal_title": "Isiklikuks kasutamiseks",
   "onboarding_plan_personal_badge": "Tasuta",
   "onboarding_plan_personal_description": "Hea valik alustavatele kasutajatele, kes soovivad vaid põhilist funktsionaalsust.",

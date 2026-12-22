@@ -4334,7 +4334,7 @@
   "onboarding_or_divider": "of",
   "onboarding_team_required": "Team is verplicht",
   "onboarding_welcome_message": "Hé {{userName}}",
-  "onboarding_welcome_question": "Om uw ervaring te personaliseren, waarvoor bent u van plan Cal.diy te gebruiken?",
+  "onboarding_welcome_question": "Om uw ervaring te personaliseren, waarvoor bent u van plan {{appName}} te gebruiken?",
   "onboarding_plan_personal_title": "Voor persoonlijk gebruik",
   "onboarding_plan_personal_badge": "Gratis",
   "onboarding_plan_personal_description": "Geschikt voor individuen die net beginnen en simpelweg de basis willen.",

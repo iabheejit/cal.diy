@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "eller",
   "onboarding_team_required": "Team er påkrævet",
   "onboarding_welcome_message": "Hej {{userName}}",
-  "onboarding_welcome_question": "For at tilpasse din oplevelse, hvad planlægger du at bruge Cal.diy til?",
+  "onboarding_welcome_question": "For at tilpasse din oplevelse, hvad planlægger du at bruge {{appName}} til?",
   "onboarding_plan_personal_title": "Til personlig brug",
   "onboarding_plan_personal_badge": "Gratis",
   "onboarding_plan_personal_description": "Godt for enkeltpersoner, der lige er begyndt og kun har brug for det mest nødvendige.",

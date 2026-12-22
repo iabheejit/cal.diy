@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "və ya",
   "onboarding_team_required": "Komanda tələb olunur",
   "onboarding_welcome_message": "Salam {{userName}}",
-  "onboarding_welcome_question": "Təcrübənizi fərdiləşdirmək üçün, Cal.diy-u nə üçün istifadə etməyi planlaşdırırsınız?",
+  "onboarding_welcome_question": "Təcrübənizi fərdiləşdirmək üçün, {{appName}}-u nə üçün istifadə etməyi planlaşdırırsınız?",
   "onboarding_plan_personal_title": "Şəxsi istifadə üçün",
   "onboarding_plan_personal_badge": "Pulsuz",
   "onboarding_plan_personal_description": "Yeni başlayanlar və sadəcə əsas funksiyaları istəyən fərdlər üçün əlverişlidir.",

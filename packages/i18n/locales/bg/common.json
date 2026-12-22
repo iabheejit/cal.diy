@@ -4363,7 +4363,7 @@
   "onboarding_or_divider": "или",
   "onboarding_team_required": "Изисква се екип",
   "onboarding_welcome_message": "Здравей {{userName}}",
-  "onboarding_welcome_question": "За да персонализираме вашето изживяване, за какво планирате да използвате Cal.diy?",
+  "onboarding_welcome_question": "За да персонализираме вашето изживяване, за какво планирате да използвате {{appName}}?",
   "onboarding_plan_personal_title": "За лично ползване",
   "onboarding_plan_personal_badge": "Безплатно",
   "onboarding_plan_personal_description": "Подходящо за хора, които тепърва започват и просто искат основните функции.",
