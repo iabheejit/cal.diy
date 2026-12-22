@@ -89,6 +89,10 @@ const DEFAULT_CHROMIUM: NonNullable<PlaywrightTestConfig["projects"]>[number]["u
   contextOptions: {
     permissions: ["clipboard-read", "clipboard-write"],
   },
+  // Sandboxes can ship a Chromium build that differs from the one this Playwright version pins; unset keeps the bundled browser.
+  ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } }
+    : {}),
 };
 
 const config: PlaywrightTestConfig = {
