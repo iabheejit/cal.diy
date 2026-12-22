@@ -782,18 +782,16 @@ following
 
 [Follow these steps](./packages/app-store/pipedrive-crm/)
 
-### Rate Limiting with Unkey
+### Rate Limiting
 
-Cal.diy uses [Unkey](https://unkey.com) for rate limiting. This is an optional feature and is not required for self-hosting.
+Rate limiting is on by default. Without further setup the server counts requests in memory, per process, and the counts reset on restart. Per-IP limits read only the `x-real-ip` header, so your proxy must set it and overwrite any value the client sends. Without that header the per-IP limits are skipped.
 
-If you want to use Unkey:
+If you run more than one replica, use [Unkey](https://unkey.com) so that all replicas share the counts:
 
 1. Sign up for an account at [unkey.com](https://unkey.com)
 2. Create a Root key with permissions for
    `ratelimit.create_namespace` and `ratelimit.limit`
 3. Copy the root key to your `.env` file into the `UNKEY_ROOT_KEY` field
-
-Note: If you don't configure Unkey, the same limits (except those on text messages) are enforced in memory by each server process. Counts reset on restart and are not shared between instances, so use Unkey if you run more than one. Per-IP limits use the `x-real-ip` header, which your reverse proxy must set, overwriting any value the client sends; without it those limits are skipped.
 
 ## Contributing
 
