@@ -1,5 +1,6 @@
 import { prisma } from "@calcom/prisma";
 import { SMSLockState } from "@calcom/prisma/enums";
+import logger from "./logger";
 import type { RateLimitHelper } from "./rateLimit";
 import { rateLimiter } from "./rateLimit";
 
@@ -29,6 +30,13 @@ async function changeSMSLockState(identifier: string, status: SMSLockState) {
     userId = Number(identifier.slice(9));
   } else if (identifier.startsWith("sms:team:")) {
     teamId = Number(identifier.slice(9));
+  }
+
+  // Identifiers that name neither a user nor a team (sms-manager uses its own format) have no
+  // account to lock. Falling through would query a team with an undefined id and throw.
+  if (!userId && !teamId) {
+    logger.warn("Not changing SMS lock state: identifier names no user or team");
+    return;
   }
 
   if (userId) {

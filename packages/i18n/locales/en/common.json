@@ -484,6 +484,8 @@
   "show_password": "Show password",
   "hide_password": "Hide password",
   "try_again": "Try again",
+  "slots_rate_limited_title": "Too many requests",
+  "slots_rate_limited_message": "Availability could not be loaded because this page was requested too often. Wait a minute, then try again.",
   "request_is_expired": "That request is expired.",
   "reset_instructions": "Enter the email address associated with your account and we will send you a link to reset your password.",
   "request_is_expired_instructions": "That request is expired. Go back and enter the email associated with your account and we will send you another link to reset your password.",

@@ -1,5 +1,7 @@
 import { ErrorWithCode } from "@calcom/lib/errors";
+import { HttpError } from "@calcom/lib/http-error";
 import { TRPCError } from "@trpc/server";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { describe, expect, it } from "vitest";
 import { createCallerFactory, procedure, router } from "../trpc";
 import { errorConversionMiddleware } from "./errorConversionMiddleware";
@@ -18,6 +20,12 @@ const testRouter = router({
   }),
   trpcError: guarded.query(() => {
     throw new TRPCError({ code: "NOT_FOUND", message: "missing" });
+  }),
+  rateLimited: guarded.query(() => {
+    throw new HttpError({ statusCode: 429, message: "Rate limit exceeded. Try again in 12 seconds." });
+  }),
+  otherHttpError: guarded.query(() => {
+    throw new HttpError({ statusCode: 403, message: "nope" });
   }),
   ok: guarded.query(() => "fine"),
 });
@@ -59,5 +67,18 @@ describe("errorConversionMiddleware", () => {
 
   it("returns successful results untouched", async () => {
     await expect(caller.ok()).resolves.toBe("fine");
+  });
+
+  it("turns an HttpError 429 from the rate limiter into TOO_MANY_REQUESTS with HTTP status 429", async () => {
+    const error = await errorOf(() => caller.rateLimited());
+    expect(error.code).toBe("TOO_MANY_REQUESTS");
+    expect(getHTTPStatusCodeFromError(error)).toBe(429);
+    expect(error.message).toBe("Rate limit exceeded. Try again in 12 seconds.");
+    expect(error.cause).toBeInstanceOf(HttpError);
+  });
+
+  it("leaves HttpErrors with other statuses unchanged", async () => {
+    const error = await errorOf(() => caller.otherHttpError());
+    expect(error.code).toBe("INTERNAL_SERVER_ERROR");
   });
 });

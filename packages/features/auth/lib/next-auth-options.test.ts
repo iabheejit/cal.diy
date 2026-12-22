@@ -38,6 +38,7 @@ vi.mock("@calcom/lib/checkRateLimitAndThrowError", () => ({
 
 vi.mock("@calcom/lib/server/PiiHasher", () => ({
   hashEmail: vi.fn((email: string) => `hashed_${email}`),
+  piiHasher: { hash: vi.fn((value: string) => `hashed_${value}`) },
 }));
 
 vi.mock("@calcom/lib/totp", () => ({
@@ -451,6 +452,59 @@ describe("CredentialsProvider authorize", () => {
       } finally {
         process.env.CALENDSO_ENCRYPTION_KEY = originalKey;
       }
+    });
+  });
+
+  describe("login rate limit key", () => {
+    const credentials = { email: "Test@Example.com ", password: "pw", totpCode: "", backupCode: "" };
+
+    async function limitedIdentifier(request?: { headers: Record<string, string | string[]> }) {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockClear();
+      mockFindByEmailAndIncludeProfilesAndPassword.mockResolvedValue(null);
+      await expect(authorizeCredentials(credentials, request)).rejects.toThrow(
+        ErrorCode.IncorrectEmailPassword
+      );
+      expect(checkRateLimitAndThrowError).toHaveBeenCalledTimes(1);
+      return vi.mocked(checkRateLimitAndThrowError).mock.calls[0][0].identifier;
+    }
+
+    it("is checked before the account lookup, so unknown emails are limited too", async () => {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockRejectedValueOnce(new Error("limited"));
+      await expect(
+        authorizeCredentials(credentials, { headers: { "x-real-ip": "203.0.113.5" } })
+      ).rejects.toThrow("limited");
+      expect(mockFindByEmailAndIncludeProfilesAndPassword).not.toHaveBeenCalled();
+    });
+
+    it("combines the normalized email and the client IP, without raw values", async () => {
+      const identifier = await limitedIdentifier({ headers: { "x-real-ip": "203.0.113.5" } });
+      expect(identifier).toBe("login:hashed_test@example.com:hashed_203.0.113.5");
+    });
+
+    it("gives the same email a different key from another network", async () => {
+      const a = await limitedIdentifier({ headers: { "x-real-ip": "203.0.113.5" } });
+      const b = await limitedIdentifier({ headers: { "x-real-ip": "198.51.100.7" } });
+      expect(a).not.toBe(b);
+    });
+
+    it("ignores forgeable forwarding headers", async () => {
+      const a = await limitedIdentifier({
+        headers: { "x-real-ip": "203.0.113.5", "x-forwarded-for": "1.1.1.1", "cf-connecting-ip": "2.2.2.2" },
+      });
+      const b = await limitedIdentifier({
+        headers: { "x-real-ip": "203.0.113.5", "x-forwarded-for": "9.9.9.9", "cf-connecting-ip": "8.8.8.8" },
+      });
+      expect(a).toBe(b);
+    });
+
+    it("falls back to the email alone when there is no usable client IP", async () => {
+      expect(await limitedIdentifier({ headers: {} })).toBe("login:hashed_test@example.com");
+      expect(await limitedIdentifier(undefined)).toBe("login:hashed_test@example.com");
+      expect(await limitedIdentifier({ headers: { "x-real-ip": "not-an-ip" } })).toBe(
+        "login:hashed_test@example.com"
+      );
     });
   });
 });

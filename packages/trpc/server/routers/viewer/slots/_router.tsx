@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import publicProcedure from "../../../procedures/publicProcedure";
 import { router } from "../../../trpc";
+import { checkSlotsRateLimit } from "./checkSlotsRateLimit";
 import { ZIsAvailableInputSchema, ZIsAvailableOutputSchema } from "./isAvailable.schema";
 import { ZRemoveSelectedSlotInputSchema } from "./removeSelectedSlot.schema";
 import { ZReserveSlotInputSchema } from "./reserveSlot.schema";
@@ -16,6 +17,7 @@ type SlotsRouterHandlerCache = {
 /** This should be called getAvailableSlots */
 export const slotsRouter = router({
   getSchedule: publicProcedure.input(ZGetScheduleInputSchema).query(async ({ input, ctx }) => {
+    await checkSlotsRateLimit(ctx.req ?? {}, "getSchedule");
     const { getScheduleHandler } = await import("./getSchedule.handler");
 
     return getScheduleHandler({
@@ -24,6 +26,7 @@ export const slotsRouter = router({
     });
   }),
   reserveSlot: publicProcedure.input(ZReserveSlotInputSchema).mutation(async ({ input, ctx }) => {
+    await checkSlotsRateLimit(ctx.req ?? {}, "reserveSlot");
     const { reserveSlotHandler } = await import("./reserveSlot.handler");
 
     return reserveSlotHandler({
