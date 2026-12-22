@@ -1,3 +1,4 @@
+import { Prisma } from "@calcom/prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import handler from "../../googlecalendar/api/callback";
 import { issueState, mockRequest, REJECTED_STATES } from "./callbackStateFixtures";
@@ -11,8 +12,11 @@ const mocks = vi.hoisted(() => ({
   upsertSelectedCalendar: vi.fn(),
   getGoogleAppKeys: vi.fn(),
   relinkInvalidCalendars: vi.fn(),
+  renewSelectedCalendar: vi.fn(),
+  installGoogleMeet: vi.fn(),
 }));
 
+vi.mock("../../googlecalendar/lib/installGoogleMeet", () => ({ installGoogleMeet: mocks.installGoogleMeet }));
 vi.mock("googleapis-common", () => ({
   OAuth2Client: class {
     getToken = mocks.getToken;
@@ -34,7 +38,7 @@ vi.mock("@calcom/features/credentials/services/CredentialDataService", () => ({
   buildCredentialCreateData: (data: object) => data,
 }));
 vi.mock("@calcom/lib/connectedCalendar", () => ({
-  renewSelectedCalendarCredentialId: vi.fn(),
+  renewSelectedCalendarCredentialId: mocks.renewSelectedCalendar,
   relinkInvalidCalendars: mocks.relinkInvalidCalendars,
 }));
 vi.mock("./updateProfilePhotoGoogle", () => ({ updateProfilePhotoGoogle: vi.fn() }));
@@ -80,7 +84,23 @@ describe("google calendar callback", () => {
 
     expect(mocks.getToken).toHaveBeenCalledWith("abc");
     expect(mocks.createCredential).toHaveBeenCalledTimes(1);
+    expect(mocks.installGoogleMeet).toHaveBeenCalledWith(1);
     expect(redirectUrl()).toBe("http://app.cal.local:3000/done");
+  });
+
+  it.each([
+    [true, 1, "http://app.cal.local:3000/done"],
+    [false, 0, "http://app.cal.local:3000/done?error=account_already_linked"],
+  ])("installs Google Meet for an already selected calendar only if it was taken over (%s)", async (takenOver, installs, url) => {
+    mocks.upsertSelectedCalendar.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("duplicate", { code: "P2002", clientVersion: "test" })
+    );
+    mocks.renewSelectedCalendar.mockResolvedValueOnce(takenOver);
+
+    const { redirectUrl } = await callback({ code: "abc", state: issueState() });
+
+    expect(mocks.installGoogleMeet).toHaveBeenCalledTimes(installs);
+    expect(redirectUrl()).toBe(url);
   });
 
   it("connects when the add route was opened without any state", async () => {
@@ -115,6 +135,7 @@ describe("google calendar callback", () => {
 
     expect(mocks.deleteCredential).toHaveBeenCalledWith({ id: 10 });
     expect(mocks.upsertSelectedCalendar).not.toHaveBeenCalled();
+    expect(mocks.installGoogleMeet).not.toHaveBeenCalled();
     expect(redirectUrl()).toBe("http://app.cal.local:3000/done?error=oauth_connection_failed");
   });
 

@@ -23,6 +23,7 @@ import { getOAuthErrorRedirectUrl } from "../../_utils/oauth/getOAuthErrorRedire
 import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import { updateProfilePhotoGoogle } from "../../_utils/oauth/updateProfilePhotoGoogle";
 import { getGoogleAppKeys } from "../lib/getGoogleAppKeys";
+import { installGoogleMeet } from "../lib/installGoogleMeet";
 
 const log = logger.getSubLogger({ prefix: ["googlecalendar/api/callback"] });
 
@@ -135,6 +136,7 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
       // it is possible a selectedCalendar was orphaned, in this situation-
       // we want to recover by connecting the existing selectedCalendar to the new Credential.
       if (await renewSelectedCalendarCredentialId(selectedCalendarWhereUnique, gcalCredential.id)) {
+        await installGoogleMeet(req.session.user.id);
         res.redirect(
           getSafeRedirectUrl(state.returnTo) ??
             getInstalledAppPath({ variant: "calendar", slug: "google-calendar" })
@@ -164,7 +166,8 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
     log.warn("Relinking Google calendars failed", safeStringify({ credentialId: gcalCredential.id }));
   }
 
-  // No need to install? Redirect to the returnTo URL
+  await installGoogleMeet(req.session.user.id);
+
   if (!state.installGoogleVideo) {
     res.redirect(
       getSafeRedirectUrl(state.returnTo) ??
@@ -173,28 +176,6 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
     return;
   }
 
-  const existingGoogleMeetCredential = await CredentialRepository.findFirstByUserIdAndType({
-    userId: req.session.user.id,
-    type: "google_video",
-  });
-
-  // If the user already has a google meet credential, there's nothing to do in here
-  if (existingGoogleMeetCredential) {
-    res.redirect(
-      getSafeRedirectUrl(`${WEBAPP_URL}/apps/installed/conferencing?hl=google-meet`) ??
-        getInstalledAppPath({ variant: "conferencing", slug: "google-meet" })
-    );
-    return;
-  }
-
-  // Create a new google meet credential
-  const googleMeetCredentialData = buildCredentialCreateData({
-    userId: req.session.user.id,
-    type: "google_video",
-    key: {},
-    appId: "google-meet",
-  });
-  await CredentialRepository.create(googleMeetCredentialData);
   res.redirect(
     getSafeRedirectUrl(`${WEBAPP_URL}/apps/installed/conferencing?hl=google-meet`) ??
       getInstalledAppPath({ variant: "conferencing", slug: "google-meet" })
