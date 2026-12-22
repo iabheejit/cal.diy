@@ -9,15 +9,14 @@ import { Button } from "@calcom/ui/components/button";
 import { EmptyScreen } from "@calcom/ui/components/empty-screen";
 import { ShellSubHeading } from "@calcom/ui/components/layout";
 import { List } from "@calcom/ui/components/list";
-import { showToast } from "@calcom/ui/components/toast";
 import { revalidateSettingsCalendars } from "@calcom/web/app/cache/path/settings/my-account";
 import AppListCardWebWrapper from "@calcom/web/modules/apps/components/AppListCardWebWrapper";
 import { SkeletonLoader } from "@calcom/web/modules/apps/components/SkeletonLoader";
 import { SelectedCalendarsSettingsWebWrapper } from "@calcom/web/modules/calendars/components/SelectedCalendarsSettingsWebWrapper";
 import SubHeadingTitleWithConnections from "@components/integrations/SubHeadingTitleWithConnections";
-import useRouterQuery from "@lib/hooks/useRouterQuery";
+import { useOAuthErrorToast } from "@lib/hooks/useOAuthErrorToast";
 import { QueryCell } from "@lib/QueryCell";
-import { Suspense, useEffect } from "react";
+import { Suspense } from "react";
 import { DestinationCalendarSettingsWebWrapper } from "./DestinationCalendarSettingsWebWrapper";
 
 type CalendarListContainerProps = {
@@ -98,15 +97,7 @@ export function CalendarListContainer({
   fromOnboarding,
 }: CalendarListContainerProps): JSX.Element {
   const { t } = useLocale();
-  const { error, setQuery: setError } = useRouterQuery("error");
-
-  useEffect(() => {
-    if (error === "account_already_linked" || error === "no_default_calendar") {
-      showToast(t(error), "error", { id: error });
-      setError(undefined);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useOAuthErrorToast();
   const utils = trpc.useUtils();
   const onChanged = (): void => {
     Promise.allSettled([

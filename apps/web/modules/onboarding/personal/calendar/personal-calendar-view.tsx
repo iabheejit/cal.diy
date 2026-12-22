@@ -1,12 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
-
+import { useOAuthErrorToast } from "@lib/hooks/useOAuthErrorToast";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { OnboardingCard } from "../../components/OnboardingCard";
 import { OnboardingLayout } from "../../components/OnboardingLayout";
 import { OnboardingCalendarBrowserView } from "../../components/onboarding-calendar-browser-view";
@@ -21,6 +20,7 @@ type PersonalCalendarViewProps = {
 export const PersonalCalendarView = ({ userEmail }: PersonalCalendarViewProps) => {
   const router = useRouter();
   const { t } = useLocale();
+  useOAuthErrorToast();
   const { installingAppSlug, setInstallingAppSlug, createInstallHandlers } = useAppInstallation();
   const { submitPersonalOnboarding, isSubmitting } = useSubmitPersonalOnboarding();
   const scrollContainerRef = useRef<HTMLDivElement>(null);

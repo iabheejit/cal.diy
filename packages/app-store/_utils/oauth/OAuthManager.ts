@@ -10,18 +10,17 @@
  *
  * For a recommended usage example, see Zoom VideoApiAdapter.ts
  */
-import type { z } from "zod";
 
 import { CREDENTIAL_SYNC_ENDPOINT } from "@calcom/lib/constants";
 import logger from "@calcom/lib/logger";
 import { safeStringify } from "@calcom/lib/safeStringify";
-
+import type { z } from "zod";
 import type { AxiosLikeResponseToFetchResponse } from "./AxiosLikeResponseToFetchResponse";
 import type { OAuth2TokenResponseInDbWhenExistsSchema, OAuth2UniversalSchema } from "./universalSchema";
 import { OAuth2UniversalSchemaWithCalcomBackwardCompatibility } from "./universalSchema";
 
 const log = logger.getSubLogger({ prefix: ["app-store/_utils/oauth/OAuthManager"] });
-export const enum TokenStatus {
+export enum TokenStatus {
   UNUSABLE_TOKEN_OBJECT,
   UNUSABLE_ACCESS_TOKEN,
   INCONCLUSIVE,
@@ -337,7 +336,7 @@ export class OAuthManager {
         "Content-Type": "application/json",
         ...options?.headers,
       };
-      myLog.debug("Sending request using fetch", safeStringify({ customFetchOrUrlAndOptions, headers }));
+      myLog.debug("Sending request using fetch", safeStringify({ url, method: options?.method ?? "GET" }));
       // We don't catch fetch error here because such an error would be temporary and we shouldn't take any action on it.
       response = await fetch(url, {
         method: "GET",
@@ -346,14 +345,7 @@ export class OAuthManager {
       });
     }
 
-    myLog.debug(
-      "Response from request",
-      safeStringify({
-        text: await response.clone().text(),
-        status: response.status,
-        statusText: response.statusText,
-      })
-    );
+    myLog.debug("Response from request", safeStringify({ status: response.status }));
 
     const { tokenStatus, json } = await this.getAndValidateOAuth2Response({
       response,
@@ -393,7 +385,7 @@ export class OAuthManager {
    */
   public async requestRaw({ url, options }: { url: string; options: RequestInit }) {
     const myLog = log.getSubLogger({ prefix: ["requestRaw"] });
-    myLog.debug("Sending request using fetch", safeStringify({ url, options }));
+    myLog.debug("Sending request using fetch", safeStringify({ url, method: options?.method ?? "GET" }));
     if (this.autoCheckTokenExpiryOnRequest) {
       await this.getTokenObjectOrFetch();
     }
@@ -411,14 +403,7 @@ export class OAuthManager {
       ...options,
       headers: headers,
     });
-    myLog.debug(
-      "Response from request",
-      safeStringify({
-        text: await response.clone().text(),
-        status: response.status,
-        statusText: response.statusText,
-      })
-    );
+    myLog.debug("Response from request", safeStringify({ status: response.status }));
     if (this.isResponseNotOkay(response)) {
       await this.onInconclusiveResponse();
     }
@@ -552,7 +537,12 @@ export class OAuthManager {
     if (!parsedToken.success) {
       myLog.error(
         "Token parsing error:",
-        safeStringify({ issues: parsedToken.error.issues, oauth2response: json, tokenStatus })
+        safeStringify({
+          issues: parsedToken.error.issues,
+          // Key names only, since any value here can be a token
+          oauth2responseKeys: json && typeof json === "object" ? Object.keys(json) : typeof json,
+          tokenStatus,
+        })
       );
       throw new Error("Invalid token response");
     }

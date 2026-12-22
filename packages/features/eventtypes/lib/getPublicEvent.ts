@@ -1,4 +1,5 @@
 import process from "node:process";
+import { withoutUnavailableCalVideo } from "@calcom/app-store/dailyvideo/lib/isCalVideoAvailable";
 import type { LocationObject } from "@calcom/app-store/locations";
 import { privacyFilteredLocations } from "@calcom/app-store/locations";
 import { getAppFromSlug } from "@calcom/app-store/utils";
@@ -362,7 +363,7 @@ export const getPublicEvent = async (
             bookerUrl: getBookerBaseUrlSync(user.profile?.organization?.slug ?? null),
           }))
         : undefined,
-      locations: privacyFilteredLocations(locations),
+      locations: privacyFilteredLocations(await withoutUnavailableCalVideo(locations)),
       profile: {
         weekStart: users[0].weekStart,
         brandColor: users[0].brandColor,
@@ -549,7 +550,9 @@ export const getPublicEvent = async (
     description: markdownToSafeHTML(eventWithUserProfiles.description),
     metadata: eventMetaData,
     customInputs: customInputSchema.array().parse(event.customInputs || []),
-    locations: privacyFilteredLocations((eventWithUserProfiles.locations || []) as LocationObject[]),
+    locations: privacyFilteredLocations(
+      await withoutUnavailableCalVideo((eventWithUserProfiles.locations || []) as LocationObject[])
+    ),
     bookingFields: getBookingFieldsWithSystemFields(event),
     recurringEvent: isRecurringEvent(eventWithUserProfiles.recurringEvent)
       ? parseRecurringEvent(event.recurringEvent)
@@ -756,7 +759,9 @@ export const processEventDataShared = async ({
     description: markdownToSafeHTML(eventData.description),
     metadata,
     customInputs: customInputSchema.array().parse(eventData.customInputs || []),
-    locations: privacyFilteredLocations((eventData.locations || []) as LocationObject[]),
+    locations: privacyFilteredLocations(
+      await withoutUnavailableCalVideo((eventData.locations || []) as LocationObject[])
+    ),
     bookingFields: getBookingFieldsWithSystemFields(eventData),
     recurringEvent: isRecurringEvent(eventData.recurringEvent)
       ? parseRecurringEvent(eventData.recurringEvent)

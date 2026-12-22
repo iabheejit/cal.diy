@@ -4,10 +4,9 @@ import type { NextApiRequest } from "next";
 import type { IntegrationOAuthCallbackState } from "../../types";
 
 export function encodeOAuthState(req: NextApiRequest) {
-  if (typeof req.query.state !== "string") {
-    return undefined;
-  }
-  const state: IntegrationOAuthCallbackState = JSON.parse(req.query.state);
+  // A nonce is issued even without caller state, because callbacks reject a state that has none
+  const state: Partial<IntegrationOAuthCallbackState> =
+    typeof req.query.state === "string" ? JSON.parse(req.query.state) : {};
 
   const userId = req.session?.user?.id;
   if (userId && process.env.NEXTAUTH_SECRET) {

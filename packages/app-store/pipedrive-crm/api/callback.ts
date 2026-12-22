@@ -1,11 +1,9 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-
 import { WEBAPP_URL_FOR_OAUTH } from "@calcom/lib/constants";
 import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
-
+import type { NextApiRequest, NextApiResponse } from "next";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
 import createOAuthAppCredential from "../../_utils/oauth/createOAuthAppCredential";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import appConfig from "../config.json";
 import { getPipedriveAppKeys } from "../lib/getPipedriveAppKeys";
 
@@ -21,7 +19,6 @@ export interface PipedriveToken {
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { code } = req.query;
-  const state = decodeOAuthState(req);
 
   if (code && typeof code !== "string") {
     res.status(400).json({ message: "`code` must be a string" });
@@ -31,6 +28,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!req.session?.user?.id) {
     return res.status(401).json({ message: "You must be logged in to do this" });
   }
+
+  const state = requireOAuthState(req, res, appConfig.slug);
+  if (!state) return;
 
   const { client_id, client_secret } = await getPipedriveAppKeys();
 
@@ -63,7 +63,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   await createOAuthAppCredential({ appId: appConfig.slug, type: appConfig.type }, pipedriveToken, req);
 
   res.redirect(
-    getSafeRedirectUrl(state?.returnTo) ??
+    getSafeRedirectUrl(state.returnTo) ??
       getInstalledAppPath({ variant: appConfig.variant, slug: appConfig.slug })
   );
 }

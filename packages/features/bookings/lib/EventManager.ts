@@ -1,14 +1,11 @@
-import { cloneDeep, merge } from "lodash";
-import { v5 as uuidv5 } from "uuid";
-import type { z } from "zod";
-
+import process from "node:process";
 import { getCalendar } from "@calcom/app-store/_utils/getCalendar";
+import { isCalVideoAvailable } from "@calcom/app-store/dailyvideo/lib/isCalVideoAvailable";
 import { FAKE_DAILY_CREDENTIAL } from "@calcom/app-store/dailyvideo/lib/VideoApiAdapter";
-import { appKeysSchema as calVideoKeysSchema } from "@calcom/app-store/dailyvideo/zod";
 import { getLocationFromApp, MeetLocationType, MSTeamsLocationType } from "@calcom/app-store/locations";
 import getApps from "@calcom/app-store/utils";
-import { createEvent, updateEvent, deleteEvent } from "@calcom/features/calendars/lib/CalendarManager";
-import { createMeeting, updateMeeting, deleteMeeting } from "@calcom/features/conferencing/lib/videoClient";
+import { createEvent, deleteEvent, updateEvent } from "@calcom/features/calendars/lib/CalendarManager";
+import { createMeeting, deleteMeeting, updateMeeting } from "@calcom/features/conferencing/lib/videoClient";
 import { CredentialRepository } from "@calcom/features/credentials/repositories/CredentialRepository";
 import CrmManager from "@calcom/features/crmManager/crmManager";
 import CRMScheduler from "@calcom/features/crmManager/crmScheduler";
@@ -18,14 +15,17 @@ import { symmetricDecrypt } from "@calcom/lib/crypto";
 import { isDelegationCredential } from "@calcom/lib/delegationCredential";
 import logger from "@calcom/lib/logger";
 import {
-  getPiiFreeDestinationCalendar,
-  getPiiFreeUser,
-  getPiiFreeCredential,
+  getLoggableError,
   getPiiFreeCalendarEvent,
+  getPiiFreeCredential,
+  getPiiFreeDestinationCalendar,
+  getPiiFreeEventResult,
+  getPiiFreeReference,
+  getPiiFreeUser,
 } from "@calcom/lib/piiFreeData";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import { prisma } from "@calcom/prisma";
-import type { DestinationCalendar, BookingReference } from "@calcom/prisma/client";
+import type { BookingReference, DestinationCalendar } from "@calcom/prisma/client";
 import { createdEventSchema } from "@calcom/prisma/zod-utils";
 import type { AdditionalInformation, CalendarEvent, NewCalendarEventType } from "@calcom/types/Calendar";
 import type { CredentialForCalendarService } from "@calcom/types/Credential";
@@ -36,6 +36,9 @@ import type {
   PartialBooking,
   PartialReference,
 } from "@calcom/types/EventManager";
+import { cloneDeep, merge } from "lodash";
+import { v5 as uuidv5 } from "uuid";
+import type { z } from "zod";
 
 const log = logger.getSubLogger({ prefix: ["EventManager"] });
 const CALENDSO_ENCRYPTION_KEY = process.env.CALENDSO_ENCRYPTION_KEY || "";
@@ -294,20 +297,7 @@ export default class EventManager {
 
     // Fallback to cal video if no location is set
     if (!evt.location) {
-      // See if cal video is enabled & has keys
-      const calVideo = await prisma.app.findUnique({
-        where: {
-          slug: "daily-video",
-        },
-        select: {
-          keys: true,
-          enabled: true,
-        },
-      });
-
-      const calVideoKeys = calVideoKeysSchema.safeParse(calVideo?.keys);
-
-      if (calVideo?.enabled && calVideoKeys.success) evt["location"] = "integrations:daily";
+      if (await isCalVideoAvailable()) evt["location"] = "integrations:daily";
       log.warn("Falling back to cal video as no location is set");
     }
 
@@ -321,7 +311,12 @@ export default class EventManager {
       );
       // Delegation Credential case won't normally have DestinationCalendar set and thus fallback of using Google Calendar credential would be used. Identify that case.
       // TODO: We could extend this logic to Regular Credentials also. Having a Google Calendar credential would cause fallback to use that credential to create calendar and thus we could have Google Meet link
-      if (!isDelegationCredential({ credentialId: googleCalendarCredential?.id })) {
+      // Without Cal Video the location stays Google Meet, so the organizer gets the missing link warning
+      // instead of the booking being labelled with a video app that can't create a meeting
+      if (
+        !isDelegationCredential({ credentialId: googleCalendarCredential?.id }) &&
+        (await isCalVideoAvailable())
+      ) {
         log.warn(
           "Falling back to Cal Video integration for Regular Credential as Google Calendar is not set as destination calendar"
         );
@@ -471,7 +466,7 @@ export default class EventManager {
       if (!uid) {
         log.error(
           "updateLocation: No uid for booking reference. The corresponding record in third party if created is orphan now",
-          safeStringify({ result })
+          safeStringify({ result: getPiiFreeEventResult(result) })
         );
       }
 
@@ -503,7 +498,10 @@ export default class EventManager {
   }) {
     log.debug(
       "deleteCalendarEventForBookingReference",
-      safeStringify({ bookingCalendarReference: reference, event: getPiiFreeCalendarEvent(event) })
+      safeStringify({
+        bookingCalendarReference: getPiiFreeReference(reference),
+        event: getPiiFreeCalendarEvent(event),
+      })
     );
 
     const {
@@ -535,7 +533,10 @@ export default class EventManager {
   }
 
   private async deleteVideoEventForBookingReference({ reference }: { reference: PartialReference }) {
-    log.debug("deleteVideoEventForBookingReference", safeStringify({ bookingVideoReference: reference }));
+    log.debug(
+      "deleteVideoEventForBookingReference",
+      safeStringify({ bookingVideoReference: getPiiFreeReference(reference) })
+    );
     const { uid: bookingRefUid, credentialId } = reference;
 
     const videoCredential = await this.getVideoCredential(credentialId, reference.type);
@@ -831,7 +832,13 @@ export default class EventManager {
       }
     }
 
-    log.debug("deleteEventsAndMeetings", safeStringify({ calendarReferences, videoReferences }));
+    log.debug(
+      "deleteEventsAndMeetings",
+      safeStringify({
+        calendarReferences: calendarReferences.map(getPiiFreeReference),
+        videoReferences: videoReferences.map(getPiiFreeReference),
+      })
+    );
 
     // Using allSettled to ensure that if one of the promises rejects, the others will still be executed.
     // Because we are just cleaning up the events and meetings, we don't want to throw an error if one of them fails.
@@ -840,7 +847,7 @@ export default class EventManager {
         // Make it a soft error because in case a PENDING booking is rescheduled there would be no calendar events or video meetings.
         log.warn(
           "Error deleting calendar event or video meeting for booking",
-          safeStringify({ error: result.reason })
+          safeStringify({ error: getLoggableError(result.reason) })
         );
       }
     });
@@ -882,7 +889,16 @@ export default class EventManager {
           // It is completely normal to fallback for delegation credential as in that case by default no destination calendar would be set.
         }
         const createdEvent = await createEvent(credential, event);
-        log.silly("Created Calendar event using credential", safeStringify({ credential, createdEvent }));
+        // The result holds the whole event, so only its identifiers are logged
+        log.silly(
+          "Created Calendar event using credential",
+          safeStringify({
+            success: createdEvent?.success,
+            type: createdEvent?.type,
+            uid: createdEvent?.uid,
+            credentialId: credential.id,
+          })
+        );
         if (createdEvent) {
           createdEvents.push(createdEvent);
         }
@@ -911,7 +927,10 @@ export default class EventManager {
       );
       for (const destination of destinationCalendars) {
         if (eventCreated) break;
-        log.silly("Creating Calendar event", JSON.stringify({ destination }));
+        log.silly(
+          "Creating Calendar event",
+          safeStringify({ destination: getPiiFreeDestinationCalendar(destination) })
+        );
         if (destination.credentialId || destination.delegationCredentialId) {
           let credential = getCredential({
             id: {
@@ -1008,7 +1027,7 @@ export default class EventManager {
       log.warn(
         "No destination Calendar found, falling back to first connected calendar",
         safeStringify({
-          calendarCredentials: this.calendarCredentials,
+          calendarCredentials: this.calendarCredentials.map(getPiiFreeCredential),
         })
       );
       await fallbackToFirstCalendarInTheList();
@@ -1102,9 +1121,11 @@ export default class EventManager {
     booking: PartialBooking,
     newBookingId?: number
   ): Promise<Array<EventResult<NewCalendarEventType>>> {
-    let calendarReference: PartialReference[] | undefined = undefined,
-      credential;
-    log.silly("updateAllCalendarEvents", JSON.stringify({ event, booking, newBookingId }));
+    let calendarReference: PartialReference[] | undefined, credential;
+    log.silly(
+      "updateAllCalendarEvents",
+      safeStringify({ event: getPiiFreeCalendarEvent(event), bookingId: booking.id, newBookingId })
+    );
     try {
       // If a newBookingId is given, update that calendar event
       let newBooking;
@@ -1167,7 +1188,10 @@ export default class EventManager {
             (credential) => credential.type === reference?.type
           );
           for (const credential of credentials) {
-            log.silly("updateAllCalendarEvents-credential", JSON.stringify({ credentials }));
+            log.silly(
+              "updateAllCalendarEvents-credential",
+              safeStringify({ credentials: credentials.map(getPiiFreeCredential) })
+            );
             result.push(updateEvent(credential, event, bookingRefUid, calendarExternalId));
           }
         }
@@ -1279,9 +1303,10 @@ export default class EventManager {
       let success = true;
       const createdEvent = await crm.createEvent(event).catch((error) => {
         success = false;
-        // We don't know the type of the error here, so for an Error instance we can read message but otherwise we stringify the error
-        const errorMsg = error instanceof Error ? error.message : JSON.stringify(error);
-        log.warn(`Error creating crm event for ${credential.type} for booking ${event?.uid}`, errorMsg);
+        log.warn(
+          `Error creating crm event for ${credential.type} for booking ${event?.uid}`,
+          safeStringify(getLoggableError(error))
+        );
       });
 
       if (createdEvent) {
@@ -1315,7 +1340,10 @@ export default class EventManager {
         const crm = new CrmManager(credential);
         const updatedEvent = await crm.updateEvent(reference.uid, event).catch((error) => {
           success = false;
-          log.warn(`Error updating crm event for ${credential.type} for booking ${event?.uid}`, error);
+          log.warn(
+            `Error updating crm event for ${credential.type} for booking ${event?.uid}`,
+            safeStringify(getLoggableError(error))
+          );
         });
 
         updatedEvents.push({

@@ -6,6 +6,7 @@ import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/ev
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { prisma } from "@calcom/prisma";
 import { beforeEach, describe, expect, test } from "vitest";
+
 const testUser = {
   email: "test@test.com",
   username: "test-user",
@@ -51,6 +52,9 @@ describe("deleteCredential", () => {
       ]);
 
       await PrismaAppRepository.seedApp("zoomvideo");
+      await prisma.app.create({
+        data: { slug: "daily-video", dirName: "dailyvideo", enabled: true, keys: { api_key: "key" } },
+      });
 
       await setupCredential({ userId: user.id, type: "zoom_video", appId: "zoom" });
 
@@ -66,6 +70,22 @@ describe("deleteCredential", () => {
       const nonChangedEventType = eventTypeQuery.find((eventType) => eventType.id === 2)?.locations;
       expect(nonChangedEventType).toBeDefined();
       expect(nonChangedEventType![0]).toEqual({ type: "integrations:msteams" });
+    });
+    test("Delete video credential when Cal Video has no keys", async () => {
+      const handleDeleteCredential = (await import("./handleDeleteCredential")).default;
+
+      const user = await new UserRepository(prisma).create({
+        ...testUser,
+      });
+
+      await addEventTypesToDb([{ id: 1, userId: user.id, locations: [{ type: "integrations:zoom" }] }]);
+      await PrismaAppRepository.seedApp("zoomvideo");
+      await setupCredential({ userId: user.id, type: "zoom_video", appId: "zoom" });
+
+      await handleDeleteCredential({ userId: user.id, userMetadata: user.metadata, credentialId: 123 });
+
+      const [eventType] = await new EventTypeRepository(prisma).findAllByUserId({ userId: user.id });
+      expect(eventType.locations).toEqual([]);
     });
     test("Delete calendar credential", async () => {
       const handleDeleteCredential = (await import("./handleDeleteCredential")).default;
@@ -120,6 +140,39 @@ describe("deleteCredential", () => {
 
       const eventTypeCalendarAfter = await DestinationCalendarRepository.getByEventTypeId(eventTypes[0].id);
       expect(eventTypeCalendarAfter).toBeNull();
+    });
+
+    describe("event type destination calendars", () => {
+      const setup = async ({ withWorkingConnection }: { withWorkingConnection: boolean }) => {
+        const user = await new UserRepository(prisma).create({ ...testUser });
+        await addEventTypesToDb([1, 2, 3].map((id) => ({ id, userId: user.id })));
+        await PrismaAppRepository.seedApp("googlecalendar");
+        const google = { userId: user.id, type: "google_calendar", appId: "google-calendar" };
+        await setupCredential({ ...google, invalid: true });
+        if (withWorkingConnection) await setupCredential({ ...google, id: 124 });
+
+        const row = { integration: "google_calendar", externalId: "a@google.com" };
+        const add = (eventTypeId: number, credentialId: number | null) =>
+          prisma.destinationCalendar.create({ data: { ...row, eventTypeId, credentialId } });
+        await add(1, withWorkingConnection ? 124 : 123);
+        await add(2, null);
+        await prisma.destinationCalendar.create({
+          data: { ...row, eventTypeId: 3, credentialId: null, delegationCredentialId: "delegation-1" },
+        });
+
+        const handleDeleteCredential = (await import("./handleDeleteCredential")).default;
+        await handleDeleteCredential({ userId: user.id, userMetadata: user.metadata, credentialId: 123 });
+        const rows = await prisma.destinationCalendar.findMany();
+        return rows.map((calendar) => calendar.eventTypeId).sort();
+      };
+
+      test("keeps those of the working connection when the broken one is removed", async () => {
+        expect(await setup({ withWorkingConnection: true })).toEqual([1, 2, 3]);
+      });
+
+      test("removes those of the last connection, keeping delegated ones", async () => {
+        expect(await setup({ withWorkingConnection: false })).toEqual([3]);
+      });
     });
 
     // TODO: Add test for payment apps

@@ -1,12 +1,16 @@
 import { prisma } from "@calcom/prisma/__mocks__/prisma";
+import { inspect } from "node:util";
 import { getCalendar } from "@calcom/app-store/_utils/getCalendar";
-import type { CalendarEvent } from "@calcom/types/Calendar";
+import type { Calendar, CalendarEvent } from "@calcom/types/Calendar";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  createEvent,
   deduplicateCredentialsBasedOnSelectedCalendars,
   deleteEvent,
   getCalendarCredentials,
+  getConnectedCalendars,
   processEvent,
+  updateEvent,
 } from "./CalendarManager";
 
 vi.mock("@calcom/prisma", () => ({
@@ -28,6 +32,7 @@ vi.mock("@calcom/app-store/locations", () => ({
 
 vi.mock("@calcom/lib/CalEventParser", () => ({
   getRichDescription: vi.fn(() => "Test description"),
+  getUid: vi.fn(() => "uid"),
 }));
 
 vi.mock("@calcom/app-store/delegationCredential", () => ({
@@ -606,5 +611,131 @@ describe("CalendarManager tests", () => {
 
       expect(result).toEqual({});
     });
+  });
+});
+
+describe("fn: getConnectedCalendars with selected calendars the provider no longer lists", () => {
+  const connection = (id: number, listed: string[] | Error) => ({
+    integration: { type: "google_calendar", slug: "google-calendar" },
+    credential: { id, delegatedToId: null },
+    calendar: async () => ({
+      listCalendars: async () => {
+        if (listed instanceof Error) throw listed;
+        return listed.map((externalId) => ({ externalId, integration: "google_calendar" }));
+      },
+    }),
+  });
+  const row = (externalId: string, credentialId: number | null) => ({
+    externalId,
+    credentialId,
+    integration: "google_calendar",
+  });
+  const run = (
+    connections: ReturnType<typeof connection>[],
+    rows: ReturnType<typeof row>[],
+    destination?: string
+  ) =>
+    getConnectedCalendars(
+      connections as unknown as Parameters<typeof getConnectedCalendars>[0],
+      rows,
+      destination
+    );
+  const missing = (result: Awaited<ReturnType<typeof run>>) =>
+    result.connectedCalendars.map((c) => (c.missingCalendars ?? []).map((cal) => cal.externalId));
+
+  it("lists them read-only and selected under their own connection, never as a bookable calendar", async () => {
+    const result = await run([connection(1, ["a"]), connection(2, ["b"])], [row("gone", 2)], "gone");
+
+    expect(missing(result)).toEqual([[], ["gone"]]);
+    expect(result.connectedCalendars[1].missingCalendars?.[0]).toMatchObject({
+      isSelected: true,
+      readOnly: true,
+      primary: null,
+      credentialId: 2,
+    });
+    expect(result.connectedCalendars[1].calendars?.map((cal) => cal.externalId)).toEqual(["b"]);
+    expect(result.destinationCalendar).toBeUndefined();
+  });
+
+  it("lists a row without a credential id once, and only when no connection has it", async () => {
+    const result = await run(
+      [connection(1, ["a"]), connection(2, ["b"])],
+      [row("gone", null), row("gone", null), row("b", null)]
+    );
+
+    expect(missing(result)).toEqual([["gone"], []]);
+  });
+
+  it("still lists them when the provider returns no calendars at all", async () => {
+    expect(missing(await run([connection(1, [])], [row("gone", 1)]))).toEqual([["gone"]]);
+  });
+
+  it("does not call a calendar missing when its connection could not be listed", async () => {
+    const result = await run(
+      [connection(1, new Error("down")), connection(2, ["b"])],
+      [row("x", 1), row("y", null)]
+    );
+
+    expect(missing(result)).toEqual([[], []]);
+  });
+});
+
+describe("calendar event logging", () => {
+  const SENTINEL = "sentinel-attendee@example.com";
+  const providerError = () =>
+    Object.assign(new Error("Request failed"), {
+      code: 500,
+      config: { data: JSON.stringify({ attendees: [{ email: SENTINEL }] }) },
+      response: { config: { data: SENTINEL } },
+    });
+  const credential = {
+    id: 1,
+    type: "google_calendar",
+    key: {},
+    encryptedKey: null,
+    userId: 1,
+    user: { email: "host@example.com" },
+    teamId: null,
+    appId: "google-calendar",
+    invalid: false,
+    delegationCredentialId: null,
+    delegatedTo: null,
+  };
+  const event = () =>
+    buildCalendarEvent({ attendees: [{ name: "A", email: SENTINEL, timeZone: "UTC" }] }) as CalendarEvent;
+
+  // Everything any logger prints ends up on console
+  const captureLogs = () => {
+    const lines: string[] = [];
+    for (const method of ["log", "info", "warn", "error", "debug", "trace"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args) => {
+        lines.push(inspect(args, { depth: 10 }));
+      });
+    }
+    return lines;
+  };
+
+  it.each([
+    ["createEvent", () => createEvent(credential, event())],
+    ["updateEvent", () => updateEvent(credential, event(), "uid", "external")],
+    [
+      "deleteEvent without an adapter",
+      () => deleteEvent({ credential, bookingRefUid: "uid", event: event() }),
+    ],
+  ])("%s does not log attendee addresses", async (name, run) => {
+    const calendar = {
+      createEvent: vi.fn().mockRejectedValue(providerError()),
+      updateEvent: vi.fn().mockRejectedValue(providerError()),
+    };
+    vi.mocked(getCalendar).mockResolvedValue(
+      name.startsWith("delete") ? null : (calendar as unknown as Calendar)
+    );
+    const spies = captureLogs();
+
+    await run();
+
+    expect(spies.join("\n")).toMatch(/failed|Could not do/);
+    expect(spies.join("\n")).not.toContain(SENTINEL);
+    vi.restoreAllMocks();
   });
 });

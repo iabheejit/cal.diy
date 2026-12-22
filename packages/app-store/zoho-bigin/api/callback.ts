@@ -1,14 +1,12 @@
+import { WEBAPP_URL } from "@calcom/lib/constants";
+import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
 import axios from "axios";
 import type { NextApiRequest, NextApiResponse } from "next";
 import qs from "qs";
-
-import { WEBAPP_URL } from "@calcom/lib/constants";
-import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
-
 import getAppKeysFromSlug from "../../_utils/getAppKeysFromSlug";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
 import createOAuthAppCredential from "../../_utils/oauth/createOAuthAppCredential";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import appConfig from "../config.json";
 
 function isAuthorizedAccountsServerUrl(accountsServer: string) {
@@ -27,7 +25,6 @@ function isAuthorizedAccountsServerUrl(accountsServer: string) {
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { code, "accounts-server": accountsServer } = req.query;
-  const state = decodeOAuthState(req);
 
   if (code && typeof code !== "string") {
     res.status(400).json({ message: "`code` must be a string" });
@@ -48,6 +45,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.status(401).json({ message: "You must be logged in to do this" });
     return;
   }
+
+  const state = requireOAuthState(req, res, appConfig.slug);
+  if (!state) return;
 
   const appKeys = await getAppKeysFromSlug(appConfig.slug);
 
@@ -80,7 +80,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   await createOAuthAppCredential({ appId: appConfig.slug, type: appConfig.type }, tokenInfo.data, req);
 
   res.redirect(
-    getSafeRedirectUrl(state?.returnTo) ??
+    getSafeRedirectUrl(state.returnTo) ??
       getInstalledAppPath({ variant: appConfig.variant, slug: appConfig.slug })
   );
 }

@@ -1,6 +1,6 @@
+import { Injectable } from "@nestjs/common";
 import { PrismaReadService } from "@/modules/prisma/prisma-read.service";
 import { PrismaWriteService } from "@/modules/prisma/prisma-write.service";
-import { Injectable } from "@nestjs/common";
 
 // It ensures that we work on userLevel calendars only
 const ensureUserLevelWhere = {
@@ -8,11 +8,13 @@ const ensureUserLevelWhere = {
 };
 
 export const NO_SELECTED_CALENDAR_FOUND = "No SelectedCalendar found.";
-export const MULTIPLE_SELECTED_CALENDARS_FOUND = "Multiple SelecteCalendars found. Skipping deletion";
 
 @Injectable()
 export class SelectedCalendarsRepository {
-  constructor(private readonly dbRead: PrismaReadService, private readonly dbWrite: PrismaWriteService) {}
+  constructor(
+    private readonly dbRead: PrismaReadService,
+    private readonly dbWrite: PrismaWriteService
+  ) {}
 
   async upsertSelectedCalendar(
     externalId: string,
@@ -103,7 +105,6 @@ export class SelectedCalendarsRepository {
     externalId: string,
     delegationCredentialId?: string
   ) {
-    // Using deleteMany because userId_externalId_integration_eventTypeId is a unique constraint but with eventTypeId being nullable, causing it to be not used as a unique constraint
     const records = await this.dbWrite.prisma.selectedCalendar.findMany({
       where: {
         userId,
@@ -119,14 +120,13 @@ export class SelectedCalendarsRepository {
       throw new Error(NO_SELECTED_CALENDAR_FOUND);
     }
 
-    if (records.length > 1) {
-      throw new Error(MULTIPLE_SELECTED_CALENDARS_FOUND);
-    }
-
-    return await this.dbWrite.prisma.selectedCalendar.delete({
+    // The unique constraint does not cover a null eventTypeId, so one calendar can have several rows
+    await this.dbWrite.prisma.selectedCalendar.deleteMany({
       where: {
-        id: records[0].id,
+        id: { in: records.map((record) => record.id) },
       },
     });
+
+    return records[0];
   }
 }

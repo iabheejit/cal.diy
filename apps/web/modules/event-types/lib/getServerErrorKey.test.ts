@@ -8,6 +8,9 @@ describe("getServerErrorKey", () => {
     );
     expect(getServerErrorKey("host_not_team_member")).toBe("host_not_team_member");
     expect(getServerErrorKey("event_type_owner_cannot_change")).toBe("event_type_owner_cannot_change");
+    expect(getServerErrorKey("event_type_requires_google_calendar_error")).toBe(
+      "event_type_requires_google_calendar_error"
+    );
   });
 
   it("returns null for anything else", () => {

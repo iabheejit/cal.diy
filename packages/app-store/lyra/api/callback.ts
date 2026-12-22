@@ -4,22 +4,23 @@ import prisma from "@calcom/prisma";
 import type { NextApiRequest, NextApiResponse } from "next";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
 import createOAuthAppCredential from "../../_utils/oauth/createOAuthAppCredential";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import { getLyraAppKeys, LYRA_API_URL } from "../lib";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const state = decodeOAuthState(req);
-
-  // Handle user denial or other OAuth errors gracefully
-  if (req.query.error) {
-    const errorReturnTo = getSafeRedirectUrl(state?.onErrorReturnTo) ?? "/apps/installed/conferencing";
-    res.redirect(errorReturnTo);
-    return;
-  }
-
   const userId = req.session?.user.id;
   if (!userId) {
     return res.status(404).json({ message: "No user found" });
+  }
+
+  const state = requireOAuthState(req, res, "lyra");
+  if (!state) return;
+
+  // Handle user denial or other OAuth errors gracefully
+  if (req.query.error) {
+    const errorReturnTo = getSafeRedirectUrl(state.onErrorReturnTo) ?? "/apps/installed/conferencing";
+    res.redirect(errorReturnTo);
+    return;
   }
 
   const { code } = req.query;
@@ -75,6 +76,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   await createOAuthAppCredential({ appId: "lyra", type: "lyra_video" }, responseBody, req);
 
   res.redirect(
-    getSafeRedirectUrl(state?.returnTo) ?? getInstalledAppPath({ variant: "conferencing", slug: "lyra" })
+    getSafeRedirectUrl(state.returnTo) ?? getInstalledAppPath({ variant: "conferencing", slug: "lyra" })
   );
 }

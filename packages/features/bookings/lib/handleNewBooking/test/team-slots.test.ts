@@ -7,6 +7,7 @@ import {
   getGoogleCalendarCredential,
   getOrganizer,
   getScenarioData,
+  mockCalendarToHaveNoBusySlots,
   TestData,
 } from "@calcom/testing/lib/bookingScenario/bookingScenario";
 import dayjs from "@calcom/dayjs";
@@ -31,6 +32,7 @@ function getHost({ id, email }: { id: number; email: string }) {
 }
 
 async function createTeamScenario({ withHosts = true }: { withHosts?: boolean } = {}) {
+  mockCalendarToHaveNoBusySlots("googlecalendar");
   await createBookingScenario(
     getScenarioData({
       eventTypes: [

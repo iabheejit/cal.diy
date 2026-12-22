@@ -86,3 +86,8 @@
 ## 2026-12-22 | Milestone 6 | COMPLETED (v5.1.0)
 - The owner confirmed that a real invite arrived. It landed in the spam folder, so delivery works but inbox placement doesn't yet.
 **Resume**: <!-- RESUME: look into spam placement for mail.reinglobal.org; M5 AC 10 (Google and Zoom); restore test; optional main ruleset -->
+
+## 2026-12-22 | Milestones 7 and 8 | v5.3.0 live, v5.4.0 (7a) release candidate
+- M8: PR #9 deployed; Railway service `background-jobs` runs every 5 minutes. The first 12 scheduled runs all passed; no failed requests during the release.
+- M7a: built and reviewed on milestone/7a-safe-calendars. The owner has set up the Google and Zoho apps; no calendar is to be connected before 7a is live, and the team waits for 7b.
+**Resume**: <!-- RESUME: PR for 7a, owner's OK, merge and deploy; test Google, then Zoho with the owner's account; then 7b (encrypt saved connections); then the Zoom submission -->

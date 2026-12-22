@@ -1,14 +1,14 @@
+import process from "node:process";
+import { HttpError } from "@calcom/lib/http-error";
+import { getServerErrorFromUnknown } from "@calcom/lib/server/getServerErrorFromUnknown";
+import { performance } from "@calcom/lib/server/perfObserver";
+import { withoutRequestDetails } from "@calcom/lib/server/withoutRequestDetails";
+import { TRPCError } from "@trpc/server";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import type { Params } from "app/_types";
 import { ApiError } from "next/dist/server/api-utils";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-
-import { HttpError } from "@calcom/lib/http-error";
-import { getServerErrorFromUnknown } from "@calcom/lib/server/getServerErrorFromUnknown";
-import { performance } from "@calcom/lib/server/perfObserver";
-
-import { TRPCError } from "@trpc/server";
-import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 
 type Handler<T extends NextResponse | Response = NextResponse> = (
   req: NextRequest,
@@ -56,7 +56,7 @@ export const defaultResponderForAppDir = <T extends NextResponse | Response = Ne
 
       // Don't report 400-499 errors to Sentry/console
       if (!(serverError.statusCode >= 400 && serverError.statusCode < 500)) {
-        console.error(serverError);
+        console.error(withoutRequestDetails(serverError));
         const { captureException } = await import("@sentry/nextjs");
         captureException(error);
       }

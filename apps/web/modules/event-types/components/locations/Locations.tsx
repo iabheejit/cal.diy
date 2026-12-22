@@ -1,15 +1,8 @@
-import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { ErrorMessage } from "@hookform/error-message";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { useFieldArray } from "react-hook-form";
-import type { UseFormGetValues, UseFormSetValue, Control, FormState } from "react-hook-form";
-
 import type { EventLocationType } from "@calcom/app-store/locations";
 import { getLocationByType, MeetLocationType } from "@calcom/app-store/locations";
 import { useIsPlatform } from "@calcom/atoms/hooks/useIsPlatform";
 import type { LocationCustomClassNames } from "@calcom/features/eventtypes/components/locations/types";
-import type { LocationFormValues, EventTypeSetupProps } from "@calcom/features/eventtypes/lib/types";
+import type { EventTypeSetupProps, LocationFormValues } from "@calcom/features/eventtypes/lib/types";
 import CheckboxField from "@calcom/features/form/components/CheckboxField";
 import type { SingleValueLocationOption } from "@calcom/features/form/components/LocationSelect";
 import LocationSelect from "@calcom/features/form/components/LocationSelect";
@@ -17,10 +10,16 @@ import ServerTrans from "@calcom/lib/components/ServerTrans";
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import classNames from "@calcom/ui/classNames";
+import { Alert } from "@calcom/ui/components/alert";
 import { Button } from "@calcom/ui/components/button";
-import { CheckIcon, CornerDownRightIcon, XIcon } from "@coss/ui/icons";
 import { showToast } from "@calcom/ui/components/toast";
-
+import { CornerDownRightIcon, XIcon } from "@coss/ui/icons";
+import { useAutoAnimate } from "@formkit/auto-animate/react";
+import { ErrorMessage } from "@hookform/error-message";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { Control, FormState, UseFormGetValues, UseFormSetValue } from "react-hook-form";
+import { useFieldArray } from "react-hook-form";
 import CalVideoSettings from "./CalVideoSettings";
 import DefaultLocationSettings from "./DefaultLocationSettings";
 import LocationInput from "./LocationInput";
@@ -253,6 +252,9 @@ const Locations: React.FC<LocationsProps> = ({
                 )}
               </div>
 
+              {isCalVideo && !option && (
+                <Alert className="mt-2" severity="warning" message={t("cal_video_unavailable_warning")} />
+              )}
               {isCalVideo && !isPlatform && <CalVideoSettings />}
 
               {eventLocationType?.supportsCustomLabel && eventLocationType?.type ? (
@@ -367,30 +369,30 @@ const Locations: React.FC<LocationsProps> = ({
             />
           </div>
         )}
-        {validLocations.some(
-          (location) =>
-            location.type === MeetLocationType && props.destinationCalendar?.integration !== "google_calendar"
-        ) && (
-          <div className="text-default flex items-center text-sm">
-            <div className="mr-1.5 h-3 w-3">
-              <CheckIcon className="h-3 w-3" />
-            </div>
-            <p className="text-default text-sm">
-              <ServerTrans
-                t={t}
-                i18nKey="event_type_requires_google_calendar"
-                components={[
-                  <Link
-                    key="event_type_requires_google_calendar"
-                    className="cursor-pointer text-blue-500 underline"
-                    href="/apps/google-calendar">
-                    here
-                  </Link>,
-                ]}
+        {validLocations.some((location) => location.type === MeetLocationType) &&
+          (team ? (
+            <Alert severity="warning" message={t("google_meet_team_destination_warning")} />
+          ) : (
+            props.destinationCalendar?.integration !== "google_calendar" && (
+              <Alert
+                severity="warning"
+                message={
+                  <ServerTrans
+                    t={t}
+                    i18nKey="event_type_requires_google_calendar"
+                    components={[
+                      <Link
+                        key="event_type_requires_google_calendar"
+                        className="cursor-pointer underline"
+                        href="/apps/google-calendar">
+                        here
+                      </Link>,
+                    ]}
+                  />
+                }
               />
-            </p>
-          </div>
-        )}
+            )
+          ))}
         {isChildrenManagedEventType && !locationAvailable && locationDetails && (
           <p className="pl-1 text-sm leading-none text-red-600">
             {t("app_not_connected", { appName: locationDetails.name })}{" "}

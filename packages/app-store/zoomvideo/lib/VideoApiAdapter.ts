@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import dayjs from "@calcom/dayjs";
 import {
   APP_CREDENTIAL_SHARING_ENABLED,
@@ -17,11 +15,11 @@ import type { CalendarEvent } from "@calcom/types/Calendar";
 import type { CredentialPayload } from "@calcom/types/Credential";
 import type { PartialReference } from "@calcom/types/EventManager";
 import type { VideoApiAdapter, VideoCallData } from "@calcom/types/VideoApiAdapter";
-
+import { z } from "zod";
 import { invalidateCredential } from "../../_utils/invalidateCredential";
-import { OAuthManager } from "../../_utils/oauth/OAuthManager";
 import { getTokenObjectFromCredential } from "../../_utils/oauth/getTokenObjectFromCredential";
 import { markTokenAsExpired } from "../../_utils/oauth/markTokenAsExpired";
+import { OAuthManager } from "../../_utils/oauth/OAuthManager";
 import { metadata } from "../_metadata";
 import { getZoomAppKeys } from "./getZoomAppKeys";
 
@@ -78,10 +76,7 @@ const meetingPasswordRequirementSchema = z
 
 export type MeetingPasswordRequirement = z.infer<typeof meetingPasswordRequirementSchema>;
 
-export function hasInvalidConsecutiveChars(
-  password: string,
-  consecutiveLength: number | undefined
-): boolean {
+export function hasInvalidConsecutiveChars(password: string, consecutiveLength: number | undefined): boolean {
   if (!consecutiveLength || consecutiveLength < 4) return false;
 
   const maxRun = consecutiveLength - 1;
@@ -167,10 +162,7 @@ function validatePasswordAgainstRequirements(
     return false;
   }
 
-  if (
-    requirements.have_special_character &&
-    !/[!@#$%^&*()_\-+=[\]{}|;:,.<>?]/.test(password)
-  ) {
+  if (requirements.have_special_character && !/[!@#$%^&*()_\-+=[\]{}|;:,.<>?]/.test(password)) {
     return false;
   }
 
@@ -187,7 +179,7 @@ function getCompliantPassword(
   defaultPassword: string | null | undefined,
   requirements: MeetingPasswordRequirement
 ): string | undefined {
-  if (!requirements ) {
+  if (!requirements) {
     return defaultPassword ?? undefined;
   }
 
@@ -359,14 +351,11 @@ const ZoomVideoApiAdapter = (credential: CredentialPayload): VideoApiAdapter => 
     error: unknown;
     clonedResponse: Response;
   }) => {
-    // In some cases, Zoom responds with xml response, so we log the response for debugging
-    // We need to see why that error occurs exactly and then later we decide if mark the access token and token object unusable or not
+    // Only the error name, because a parse error message quotes the body and the body can hold tokens
     log.error(
       "Error in JSON parsing Zoom API response",
       safeStringify({
-        error: safeStringify(error),
-        // Log Raw response body here.
-        responseBody: await clonedResponse.text(),
+        error: error instanceof Error ? error.name : typeof error,
         status: clonedResponse.status,
       })
     );
@@ -407,7 +396,7 @@ const ZoomVideoApiAdapter = (credential: CredentialPayload): VideoApiAdapter => 
           }),
         });
       },
-      isTokenObjectUnusable: async function (response) {
+      isTokenObjectUnusable: async (response) => {
         const myLog = logger.getSubLogger({ prefix: ["zoomvideo:isTokenObjectUnusable"] });
         myLog.info(safeStringify({ status: response.status, ok: response.ok }));
         if (!response.ok) {
@@ -438,7 +427,7 @@ const ZoomVideoApiAdapter = (credential: CredentialPayload): VideoApiAdapter => 
         }
         return null;
       },
-      isAccessTokenUnusable: async function (response) {
+      isAccessTokenUnusable: async (response) => {
         const myLog = logger.getSubLogger({ prefix: ["zoomvideo:isAccessTokenUnusable"] });
         myLog.info(safeStringify({ status: response.status, ok: response.ok }));
         if (!response.ok) {
@@ -452,7 +441,7 @@ const ZoomVideoApiAdapter = (credential: CredentialPayload): VideoApiAdapter => 
               clonedResponse: responseToUseInCaseOfError,
             });
           }
-          myLog.debug(safeStringify({ responseBody }));
+          myLog.debug(safeStringify({ status: response.status, code: responseBody.code }));
           // 124 is the error code for invalid access token from Zoom API
           if (responseBody.code === 124) {
             return { reason: responseBody.message ?? "" };

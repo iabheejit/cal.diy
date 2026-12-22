@@ -1,6 +1,7 @@
 import process from "node:process";
 import processExternalId from "@calcom/app-store/_utils/calendars/processExternalId";
 import { getPaymentAppData } from "@calcom/app-store/_utils/payments/getPaymentAppData";
+import { isCalVideoAvailable } from "@calcom/app-store/dailyvideo/lib/isCalVideoAvailable";
 import { metadata as GoogleMeetMetadata } from "@calcom/app-store/googlevideo/_metadata";
 import {
   getLocationValueForDB,
@@ -63,7 +64,7 @@ import { extractBaseEmail } from "@calcom/lib/extract-base-email";
 import { getBlacklistedGuestEmails } from "@calcom/lib/getBlacklistedGuestEmails";
 import { HttpError } from "@calcom/lib/http-error";
 import { criticalLogger } from "@calcom/lib/logger.server";
-import { getPiiFreeCalendarEvent, getPiiFreeEventType } from "@calcom/lib/piiFreeData";
+import { getPiiFreeCalendarEvent, getPiiFreeEventResult, getPiiFreeEventType } from "@calcom/lib/piiFreeData";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import { getServerErrorFromUnknown } from "@calcom/lib/server/getServerErrorFromUnknown";
 import { getTimeFormatStringFromUserTimeFormat } from "@calcom/lib/timeFormat";
@@ -1207,13 +1208,14 @@ async function handler(
       const mainHostCalendar = eventType.destinationCalendar || organizerUser.destinationCalendar;
 
       if (locationBodyString === MeetLocationType && mainHostCalendar?.integration !== "google_calendar") {
-        locationBodyString = "integrations:daily";
+        // Without Cal Video it stays Google Meet, so the organizer gets the missing link warning
+        if (await isCalVideoAvailable()) locationBodyString = "integrations:daily";
         organizerOrFirstDynamicGroupMemberDefaultLocationUrl = undefined;
       } else if (isManagedEventType || isTeamEventType) {
         organizerOrFirstDynamicGroupMemberDefaultLocationUrl = defaultApp?.appLink;
       }
     } else {
-      locationBodyString = "integrations:daily";
+      locationBodyString = (await isCalVideoAvailable()) ? "integrations:daily" : "";
     }
   }
 
@@ -1286,7 +1288,10 @@ async function handler(
           bookingLocation: organizerOrFirstDynamicGroupMemberDefaultLocationUrl,
           conferenceCredentialId: undefined,
         }
-      : getLocationValueForDB(locationBodyString, eventType.locations);
+      : locationBodyString
+        ? getLocationValueForDB(locationBodyString, eventType.locations)
+        : // Left empty on purpose above, and getLocationValueForDB would turn it into Cal Video
+          { bookingLocation: "", conferenceCredentialId: undefined };
 
   // Use per-host credential if available, otherwise fall back to event type credential
   const conferenceCredentialId = eventTypeCredentialId;
@@ -1955,7 +1960,7 @@ async function handler(
 
       tracingLogger.error(
         `EventManager.reschedule failure in some of the integrations ${organizerUser.username}`,
-        safeStringify({ error, results })
+        safeStringify({ error, results: results.map(getPiiFreeEventResult) })
       );
     } else {
       if (results.length) {
@@ -2061,7 +2066,7 @@ async function handler(
   } else if (isConfirmedByDefault) {
     const shouldSkipCalendarEvents = !areCalendarEventsEnabled || skipCalendarSyncTaskCreation;
     const createManager = await eventManager.create(evt, { skipCalendarEvent: shouldSkipCalendarEvents });
-    if (evt.location) {
+    if (typeof evt.location === "string") {
       booking.location = evt.location;
     }
     // This gets overridden when creating the event - to check if notes have been hidden or not. We just reset this back
@@ -2083,7 +2088,7 @@ async function handler(
 
       tracingLogger.error(
         `EventManager.create failure in some of the integrations ${organizerUser.username}`,
-        safeStringify({ error, results })
+        safeStringify({ error, results: results.map(getPiiFreeEventResult) })
       );
       evt.appsStatus = handleAppsStatus(results, booking, reqAppsStatus);
     } else {
