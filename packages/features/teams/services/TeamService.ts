@@ -23,7 +23,7 @@ export const TEAM_INVITE_EXPIRY_DAYS = 7;
 
 export interface ITeamServiceDeps {
   teamRepository: TeamRepository;
-  teamLogoRepository: Pick<TeamLogoRepository, "upsertByTeamId" | "deleteByTeamId">;
+  teamLogoRepository: Pick<TeamLogoRepository, "replaceByTeamId" | "deleteByTeamId">;
   membershipRepository: MembershipRepository;
   userRepository: Pick<UserRepository, "findByEmail">;
   inviteTokenRepository: TeamInviteTokenRepository;
@@ -106,8 +106,7 @@ export class TeamService {
   async uploadLogo({ teamId, userId, logo }: Actor & { logo: string }) {
     await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
     const data = await normalizeTeamLogo(logo);
-    const { objectKey } = await this.deps.teamLogoRepository.upsertByTeamId({ teamId, data });
-    return this.deps.teamRepository.update({ id: teamId, data: { logoUrl: `/api/avatar/${objectKey}.png` } });
+    return this.deps.teamLogoRepository.replaceByTeamId({ teamId, data });
   }
 
   async removeLogo({ teamId, userId }: Actor) {

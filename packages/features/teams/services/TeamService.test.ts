@@ -124,7 +124,9 @@ function setup() {
   };
 
   const teamLogoRepository = {
-    upsertByTeamId: vi.fn(async (_args: { teamId: number; data: string }) => ({ objectKey: LOGO_KEY })),
+    replaceByTeamId: vi.fn(async (_args: { teamId: number; data: string }) =>
+      makeTeam({ logoUrl: `/api/avatar/${LOGO_KEY}.png` })
+    ),
     deleteByTeamId: vi.fn(async (_args: { teamId: number }) => undefined),
   };
 
@@ -221,31 +223,33 @@ describe("TeamService", () => {
     const webp = () => sharp(image).webp().toBuffer();
     const toDataUrl = (bytes: Buffer, mime = "image/png") =>
       `data:${mime};base64,${bytes.toString("base64")}`;
-    const storedData = () => ctx.teamLogoRepository.upsertByTeamId.mock.calls[0][0].data;
+    const storedData = () => ctx.teamLogoRepository.replaceByTeamId.mock.calls[0][0].data;
     const storedBytes = () => Buffer.from(storedData().replace("data:image/png;base64,", ""), "base64");
 
     it("stores the image and saves the returned path as logoUrl for an admin", async () => {
-      await ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(await png()) });
-      expect(ctx.teamLogoRepository.upsertByTeamId).toHaveBeenCalledWith({
+      const team = await ctx.service.uploadLogo({
+        teamId: TEAM_ID,
+        userId: ADMIN,
+        logo: toDataUrl(await png()),
+      });
+      expect(team.logoUrl).toBe(STORED_PATH);
+      expect(ctx.teamLogoRepository.replaceByTeamId).toHaveBeenCalledWith({
         teamId: TEAM_ID,
         data: expect.stringMatching(/^data:image\/png;base64,/),
       });
-      expect(ctx.teamRepository.update).toHaveBeenCalledWith({
-        id: TEAM_ID,
-        data: { logoUrl: STORED_PATH },
-      });
+      expect(ctx.teamRepository.update).not.toHaveBeenCalled();
     });
 
     it("lets an owner upload", async () => {
       await ctx.service.uploadLogo({ teamId: TEAM_ID, userId: OWNER, logo: toDataUrl(await png()) });
-      expect(ctx.teamLogoRepository.upsertByTeamId).toHaveBeenCalledTimes(1);
+      expect(ctx.teamLogoRepository.replaceByTeamId).toHaveBeenCalledTimes(1);
     });
 
     it("rejects a member and stores nothing", async () => {
       await expect(
         ctx.service.uploadLogo({ teamId: TEAM_ID, userId: MEMBER, logo: toDataUrl(await png()) })
       ).rejects.toMatchObject({ code: "forbidden_error" });
-      expect(ctx.teamLogoRepository.upsertByTeamId).not.toHaveBeenCalled();
+      expect(ctx.teamLogoRepository.replaceByTeamId).not.toHaveBeenCalled();
       expect(ctx.teamRepository.update).not.toHaveBeenCalled();
     });
 
@@ -253,7 +257,7 @@ describe("TeamService", () => {
       await expect(
         ctx.service.uploadLogo({ teamId: TEAM_ID, userId: OUTSIDER, logo: toDataUrl(await png()) })
       ).rejects.toMatchObject({ code: "not_found_error" });
-      expect(ctx.teamLogoRepository.upsertByTeamId).not.toHaveBeenCalled();
+      expect(ctx.teamLogoRepository.replaceByTeamId).not.toHaveBeenCalled();
     });
 
     it("rejects an SVG even when it is declared as a PNG", async () => {
@@ -264,7 +268,7 @@ describe("TeamService", () => {
       await expect(
         ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(svg, "image/svg+xml") })
       ).rejects.toMatchObject({ code: "bad_request_error" });
-      expect(ctx.teamLogoRepository.upsertByTeamId).not.toHaveBeenCalled();
+      expect(ctx.teamLogoRepository.replaceByTeamId).not.toHaveBeenCalled();
     });
 
     it("rejects bytes whose signature is not PNG, JPEG or WebP", async () => {
@@ -279,7 +283,7 @@ describe("TeamService", () => {
       await expect(
         ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(truncated) })
       ).rejects.toMatchObject({ code: "bad_request_error", message: "team_logo_invalid_format" });
-      expect(ctx.teamLogoRepository.upsertByTeamId).not.toHaveBeenCalled();
+      expect(ctx.teamLogoRepository.replaceByTeamId).not.toHaveBeenCalled();
     });
 
     it("rejects an image over 512 KB decoded", async () => {
@@ -287,7 +291,7 @@ describe("TeamService", () => {
       await expect(
         ctx.service.uploadLogo({ teamId: TEAM_ID, userId: ADMIN, logo: toDataUrl(big) })
       ).rejects.toMatchObject({ code: "bad_request_error", message: "team_logo_too_large" });
-      expect(ctx.teamLogoRepository.upsertByTeamId).not.toHaveBeenCalled();
+      expect(ctx.teamLogoRepository.replaceByTeamId).not.toHaveBeenCalled();
     });
 
     it("rejects input that is not a base64 data URL", async () => {
