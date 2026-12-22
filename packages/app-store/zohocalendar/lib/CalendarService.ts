@@ -1,6 +1,7 @@
 import { stringify } from "node:querystring";
 import dayjs from "@calcom/dayjs";
 import { getLocation } from "@calcom/lib/CalEventParser";
+import { readCredentialKey, toStoredCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import { ErrorCode } from "@calcom/lib/errorCodes";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import logger from "@calcom/lib/logger";
@@ -64,10 +65,11 @@ class ZohoCalendarService implements Calendar {
   }
 
   private zohoAuth = (credential: CredentialPayload) => {
-    let zohoCredentials = credential.key as ZohoAuthCredentials;
+    let zohoCredentials: ZohoAuthCredentials | undefined;
 
     return {
       getToken: async () => {
+        zohoCredentials ??= readCredentialKey(credential) as ZohoAuthCredentials;
         if (isFresh(zohoCredentials)) return zohoCredentials;
 
         let refresh = tokenRefreshes.get(credential.id);
@@ -85,10 +87,13 @@ class ZohoCalendarService implements Calendar {
 
   private refreshAccessToken = async (credentialId: number): Promise<ZohoAuthCredentials> => {
     // Another request may have refreshed since this instance was built
-    const row = await prisma.credential.findUnique({ where: { id: credentialId }, select: { key: true } });
+    const row = await prisma.credential.findUnique({
+      where: { id: credentialId },
+      select: { type: true, key: true, encryptedKey: true },
+    });
     if (!row) throw zohoError("Zoho credential no longer exists");
 
-    const stored = row.key as ZohoAuthCredentials;
+    const stored = readCredentialKey({ id: credentialId, ...row }) as ZohoAuthCredentials;
     if (isFresh(stored)) return stored;
 
     const { accountsHost } = getDataCentre(stored);
@@ -113,7 +118,10 @@ class ZohoCalendarService implements Calendar {
       expires_in: Math.round(Date.now() / 1000 + token.expires_in),
       server_location: stored.server_location,
     };
-    await prisma.credential.update({ where: { id: credentialId }, data: { key } });
+    await prisma.credential.update({
+      where: { id: credentialId },
+      data: toStoredCredentialKey({ type: row.type, key }),
+    });
     return key;
   };
 

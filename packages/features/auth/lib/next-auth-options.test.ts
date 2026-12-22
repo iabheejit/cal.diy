@@ -1095,6 +1095,60 @@ describe("Azure AD JWT callback", () => {
     globalThis.fetch = originalFetch;
   });
 
+  describe("Google sign-in with encryption on", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("saves the calendar connection with no token text", async () => {
+      vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_K1", Buffer.alloc(32, 1).toString("base64"));
+      vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_CURRENT", "K1");
+      const { buildCredentialCreateData } = await vi.importActual<
+        typeof import("@calcom/features/credentials/services/CredentialDataService")
+      >("@calcom/features/credentials/services/CredentialDataService");
+      mockBuildCredentialCreateData.mockImplementation(buildCredentialCreateData);
+      const { OAuth2Client } = await import("googleapis-common");
+      vi.mocked(OAuth2Client).mockImplementation(function () {
+        return { setCredentials: vi.fn() } as unknown as InstanceType<typeof OAuth2Client>;
+      });
+      const { createGoogleCalendarServiceWithGoogleType } = await import(
+        "@calcom/app-store/googlecalendar/lib/CalendarService"
+      );
+      vi.mocked(createGoogleCalendarServiceWithGoogleType).mockReturnValue({
+        getPrimaryCalendar: vi.fn().mockResolvedValue(null),
+      } as unknown as ReturnType<typeof createGoogleCalendarServiceWithGoogleType>);
+      mockPrismaUserFindFirst.mockResolvedValue({
+        id: 1,
+        email: "user@example.com",
+        identityProvider: "GOOGLE",
+        identityProviderId: "google-123",
+        teams: [],
+        movedToProfileId: null,
+      });
+      mockCredentialRepoFindFirst.mockResolvedValue(null);
+      const { GOOGLE_CALENDAR_SCOPES } = await import("@calcom/lib/constants");
+
+      await jwtCallback({
+        token: { sub: "1", email: "user@example.com", upId: "usr_1" },
+        user: { id: "1", email: "user@example.com" },
+        account: {
+          provider: "google",
+          providerAccountId: "google-123",
+          type: "oauth",
+          access_token: "SENTINEL_ACCESS",
+          refresh_token: "SENTINEL_REFRESH",
+          id_token: "SENTINEL_ID",
+          scope: GOOGLE_CALENDAR_SCOPES.join(" "),
+        },
+      } as unknown as Parameters<typeof jwtCallback>[0]);
+
+      const saved = mockCredentialRepoCreate.mock.calls
+        .map(([data]) => data)
+        .find((data) => data.type === "google_calendar");
+      expect(saved.key).toEqual({});
+      expect(JSON.parse(saved.encryptedKey)).toMatchObject({ ring: "CREDENTIALS", kid: "K1" });
+      expect(JSON.stringify(saved)).not.toContain("SENTINEL");
+    });
+  });
+
   describe("Azure AD calendar auto-install", () => {
     const baseToken = { sub: "1", email: "user@example.com", upId: "usr_1" } as any;
     const baseUser = {

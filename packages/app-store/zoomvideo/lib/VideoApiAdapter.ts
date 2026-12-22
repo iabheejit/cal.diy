@@ -5,6 +5,7 @@ import {
   CREDENTIAL_SYNC_SECRET,
   CREDENTIAL_SYNC_SECRET_HEADER_NAME,
 } from "@calcom/lib/constants";
+import { toStoredCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import logger from "@calcom/lib/logger";
 import { getPiiFreeCalendarEvent } from "@calcom/lib/piiFreeData";
 import { safeStringify } from "@calcom/lib/safeStringify";
@@ -225,8 +226,6 @@ type ZoomRecurrence = {
 };
 
 const ZoomVideoApiAdapter = (credential: CredentialPayload): VideoApiAdapter => {
-  const tokenResponse = getTokenObjectFromCredential(credential);
-
   const getUserSettings = async () => {
     let userSettings: ZoomUserSettings | undefined;
     try {
@@ -376,7 +375,7 @@ const ZoomVideoApiAdapter = (credential: CredentialPayload): VideoApiAdapter => 
         id: credential.userId,
       },
       appSlug: metadata.slug,
-      currentTokenObject: tokenResponse,
+      currentTokenObject: getTokenObjectFromCredential(credential),
       fetchNewTokenObject: async ({ refreshToken }: { refreshToken: string | null }) => {
         if (!refreshToken) {
           return null;
@@ -456,11 +455,14 @@ const ZoomVideoApiAdapter = (credential: CredentialPayload): VideoApiAdapter => 
           where: {
             id: credential.id,
           },
-          data: {
+          data: toStoredCredentialKey({
+            type: credential.type,
             // z.passthrough() is not allowed in Prisma, but we know this is trusted.
             key: newTokenObject as unknown as Prisma.InputJsonValue,
-          },
+          }),
         });
+        // Each call reads the token from this object, so a rotated refresh token must not be left behind
+        credential.key = newTokenObject as unknown as Prisma.JsonValue;
       },
     });
 

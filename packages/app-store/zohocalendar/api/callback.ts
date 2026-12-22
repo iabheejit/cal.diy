@@ -1,5 +1,6 @@
 import { relinkInvalidCalendars } from "@calcom/lib/connectedCalendar";
 import { WEBAPP_URL } from "@calcom/lib/constants";
+import { toStoredCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
 import logger from "@calcom/lib/logger";
 import { safeStringify } from "@calcom/lib/safeStringify";
@@ -111,7 +112,7 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
 
   if (!calendars || !defaultUid) {
     // Nothing will be stored, so the grant just issued must not be left behind
-    await revokeOAuthToken({ type: config.type, key });
+    await revokeOAuthToken({ type: config.type, key, encryptedKey: null });
     return redirectWithError(calendars ? "no_default_calendar" : "oauth_connection_failed");
   }
 
@@ -119,7 +120,7 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
   const credential = await prisma.credential.create({
     data: {
       type: config.type,
-      key,
+      ...toStoredCredentialKey({ type: config.type, key }),
       userId,
       appId: config.slug,
     },

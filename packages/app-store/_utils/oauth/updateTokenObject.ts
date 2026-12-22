@@ -1,10 +1,9 @@
-import type z from "zod";
-
 import { CredentialRepository } from "@calcom/features/credentials/repositories/CredentialRepository";
+import { toStoredCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import logger from "@calcom/lib/logger";
 import { prisma } from "@calcom/prisma";
 import type { Prisma } from "@calcom/prisma/client";
-
+import type z from "zod";
 import type { OAuth2UniversalSchemaWithCalcomBackwardCompatibility } from "./universalSchema";
 
 const log = logger.getSubLogger({ prefix: ["_utils", "oauth", "updateTokenObject"] });
@@ -47,6 +46,7 @@ export const updateTokenObjectInDb = async (
     | {
         authStrategy: "oauth";
         credentialId: number;
+        credentialType: string;
       }
   )
 ) => {
@@ -65,9 +65,8 @@ export const updateTokenObjectInDb = async (
     const updated = await CredentialRepository.updateWhereUserIdAndDelegationCredentialId({
       userId,
       delegationCredentialId: delegatedToId,
-      data: {
-        key: tokenObject as Prisma.InputJsonValue,
-      },
+      type: credentialType,
+      data: toStoredCredentialKey({ type: credentialType, key: tokenObject as Prisma.InputJsonValue }),
     });
 
     // If no delegation-credential is updated, create one
@@ -77,17 +76,15 @@ export const updateTokenObjectInDb = async (
         userId,
         delegationCredentialId: delegatedToId,
         type: credentialType,
-        key: tokenObject as Prisma.InputJsonValue,
+        ...toStoredCredentialKey({ type: credentialType, key: tokenObject as Prisma.InputJsonValue }),
         appId,
       });
     }
   } else {
-    const { credentialId } = args;
+    const { credentialId, credentialType } = args;
     await CredentialRepository.updateWhereId({
       id: credentialId,
-      data: {
-        key: tokenObject as Prisma.InputJsonValue,
-      },
+      data: toStoredCredentialKey({ type: credentialType, key: tokenObject as Prisma.InputJsonValue }),
     });
   }
 };

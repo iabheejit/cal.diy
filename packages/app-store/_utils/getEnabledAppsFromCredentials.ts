@@ -2,7 +2,7 @@ import type { CredentialDataWithTeamName } from "@calcom/app-store/utils";
 import { isDelegationCredential } from "@calcom/lib/delegationCredential";
 import { prisma } from "@calcom/prisma";
 import type { Prisma } from "@calcom/prisma/client";
-
+import { isCalVideoAvailable } from "../dailyvideo/lib/isCalVideoAvailable";
 import getApps from "../utils";
 
 type EnabledApp = ReturnType<typeof getApps>[number] & { enabled: boolean };
@@ -71,7 +71,10 @@ const getEnabledAppsFromCredentials = async (
   enabledApps = [...enabledApps, ...delegationCredentialSupportedEnabledApps];
 
   const apps = getApps(credentials, filterOnCredentials);
+  // Cal Video needs no connection of its own, so only its app settings say whether it can be used
+  const calVideoAvailable = apps.some((app) => app.slug === "daily-video") && (await isCalVideoAvailable());
   const filteredApps = apps.reduce((reducedArray, app) => {
+    if (app.slug === "daily-video" && !calVideoAvailable) return reducedArray;
     const appDbQuery = enabledApps.find((metadata) => metadata.slug === app.slug);
     if (appDbQuery?.enabled || app.isGlobal) {
       reducedArray.push({ ...app, enabled: true });

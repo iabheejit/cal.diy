@@ -1,9 +1,10 @@
+import { toStoredCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { revokeOAuthToken } from "./revokeOAuthToken";
 
-const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
+const { warn, error } = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn() }));
 
-vi.mock("@calcom/lib/logger", () => ({ default: { getSubLogger: () => ({ warn }) } }));
+vi.mock("@calcom/lib/logger", () => ({ default: { getSubLogger: () => ({ warn, error }) } }));
 vi.mock("../../zoomvideo/lib/getZoomAppKeys", () => ({
   getZoomAppKeys: vi.fn().mockResolvedValue({ client_id: "id", client_secret: "secret" }),
 }));
@@ -19,9 +20,11 @@ describe("revokeOAuthToken", () => {
   beforeEach(() => {
     fetchMock.mockReset().mockResolvedValue(new Response("{}", { status: 200 }));
     warn.mockReset();
+    error.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -31,6 +34,7 @@ describe("revokeOAuthToken", () => {
       id: 1,
       type: "google_calendar",
       key: { refresh_token: "r", access_token: "a" },
+      encryptedKey: null,
     });
 
     expect(call().url).toBe("https://oauth2.googleapis.com/revoke");
@@ -39,7 +43,12 @@ describe("revokeOAuthToken", () => {
   });
 
   it("falls back to the Google access token", async () => {
-    await revokeOAuthToken({ id: 1, type: "google_calendar", key: { access_token: "a" } });
+    await revokeOAuthToken({
+      id: 1,
+      type: "google_calendar",
+      key: { access_token: "a" },
+      encryptedKey: null,
+    });
 
     expect(call().body).toEqual({ token: "a" });
   });
@@ -53,7 +62,12 @@ describe("revokeOAuthToken", () => {
     ["jp", "accounts.zoho.jp"],
     ["ca", "accounts.zohocloud.ca"],
   ])("revokes Zoho at the data centre %s", async (server_location, host) => {
-    await revokeOAuthToken({ id: 1, type: "zoho_calendar", key: { refresh_token: "r", server_location } });
+    await revokeOAuthToken({
+      id: 1,
+      type: "zoho_calendar",
+      key: { refresh_token: "r", server_location },
+      encryptedKey: null,
+    });
 
     expect(call().url).toBe(`https://${host}/oauth/v2/token/revoke`);
     expect(call().body).toEqual({ token: "r" });
@@ -64,6 +78,7 @@ describe("revokeOAuthToken", () => {
       id: 1,
       type: "zoho_calendar",
       key: { refresh_token: "r", server_location: "in.evil.com" },
+      encryptedKey: null,
     });
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -74,6 +89,7 @@ describe("revokeOAuthToken", () => {
       id: 1,
       type: "zoom_video",
       key: { access_token: "a", refresh_token: "r", expiry_date: Date.now() + 60_000 },
+      encryptedKey: null,
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -89,6 +105,7 @@ describe("revokeOAuthToken", () => {
       id: 1,
       type: "zoom_video",
       key: { access_token: "a", refresh_token: "r", expiry_date: Date.now() - 1 },
+      encryptedKey: null,
     });
 
     expect(call(0).url).toBe("https://zoom.us/oauth/token");
@@ -99,7 +116,7 @@ describe("revokeOAuthToken", () => {
   });
 
   it("does nothing for a type without a provider revoke", async () => {
-    await revokeOAuthToken({ id: 1, type: "google_video", key: {} });
+    await revokeOAuthToken({ id: 1, type: "google_video", key: {}, encryptedKey: null });
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
@@ -112,7 +129,12 @@ describe("revokeOAuthToken", () => {
     fetchMock.mockImplementation(respond);
 
     await expect(
-      revokeOAuthToken({ id: 7, type: "google_calendar", key: { refresh_token: "sentinel-token" } })
+      revokeOAuthToken({
+        id: 7,
+        type: "google_calendar",
+        key: { refresh_token: "sentinel-token" },
+        encryptedKey: null,
+      })
     ).resolves.toBeUndefined();
 
     expect(warn).toHaveBeenCalledTimes(1);
@@ -129,10 +151,45 @@ describe("revokeOAuthToken", () => {
         })
     );
 
-    const result = revokeOAuthToken({ id: 1, type: "google_calendar", key: { refresh_token: "r" } });
+    const result = revokeOAuthToken({
+      id: 1,
+      type: "google_calendar",
+      key: { refresh_token: "r" },
+      encryptedKey: null,
+    });
     controller.abort();
 
     await expect(result).resolves.toBeUndefined();
     expect(timeout).toHaveBeenCalledWith(5000);
+  });
+
+  const storedEncrypted = () => {
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_K1", Buffer.alloc(32, 1).toString("base64"));
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_CURRENT", "K1");
+    return {
+      id: 1,
+      type: "google_calendar",
+      ...toStoredCredentialKey({
+        type: "google_calendar",
+        key: { refresh_token: "sentinel-token" },
+      }),
+    };
+  };
+
+  it("sends the decrypted token of an encrypted credential", async () => {
+    await revokeOAuthToken(storedEncrypted());
+
+    expect(call().body).toEqual({ token: "sentinel-token" });
+  });
+
+  it("swallows a decrypt failure without logging the token", async () => {
+    const credential = storedEncrypted();
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_K1", Buffer.alloc(32, 2).toString("base64"));
+
+    await expect(revokeOAuthToken(credential)).resolves.toBeUndefined();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify([...warn.mock.calls, ...error.mock.calls])).not.toContain("sentinel");
   });
 });

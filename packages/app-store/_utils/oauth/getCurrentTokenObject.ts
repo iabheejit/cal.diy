@@ -2,7 +2,6 @@ import { CredentialRepository } from "@calcom/features/credentials/repositories/
 import { isInMemoryDelegationCredential } from "@calcom/lib/delegationCredential";
 import logger from "@calcom/lib/logger";
 import type { CredentialForCalendarService } from "@calcom/types/Credential";
-
 import { getTokenObjectFromCredential } from "./getTokenObjectFromCredential";
 
 const log = logger.getSubLogger({
@@ -19,7 +18,10 @@ function buildDummyTokenObjectForDelegationUserCredential() {
  * OAuthManager helper to get the current token object. It decides to use the Credential that is passed or retrieve from db.
  */
 export async function getCurrentTokenObject(
-  credential: Pick<CredentialForCalendarService, "key" | "id" | "delegatedToId" | "userId">
+  credential: Pick<
+    CredentialForCalendarService,
+    "key" | "encryptedKey" | "type" | "id" | "delegatedToId" | "userId"
+  >
 ) {
   let inDbCredential;
   // CalendarService currently receives an in-memory delegation credential which is incapable to persist access token generated for a user.
