@@ -6,7 +6,7 @@ type SeriesItem = { eventTypeId?: number | null; eventTypeSlug?: string | null }
  * Runs before any occurrence is booked. The occurrences come from the client, so the shape of the
  * list is checked here instead of trusting the booker to have built it.
  */
-export function assertValidRecurringSeriesShape(data: unknown): asserts data is SeriesItem[] {
+export function assertValidRecurringSeriesShape(data: unknown): void {
   if (!Array.isArray(data) || data.length === 0) {
     throw new HttpError({ statusCode: 400, message: "recurring_booking_requires_occurrences" });
   }

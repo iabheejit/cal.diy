@@ -1,14 +1,16 @@
 import { HttpError } from "@calcom/lib/http-error";
+import { TimeFormat } from "@calcom/lib/timeFormat";
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 import en from "../../../../../../packages/i18n/locales/en/common.json";
 import { getError } from "./BookEventForm";
 
-const translations = en as Record<string, string>;
-const t = ((key: string, values?: Record<string, string | number>) =>
-  (translations[key] ?? key).replace(/{{(\w+)}}/g, (_match, name) =>
-    String(values?.[name] ?? "")
-  )) as TFunction;
+const translations: Record<string, unknown> = en;
+const t = ((key: string, values?: Record<string, string | number>) => {
+  const template = translations[key];
+  const text = typeof template === "string" ? template : key;
+  return text.replace(/{{(\w+)}}/g, (_match, name) => String(values?.[name] ?? ""));
+}) as TFunction;
 
 const callGetError = (dataError: unknown) =>
   getError({
@@ -16,7 +18,7 @@ const callGetError = (dataError: unknown) =>
     dataError,
     t,
     responseVercelIdHeader: null,
-    timeFormat: 24,
+    timeFormat: TimeFormat.TWENTY_FOUR_HOUR,
     timezone: "UTC",
     language: "en",
   });
