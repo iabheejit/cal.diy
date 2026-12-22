@@ -4,6 +4,7 @@ import { randomString } from "@calcom/lib/random";
 import type { BrowserContext } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
+import { REFUSED_MAILBOX_PREFIX, startSmtpSink } from "./lib/smtpSink";
 import { bookTimeSlot, saveEventType, selectFirstAvailableTimeSlotNextMonth } from "./lib/testUtils";
 
 test.describe.configure({ mode: "serial" });
@@ -29,6 +30,7 @@ test.describe("Teams journey", () => {
 
     let teamId: number | undefined;
     const mateContexts: BrowserContext[] = [];
+    const smtpSink = await startSmtpSink();
     const visitorContext = await browser.newContext({ timezoneId: "Europe/London", locale: "en-US" });
 
     try {
@@ -43,12 +45,24 @@ test.describe("Teams journey", () => {
         expect(teamId).toBeGreaterThan(0);
       });
 
-      await test.step("owner invites the existing user", async () => {
+      await test.step("a refused invite email shows an error and saves nothing", async () => {
+        const refusedEmail = `${REFUSED_MAILBOX_PREFIX}${suffix}@example.com`;
         await page.goto(`/settings/teams/${teamId}/members`);
+        const form = page.getByTestId("invite-member-form");
+        await form.getByLabel("Email").fill(refusedEmail);
+        await form.getByRole("button", { name: "Invite", exact: true }).click();
+        await expect(form.getByRole("alert")).toContainText("We couldn't send the invite email");
+        await expect(form.getByLabel("Email")).toHaveValue(refusedEmail);
+        await expect(page.getByText("Invite sent to")).toHaveCount(0);
+        expect(await prisma.verificationToken.count({ where: { teamId } })).toBe(0);
+      });
+
+      await test.step("owner invites the existing user", async () => {
         const form = page.getByTestId("invite-member-form");
         await form.getByLabel("Email").fill(mate.email);
         await form.getByRole("button", { name: "Invite", exact: true }).click();
         await expect(page.getByText(`Invite sent to ${mate.email}`, { exact: false }).first()).toBeVisible();
+        expect(smtpSink.accepted).toContain(mate.email);
       });
 
       await test.step("invited user sees the banner and accepts", async () => {
@@ -126,6 +140,7 @@ test.describe("Teams journey", () => {
       expect(bookings).toHaveLength(1);
       expect([owner.id, mate.id]).toContain(bookings[0].userId);
     } finally {
+      await smtpSink.stop();
       await Promise.all(mateContexts.map((c) => c.close()));
       await visitorContext.close();
       if (teamId) {

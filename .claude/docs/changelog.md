@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.1.0 — 2026-12-22 — Honest team invites (M6)
+- **"Invite sent" now means that the mail server accepted the email.** If it refuses the message, can't be reached, or emails are switched off, the admin sees an error, nothing is saved, and the address stays in the form for another try.
+- **Re-inviting is safe.** If the new email is refused, the link sent earlier keeps working. Before, it was removed first.
+- **Accepting while the email is still being sent** is no longer undone when that email then fails.
+- **No long waits.** An invite gives up after about 20 seconds when the mail server does not answer.
+- Known limits: an email that bounces after the mail server accepted it can't be detected. While email is down nobody can be invited, including people who already have an account.
+
 ## v5.0.0 — 2026-12-22 — Teams launch (M5)
 - **Invite banner.** People with pending team invites see a banner in the app with the count and a link to Teams. It disappears as soon as the last invite is accepted or declined.
 - **Rate limiting.** Without an Unkey key the server now enforces its declared limits itself, per instance: 10 per minute for sign-in, sign-up, password reset, team create and invite, booking and cancel, and 200 per minute for slot lookups, event-type lists and team changes. Visitors who hit the limit on a booking page see a "try again" message. Signed-in actions count per user, sign-in per email and visitor address, and public pages per visitor address. The visitor address comes from the `x-real-ip` header only. Text-message limits stay off.
