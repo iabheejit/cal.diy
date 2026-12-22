@@ -7,9 +7,10 @@ import { TeamsListing } from "./teams-listing-view";
 const acceptMutate = vi.fn();
 const declineMutate = vi.fn();
 const revalidateMock = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const invalidateMock = vi.hoisted(() => vi.fn());
 const mutationOptions = vi.hoisted(() => ({
-  accept: undefined as { onSuccess?: () => void } | undefined,
-  decline: undefined as { onSuccess?: () => void } | undefined,
+  accept: undefined as { onSuccess?: () => void; onSettled?: () => void } | undefined,
+  decline: undefined as { onSuccess?: () => void; onSettled?: () => void } | undefined,
 }));
 
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -35,7 +36,7 @@ vi.mock("@calcom/web/app/(use-page-wrapper)/(main-nav)/event-types/actions", () 
 vi.mock("@calcom/ui/components/toast", () => ({ showToast: vi.fn() }));
 vi.mock("@calcom/trpc/react", () => ({
   trpc: {
-    useUtils: () => ({ viewer: { teams: { list: { invalidate: vi.fn() } } } }),
+    useUtils: () => ({ viewer: { teams: { list: { invalidate: invalidateMock } } } }),
     viewer: {
       teams: {
         acceptInvite: {
@@ -109,6 +110,22 @@ describe("TeamsListing", () => {
     expect(revalidateMock).toHaveBeenCalledTimes(1);
     mutationOptions.decline?.onSuccess?.();
     expect(revalidateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates the teams list the invite banner reads once an invite is accepted or declined", () => {
+    render(
+      <TeamsListing
+        teams={[]}
+        pendingInvites={[
+          { id: 2, name: "Globex", slug: "globex", logoUrl: null, role: MembershipRole.ADMIN },
+        ]}
+      />
+    );
+    invalidateMock.mockClear();
+    mutationOptions.accept?.onSettled?.();
+    expect(invalidateMock).toHaveBeenCalledTimes(1);
+    mutationOptions.decline?.onSettled?.();
+    expect(invalidateMock).toHaveBeenCalledTimes(2);
   });
 
   it("shows both empty states when there is nothing", () => {
