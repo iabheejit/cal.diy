@@ -14,6 +14,8 @@ import { CreationSource } from "@calcom/prisma/enums";
 import type { NextApiRequest } from "next";
 
 async function handler(req: NextApiRequest & { userId?: number; traceContext: TraceContext }) {
+  // A missing body must reach validation as an empty object and not throw while destructuring.
+  req.body = req.body ?? {};
   const userIp = getIP(req);
 
   if (process.env.NEXT_PUBLIC_CLOUDFLARE_USE_TURNSTILE_IN_BOOKER === "1") {
