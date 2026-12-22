@@ -82,3 +82,7 @@
 - Rollback: Railway deployment 4fa6741b, Postgres backup `pre-m6-v5.1.0`. No migration in this release.
 - "Error adding google credentials to DB" in the start log is on every deploy until Google keys are set.
 **Resume**: <!-- RESUME: once the owner confirms that a real invite arrived, mark M6 COMPLETED; then M5 AC 10 (Google and Zoom), the restore test, and the optional main ruleset -->
+
+## 2026-12-22 | Milestone 6 | COMPLETED (v5.1.0)
+- The owner confirmed that a real invite arrived. It landed in the spam folder, so delivery works but inbox placement doesn't yet.
+**Resume**: <!-- RESUME: look into spam placement for mail.reinglobal.org; M5 AC 10 (Google and Zoom); restore test; optional main ruleset -->
