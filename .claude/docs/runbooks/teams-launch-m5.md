@@ -31,13 +31,14 @@ for i in $(seq 1 12); do
 done
 ```
 
-Within the same minute, send one such request from a second network, for example a phone hotspot.
+Within the same minute, send one such request from a second network, for example a phone hotspot. Also compare two different networks with one request each and no forged header: they must not share a limit, which the forged-header loop alone cannot show.
 
 | First network | Second network | Meaning | Action |
 |---|---|---|---|
 | 429 on requests 11 and 12 | not 429 | Forged value overwritten, clients told apart | Record in the plan, continue |
 | 429 on requests 11 and 12 | 429 | Everyone shares one address: 10 bookings a minute for the whole site | **Roll back** |
 | never 429 | any | Forged value accepted, or header missing (look for `Rate limiting by IP skipped`) | **Roll back** |
+| only 503 | any | Signup is disabled at the proxy, so the request never reached the limiter. The check is invalid | Not a reason to roll back. Repeat it against another limited endpoint, or after signup is enabled |
 
 The first ten answers are some other error status; only 429 matters. If the loop took more than a minute, repeat it.
 
