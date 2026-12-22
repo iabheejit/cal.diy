@@ -745,7 +745,7 @@ export async function expectSuccessfulRoundRobinReschedulingEmails({
     });
 
     // The booker reschedule path tells the old organizer through the cancelled template with the
-    // reassigned subtitle; OrganizerReassignedEmail is only sent by the manual reassignment flow.
+    // reassigned subtitle; OrganizerReassignedEmail currently has no sender in this repository.
     if (bookerReschedule) {
       await vi.waitFor(() => {
         expect(emails).toHaveEmail(

@@ -179,6 +179,22 @@ describe("RecurringBookingService series limits", () => {
     timeout
   );
 
+  test.each([
+    { name: "a number on the second of three", index: 1, recurringCount: 5000 },
+    { name: "a string on the third of three", index: 2, recurringCount: "5000" },
+  ])(
+    "refuses $name that differs from the first occurrence before writing any booking",
+    async ({ index, recurringCount }) => {
+      const { buildSeries } = await setup();
+      const series = buildSeries({ length: EVENT_TYPE_COUNT });
+      series[index] = { ...series[index], recurringCount: recurringCount as never };
+
+      await expect(book(series)).rejects.toThrow("recurring_booking_inconsistent_count");
+      expect(await prismock.booking.count()).toBe(0);
+    },
+    timeout
+  );
+
   test(
     "refuses a huge recurringCount on a single booking",
     async () => {

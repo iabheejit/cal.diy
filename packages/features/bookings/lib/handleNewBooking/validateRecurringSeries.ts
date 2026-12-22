@@ -1,6 +1,6 @@
 import { HttpError } from "@calcom/lib/http-error";
 
-type SeriesItem = { eventTypeId?: number | null; eventTypeSlug?: string | null };
+type SeriesItem = { eventTypeId?: number | null; eventTypeSlug?: string | null; recurringCount?: unknown };
 
 /**
  * Runs before any occurrence is booked. The occurrences come from the client, so the shape of the
@@ -25,6 +25,13 @@ export function assertValidRecurringSeriesShape(data: unknown): void {
   );
   if (hasDifferentEventType) {
     throw new HttpError({ statusCode: 400, message: "recurring_booking_mixed_event_types" });
+  }
+
+  // The count is only bounded against the event type when an occurrence is booked. Requiring one
+  // shared value lets the first occurrence's check cover the whole series before anything is written.
+  const hasDifferentCount = rest.some((item) => item?.recurringCount !== first.recurringCount);
+  if (hasDifferentCount) {
+    throw new HttpError({ statusCode: 400, message: "recurring_booking_inconsistent_count" });
   }
 }
 

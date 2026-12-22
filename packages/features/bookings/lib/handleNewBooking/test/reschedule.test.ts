@@ -2406,6 +2406,7 @@ describe("handleNewBooking", () => {
           expect(createdBooking.endTime?.toISOString()).toBe(`${plus1DateString}T04:15:00.000Z`);
 
           expect(createdBooking.userId).toBe(roundRobinHost2.id);
+          expect(createdBooking.title).toBe(`${booker.name} and ${roundRobinHost2.name}: Team Meeting`);
 
           await expectBookingInDBToBeRescheduledFromTo({
             from: {
