@@ -1161,6 +1161,10 @@ export const getOptions = ({
           return `/auth/error?error=wrong-provider&provider=${existingUserWithEmail.identityProvider}`;
         }
 
+        if (process.env.NEXT_PUBLIC_DISABLE_SIGNUP === "true") {
+          return "/auth/error?error=signup-disabled";
+        }
+
         // Associate with organization if enabled by flag and idP is Google or Azure AD
         const { orgUsername, orgId } = await checkIfUserShouldBelongToOrg(idP, user.email);
 

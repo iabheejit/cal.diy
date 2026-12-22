@@ -16,6 +16,7 @@ ARG NEXT_PUBLIC_API_V2_URL
 # them straight from ARG. Not repeated under ENV: an unset one would become "" there and hide the run-time value.
 ARG NEXT_PUBLIC_APP_NAME
 ARG NEXT_PUBLIC_SUPPORT_MAIL_ADDRESS
+ARG NEXT_PUBLIC_DISABLE_SIGNUP
 ARG CSP_POLICY
 
 ## We need these variables as required by Next.js build to create rewrites

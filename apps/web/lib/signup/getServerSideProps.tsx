@@ -66,7 +66,7 @@ export const getServerSideProps = async (ctx: GetServerSidePropsContext) => {
     return {
       redirect: {
         permanent: false,
-        destination: `/auth/error?error=Signup is disabled in this instance`,
+        destination: `/auth/error?error=signup-disabled`,
       },
     } as const;
   }
