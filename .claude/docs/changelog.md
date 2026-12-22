@@ -2,7 +2,7 @@
 
 ## v5.0.0 — 2026-12-22 — Teams launch (M5)
 - **Invite banner.** People with pending team invites see a banner in the app with the count and a link to Teams. It disappears as soon as the last invite is accepted or declined.
-- **Rate limiting.** Without an Unkey key the server now enforces its declared limits itself, per instance: 10 per minute for sign-in, sign-up, password reset, team create and invite, booking and cancel, and 200 per minute for slot lookups, event-type lists and team changes. Visitors who hit the limit on a booking page see a "try again" message. Limits count by the `x-real-ip` header only. Text-message limits stay off.
+- **Rate limiting.** Without an Unkey key the server now enforces its declared limits itself, per instance: 10 per minute for sign-in, sign-up, password reset, team create and invite, booking and cancel, and 200 per minute for slot lookups, event-type lists and team changes. Visitors who hit the limit on a booking page see a "try again" message. Signed-in actions count per user, sign-in per email and visitor address, and public pages per visitor address. The visitor address comes from the `x-real-ip` header only. Text-message limits stay off.
 - **Limits on sign-in and email codes.** Both also have a cap of 200 per minute per visitor address. A limited sign-in or code check now says to wait a minute instead of "Something went wrong" or "invalid code".
 - **Recurring bookings with email verification.** A long series no longer runs into the code-check limit halfway through. Every occurrence is still checked; only the same email and code are remembered within one request.
 - **Team logos.** Uploading a logo is all-or-nothing, so a failed save keeps the old logo. SVG files are refused in the picker and on the server; PNG, JPEG and WebP are accepted.
@@ -11,6 +11,10 @@
 - **Next.js 16.4.6** (from 16.4.3).
 - **Teams end-to-end test.** A browser test covers create team, invite, accept from the banner, round-robin event, and a signed-out booking. It fails if team slots stop loading through tRPC (the v4.0.1 bug).
 - Internal: slot lookup resolves team URLs through the shared public team service.
+
+## v4.0.1 — 2026-12-21 — Team slots hotfix
+- Team booking pages showed no times because slots were requested from API v2, which this fork does not run. They now load from the app itself.
+- Expected errors (not found, forbidden, bad input) return their own status code instead of 500.
 
 ## v4.0.0 — 2026-12-21 — Public team booking pages (M4)
 - Every team now has a public page at `/team/<slug>` with its logo, bio and event types. Members are shown unless the team is private or hides them.

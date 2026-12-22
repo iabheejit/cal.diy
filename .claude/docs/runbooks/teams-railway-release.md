@@ -15,7 +15,7 @@ Railway project `cal-diy`, environment `production`, services `web` (built from 
 
 ## Smoke test after deploy
 1. `GET /api/health` returns `{"status":"ok"}` (liveness only; it does not check the database). The Dockerfile HEALTHCHECK uses this path.
-2. Create a team and invite a test address from an admin account (`viewer.teams.create`, then `viewer.teams.inviteMember`). A missing or broken SMTP setup shows up here as an error, and the invite row is rolled back.
+2. Create a team and invite a test address from an admin account (`viewer.teams.create`, then `viewer.teams.inviteMember`). Check that the email arrives: a mail server failure is only logged (`sendEmail` in the Railway `web` log), the UI still says "Invite sent" and the invite row stays.
 3. UI walk-through, signed in as an account that is not on any team, then as a second account:
    - `/teams` loads with the "My teams" and "Pending invites" sections. The empty states render with no console errors.
    - "New team" creates a team and lands on `/settings/teams/{id}/profile`. Submitting a taken slug shows the server message inline.
@@ -32,7 +32,7 @@ Invite emails use `EMAIL_FROM`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT` and the
 ## Rollback
 - Code: in Railway, redeploy the previous `web` deployment (the Deployments tab shows `canRollback`/`canRedeploy`). Milestone 1 has no migrations, so the database needs no rollback.
 - Database: Postgres backups run on the configured daily, weekly and monthly schedules. Restore from the Postgres service's backups (`restore-service-backup`), then check the restored data. Backups are only useful once one exists; at the time of writing none had been taken yet.
-- Partial invite state: if an invite email fails, `TeamService` removes the row it just wrote and logs `Team invite email failed`. If the removal also fails, it logs `Invite rollback failed, an orphaned invite row may remain`. Find the orphan in the `Membership` table (`accepted = false`) or `VerificationToken` (`teamId` set) and delete it.
+- Partial invite state: if building an invite email fails, `TeamService` removes the row it just wrote and logs `Team invite email failed`. A refusal by the mail server does not trigger this, because `BaseEmail.sendEmail` logs it and does not throw; cancel the pending signup or remove the pending member, then invite again. If the removal also fails, it logs `Invite rollback failed, an orphaned invite row may remain`. Find the orphan in the `Membership` table (`accepted = false`) or `VerificationToken` (`teamId` set) and delete it.
 
 ## Known gaps
 - No alerting or monitoring is configured in the repo. Use the Railway dashboard logs.
@@ -45,3 +45,15 @@ Invite emails use `EMAIL_FROM`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT` and the
 - Caching: `/event-types` groups are cached per user for 60 seconds (`unstable_cache`, key includes the user id). Create, join and leave do not invalidate the cache, so a new team tab can take up to a minute to appear, and a removed member can still see that team's tab for up to a minute. Accepted for this milestone. Server-side checks still apply to every action.
 - Smoke additions: as ADMIN, create a Collective team event type, confirm it appears under the team on `/event-types` within a minute, save hosts in the assignment tab, reload, and confirm the hosts match. As MEMBER, confirm there is no team option in the create dialog. A MANAGED team event shows the "can't be assigned" message.
 - Logs to search in Railway `web`: `Event type create denied` (warn, user and team ids) and `Event type create failed for user` (error, with the stack). The client only receives a generic `BAD_REQUEST` for unexpected create failures, so use these lines to diagnose.
+
+## Milestone 5 notes (invite banner, rate limiting, Next.js 16.4.6)
+- Migrations: none. New env vars: none. `NEXT_PUBLIC_IS_E2E` must not be set on `web`, at build or run time: it turns the rate limiter off.
+- Before release, count teams that already use a newly reserved URL and record the result in the milestone 5 plan. They keep working, so a non-zero count does not block the release:
+
+  ```sql
+  SELECT count(*) FROM "Team" WHERE "parentId" IS NULL AND lower(slug) IN ('forms', 'routing', 'docs', 'pricing', 'legal');
+  ```
+
+- Right after deploy, prove the client address cannot be forged: send more than 200 requests to one `slots/getSchedule` URL within a minute from one machine, each with a **different** made-up `x-real-ip` header. Some must answer 429. If none do, look for `Rate limiting by IP skipped` in the `web` log (the header is missing). If that line is absent, Railway passes the forged value through: roll back.
+- While that machine is limited, the same URL from a second network must answer 200. If it answers 429, everyone shares one address: roll back.
+- Counts live in memory: every deploy resets them, and a second replica would double each limit. Call sites and limits are in [rate-limits.md](../api/rate-limits.md).

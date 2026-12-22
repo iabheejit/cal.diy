@@ -2,7 +2,7 @@
 
 Source: `packages/trpc/server/routers/viewer/teams/_router.tsx` (router), `teams.schema.ts` (input), `packages/features/teams/services/TeamService.ts` (rules). Reached over tRPC at `/api/trpc/teams/<procedure>`; there is no public REST API for teams.
 
-State described here is the milestone 5 result: the rate limits come from branch `m5/pr2-ratelimit` and the atomic logo upload and reserved-slug rules from `m5/pr3-hardening`. Both are merged for the v5.0.0 release.
+This describes v5.0.0. Every rate-limited call site in the app is listed in [rate-limits.md](rate-limits.md).
 
 ## Conventions
 
@@ -62,7 +62,7 @@ State described here is the milestone 5 result: the rate limits come from branch
 - **Input:** `{ teamId, email, role? }`. `role` defaults to `MEMBER`. The email is lowercased.
 - **Output:** `{ status: "invited_existing_user" }` (a pending membership is created and a mail links to `/teams`) or `{ status: "invited_new_user" }` (a 7-day signup token replaces any earlier one for that email).
 - **Role:** ADMIN. Only an OWNER may invite an OWNER.
-- **Errors:** `FORBIDDEN`; `BAD_REQUEST` "is already a member of this team" or "has already been invited to this team" (these answers reveal to admins whether an email has an account, accepted as D2); `NOT_FOUND`. If the email cannot be sent, the membership or token is removed again and the send error is returned.
+- **Errors:** `FORBIDDEN`; `BAD_REQUEST` "is already a member of this team" or "has already been invited to this team" (these answers reveal to admins whether an email has an account, accepted as D2); `NOT_FOUND`. If building the email fails, the membership or token is removed again and the error is returned. A refusal by the mail server is **not** reported: `BaseEmail.sendEmail` only logs it, so the caller gets the success status and the invite row stays.
 - **Rate limit:** `core`, key `teamInvite:<userId>`.
 
 ### `cancelPendingSignup` (mutation)

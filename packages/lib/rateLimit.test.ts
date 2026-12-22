@@ -1,4 +1,3 @@
-import process from "node:process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkRateLimitAndThrowError } from "./checkRateLimitAndThrowError";
 import { clearInProcessRateLimitStore, getInProcessRateLimitSize } from "./inProcessRateLimiter";
@@ -98,22 +97,28 @@ describe("rateLimiter with UNKEY_ROOT_KEY", () => {
     for (let i = 0; i < 20; i++) {
       expect((await rateLimiter()({ identifier: "unkey-user" })).success).toBe(true);
     }
+    const { Ratelimit } = await import("@unkey/ratelimit");
+    expect(Ratelimit).toHaveBeenCalled();
     expect(getInProcessRateLimitSize()).toBe(0);
   });
 
-  it.each([
-    ["core", 10, "60s"],
-    ["instantMeeting", 1, "10m"],
-    ["common", 200, "60s"],
-    ["forcedSlowMode", 1, "30s"],
-    ["api", 30, "60s"],
-    ["ai", 20, "1d"],
-    ["sms", 50, "5m"],
-    ["smsMonth", 250, "30d"],
-  ])("configures the Unkey %s namespace at %i per %s", async (namespace, limit, duration) => {
+  it("gives Unkey the limits it had before the in-process limiter was added", async () => {
     vi.stubEnv("UNKEY_ROOT_KEY", "unkey_test");
-    rateLimiter();
     const { Ratelimit } = await import("@unkey/ratelimit");
-    expect(Ratelimit).toHaveBeenCalledWith(expect.objectContaining({ namespace, limit, duration }));
+    vi.mocked(Ratelimit).mockClear();
+    rateLimiter();
+    const configured = vi
+      .mocked(Ratelimit)
+      .mock.calls.map(([{ namespace, limit, duration }]) => [namespace, limit, duration]);
+    expect(configured).toEqual([
+      ["core", 10, "60s"],
+      ["instantMeeting", 1, "10m"],
+      ["common", 200, "60s"],
+      ["forcedSlowMode", 1, "30s"],
+      ["api", 30, "60s"],
+      ["ai", 20, "1d"],
+      ["sms", 50, "5m"],
+      ["smsMonth", 250, "30d"],
+    ]);
   });
 });
