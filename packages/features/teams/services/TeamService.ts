@@ -5,7 +5,7 @@ import type { UserRepository } from "@calcom/features/users/repositories/UserRep
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import logger from "@calcom/lib/logger";
-import { isReservedTeamSlug } from "@calcom/lib/reservedSlugs";
+import { isReservedTeamSlugOnWrite } from "@calcom/lib/reservedSlugs";
 import slugify from "@calcom/lib/slugify";
 import { MembershipRole } from "@calcom/prisma/enums";
 import type { ITeamInviteNotifier, TeamInviteNotification } from "../lib/TeamInviteNotifier";
@@ -295,7 +295,7 @@ export class TeamService {
   private async resolveAvailableSlug(rawSlug: string, excludeTeamId?: number): Promise<string> {
     const slug = slugify(rawSlug);
     if (!slug) throw ErrorWithCode.Factory.BadRequest("Team URL can't be empty");
-    if (isReservedTeamSlug(slug)) throw ErrorWithCode.Factory.BadRequest("team_slug_reserved");
+    if (isReservedTeamSlugOnWrite(slug)) throw ErrorWithCode.Factory.BadRequest("team_slug_reserved");
     if (await this.deps.teamRepository.isSlugTaken({ slug, excludeTeamId })) {
       throw ErrorWithCode.Factory.BadRequest("slug_taken");
     }

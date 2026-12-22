@@ -32,3 +32,18 @@ export const RESERVED_TEAM_SLUGS: readonly string[] = [
 export function isReservedTeamSlug(slug: string): boolean {
   return RESERVED_TEAM_SLUGS.includes(slug.toLowerCase());
 }
+
+// These words were reserved after teams already existed. Adding them to RESERVED_TEAM_SLUGS would make
+// TeamPublicService stop serving any team that already uses one, so they are refused on create and rename only.
+export const WRITE_ONLY_RESERVED_TEAM_SLUGS: readonly string[] = [
+  "forms",
+  "routing",
+  "docs",
+  "pricing",
+  "legal",
+];
+
+export function isReservedTeamSlugOnWrite(slug: string): boolean {
+  const normalized = slug.toLowerCase();
+  return isReservedTeamSlug(normalized) || WRITE_ONLY_RESERVED_TEAM_SLUGS.includes(normalized);
+}

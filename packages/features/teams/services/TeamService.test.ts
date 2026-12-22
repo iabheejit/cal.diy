@@ -341,6 +341,27 @@ describe("TeamService", () => {
       expect(ctx.teamRepository.createWithOwner).not.toHaveBeenCalled();
     });
 
+    it.each([
+      "forms",
+      "routing",
+      "docs",
+      "pricing",
+      "legal",
+      "Docs",
+    ])("rejects the newer reserved word %s on create", async (slug) => {
+      await expect(ctx.service.create({ userId: OUTSIDER, name: "Anything", slug })).rejects.toThrow(
+        "team_slug_reserved"
+      );
+      expect(ctx.teamRepository.createWithOwner).not.toHaveBeenCalled();
+    });
+
+    it.each(["forms", "routing", "docs", "pricing", "legal"])("rejects renaming to %s", async (slug) => {
+      await expect(ctx.service.update({ teamId: TEAM_ID, userId: ADMIN, data: { slug } })).rejects.toThrow(
+        "team_slug_reserved"
+      );
+      expect(ctx.teamRepository.update).not.toHaveBeenCalled();
+    });
+
     it("rejects a reserved name-derived slug on create", async () => {
       await expect(ctx.service.create({ userId: OUTSIDER, name: "  Settings " })).rejects.toThrow(
         "team_slug_reserved"
