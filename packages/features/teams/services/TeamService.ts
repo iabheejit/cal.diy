@@ -89,7 +89,7 @@ export class TeamService {
   }
 
   async update({ teamId, userId, data }: Actor & { data: TeamUpdateInput }) {
-    await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
+    const { team } = await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
 
     const update: TeamUpdateInput = { ...data };
     if (data.name !== undefined) {
@@ -97,7 +97,9 @@ export class TeamService {
       if (!update.name) throw ErrorWithCode.Factory.BadRequest("Team name is required");
     }
     if (data.slug !== undefined && data.slug !== null) {
-      update.slug = await this.resolveAvailableSlug(data.slug, teamId);
+      // A team created before a word was reserved keeps working: only a changed URL is checked.
+      update.slug =
+        slugify(data.slug) === team.slug ? team.slug : await this.resolveAvailableSlug(data.slug, teamId);
     }
 
     return this.deps.teamRepository.update({ id: teamId, data: update });

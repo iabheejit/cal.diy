@@ -375,6 +375,22 @@ describe("TeamService", () => {
       expect(ctx.teamRepository.update).not.toHaveBeenCalled();
     });
 
+    it("lets a team that already holds a now-reserved slug update other fields and resubmit its own slug", async () => {
+      ctx.teamRepository.findById.mockResolvedValueOnce(makeTeam({ slug: "docs" }));
+      await ctx.service.update({ teamId: TEAM_ID, userId: ADMIN, data: { name: "Docs 2", slug: "docs" } });
+      expect(ctx.teamRepository.update).toHaveBeenCalledWith({
+        id: TEAM_ID,
+        data: { name: "Docs 2", slug: "docs" },
+      });
+    });
+
+    it("still refuses moving a team onto a reserved slug", async () => {
+      ctx.teamRepository.findById.mockResolvedValueOnce(makeTeam({ slug: "docs" }));
+      await expect(
+        ctx.service.update({ teamId: TEAM_ID, userId: ADMIN, data: { slug: "pricing" } })
+      ).rejects.toThrow("team_slug_reserved");
+    });
+
     it("still allows a non-reserved rename", async () => {
       await ctx.service.update({ teamId: TEAM_ID, userId: ADMIN, data: { slug: "My-Crew" } });
       expect(ctx.teamRepository.update).toHaveBeenCalledWith({ id: TEAM_ID, data: { slug: "my-crew" } });
