@@ -3172,7 +3172,7 @@
   "email_team_invite|subject|invited_to_subteam": "{{user}}が{{appName}}の組織{{parentTeamName}}のチーム{{team}}に参加するようあなたを招待しました",
   "email_team_invite|content|added_to_subteam": "{{invitedBy}}があなたを{{parentTeamName}}組織のチーム<strong>{{teamName}}</strong>に追加しました。{{appName}}は、あなたとあなたのチームがメールのやり取りなしで会議をスケジュールできるイベント調整スケジューラーです。",
   "email_team_invite|content|invited_to_subteam": "{{invitedBy}}があなたを{{parentTeamName}}組織のチーム<strong>{{teamName}}</strong>に招待しました。{{appName}}は、あなたとあなたのチームがメールのやり取りなしで会議をスケジュールできるイベント調整スケジューラーです。",
-  "email_team_invite|content|invited_to_regular_team": "{{invitedBy}}から{{appName}}の「{{teamName}}」に参加するよう招待されました。{{appName}}はイベント調整スケジューラーで、チーム内で延々とメールのやりとりをすることなく、ミーティングのスケジュールを設定できます。",
+  "email_team_invite|content|invited_to_regular_team": "{{invitedBy}}から{{appName}}の「{{teamName}}」に参加するよう招待されました。",
   "email|existing_user_added_link_will_change": "招待を受け入れると、あなたのリンクは組織ドメインに変更されますが、ご安心ください。以前のリンクはすべて引き続き機能し、適切にリダイレクトされます。<br /><br />注意：あなたの個人的なイベントタイプはすべて<strong>{{teamName}}</strong>組織に移動されます。これには潜在的な個人リンクも含まれる場合があります。<br /><br />個人的なイベントについては、個人のメールアドレスで新しいアカウントを作成することをお勧めします。",
   "email|existing_user_added_link_changed": "あなたのリンクは{{a0}}から{{a1}}に変更されましたが、ご安心ください。以前のリンクはすべて引き続き機能し、適切にリダイレクトされます。<br /><br />注意：あなたの個人的なイベントタイプはすべて<strong>{{teamName}}</strong>組織に移動されました。これには潜在的な個人リンクも含まれる場合があります。<br /><br />ログインして、新しい組織アカウントにプライベートイベントがないことを確認してください。<br /><br />個人的なイベントについては、個人のメールアドレスで新しいアカウントを作成することをお勧めします。<br /><br />新しいクリーンなリンクをお楽しみください：{{a2}}",
   "email_organization_created|subject": "組織が作成されました",

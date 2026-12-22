@@ -1,7 +1,5 @@
+import { SENDER_NAME, WEBAPP_URL } from "@calcom/lib/constants";
 import type { TFunction } from "i18next";
-
-import { WEBAPP_URL, COMPANY_NAME } from "@calcom/lib/constants";
-
 import { V2BaseEmailHtml } from "../components";
 
 interface DailyVideoDownloadTranscriptEmailProps {
@@ -95,7 +93,7 @@ export const DailyVideoDownloadTranscriptEmail = (
         <>{props.language("happy_scheduling")},</>
       </p>
       <p style={{ fontWeight: 400, lineHeight: "24px", marginTop: "0px" }}>
-        <>{props.language("the_calcom_team", { companyName: COMPANY_NAME })}</>
+        <>{props.language("the_calcom_team", { companyName: SENDER_NAME })}</>
       </p>
     </V2BaseEmailHtml>
   );

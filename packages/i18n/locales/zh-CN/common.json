@@ -3075,7 +3075,7 @@
   "email_team_invite|subject|invited_to_subteam": "{{user}} 邀请您加入 {{appName}} 上 {{parentTeamName}} 组织的 {{team}} 团队",
   "email_team_invite|content|added_to_subteam": "{{invitedBy}} 已将您添加到他们组织 {{parentTeamName}} 的团队 {{teamName}} 中。{{appName}} 是一个活动协调调度器，使您和您的团队能够在不需繁杂的邮件往来的情况下安排会议。",
   "email_team_invite|content|invited_to_subteam": "{{invitedBy}} 邀请您加入他们的组织 {{parentTeamName}} 中的团队 <strong>{{teamName}}</strong>。{{appName}} 是一款日程安排工具，可让您和您的团队在不必反复发送电子邮件的情况下安排会议。",
-  "email_team_invite|content|invited_to_regular_team": "{{invitedBy}} 已邀请您加入他们在 {{appName}} 上的团队“{{teamName}}”。{{appName}} 是一个活动安排调度程序，让您和您的团队无需通过电子邮件沟通即可安排会议。",
+  "email_team_invite|content|invited_to_regular_team": "{{invitedBy}} 已邀请您加入他们在 {{appName}} 上的团队“{{teamName}}”。",
   "email|existing_user_added_link_will_change": "接受邀请后，您的链接将更改为您的组织域名，但请放心，所有以前的链接仍然可以正常使用并正确重定向。<br /><br />请注意：您所有的个人事件类型将被移入<strong>{{teamName}}</strong>组织，这可能还包括潜在的个人链接。<br /><br />对于个人事件，我们建议使用个人电子邮件地址创建一个新账户。",
   "email|existing_user_added_link_changed": "您的链接已从{{a0}}更改为{{a1}}，但请放心，所有以前的链接仍然可以正常使用并正确重定向。<br /><br />请注意：您所有的个人事件类型已被移入<strong>{{teamName}}</strong>组织，这可能还包括潜在的个人链接。<br /><br />请登录并确保您的新组织账户中没有私人事件。<br /><br />对于个人事件，我们建议使用个人电子邮件地址创建一个新账户。<br /><br />享受您的新简洁链接：{{a2}}",
   "email_organization_created|subject": "您的组织已创建完成",

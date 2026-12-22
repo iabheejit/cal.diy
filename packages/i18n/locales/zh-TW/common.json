@@ -3075,7 +3075,7 @@
   "email_team_invite|subject|invited_to_subteam": "{{user}} 邀請您加入 {{appName}} 上 {{parentTeamName}} 組織的 {{team}} 團隊",
   "email_team_invite|content|added_to_subteam": "{{invitedBy}} 已將你加入他們組織 {{parentTeamName}} 的團隊 <strong>{{teamName}}</strong>。{{appName}} 是一個能讓你和你的團隊輕鬆安排會議的日程管理工具，避免了繁瑣的電子郵件往來。",
   "email_team_invite|content|invited_to_subteam": "{{invitedBy}} 已邀請你加入他們組織 {{parentTeamName}} 的團隊 <strong>{{teamName}}</strong>。{{appName}} 是一個能讓你和你的團隊輕鬆安排會議的日程管理工具，避免了繁瑣的電子郵件往來。",
-  "email_team_invite|content|invited_to_regular_team": "{{invitedBy}} 已邀請您加入對方在 {{appName}} 上的「{{teamName}}」團隊。{{appName}} 為一款活動多功能排程工具，可讓您和團隊無須透過繁複的電子郵件往來，就能輕鬆預定會議。",
+  "email_team_invite|content|invited_to_regular_team": "{{invitedBy}} 已邀請您加入對方在 {{appName}} 上的「{{teamName}}」團隊。",
   "email|existing_user_added_link_will_change": "接受邀請後，您的連結將更改為您的組織網域，但請放心，所有先前的連結仍然可以正常運作並正確重定向。<br /><br />請注意：您所有的個人事件類型將被移至<strong>{{teamName}}</strong>組織，這可能也包括潛在的個人連結。<br /><br />對於個人事件，我們建議使用個人電子郵件地址創建一個新帳戶。",
   "email|existing_user_added_link_changed": "您的連結已從{{a0}}更改為{{a1}}，但請放心，所有先前的連結仍然可以正常運作並正確重定向。<br /><br />請注意：您所有的個人事件類型已被移至<strong>{{teamName}}</strong>組織，這可能也包括潛在的個人連結。<br /><br />請登入並確保您的新組織帳戶中沒有私人事件。<br /><br />對於個人事件，我們建議使用個人電子郵件地址創建一個新帳戶。<br /><br />享受您的新乾淨連結：{{a2}}",
   "email_organization_created|subject": "您的組織已建立",

@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.1.1 — 2026-12-22 — Own name and support address
+- **Emails use the name and support address of this installation**, set with `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_SUPPORT_MAIL_ADDRESS`. Before, some support links went to cal.com. Both are needed when the image is built, so changing them needs a new build.
+- **Shorter team invite:** no banner image, slogan or sign-off, in every language.
+- The logo picture at the bottom of emails is now the app name as text.
+- Calendar IDs of bookings keep the `@Cal.diy` ending whatever the app is called, so existing calendar events still match.
+
 ## v5.1.0 — 2026-12-22 — Honest team invites (M6)
 - **"Invite sent" now means that the mail server accepted the email.** If it refuses the message, can't be reached, or emails are switched off, the admin sees an error, nothing is saved, and the address stays in the form for another try.
 - **Re-inviting is safe.** If the new email is refused, the link sent earlier keeps working. Before, it was removed first.
