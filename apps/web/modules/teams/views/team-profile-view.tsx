@@ -18,6 +18,9 @@ import { useState } from "react";
 import { DeleteTeamDialog } from "../components/DeleteTeamDialog";
 import { TeamSettingsTabs } from "../components/TeamSettingsTabs";
 
+// Mirrors the server allowlist in TeamService; SVG is refused there because it can carry script.
+const TEAM_LOGO_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+
 type Team = RouterOutputs["viewer"]["teams"]["get"]["team"];
 
 type Props = { teamId: number; initialRole: MembershipRole };
@@ -213,6 +216,8 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
                 buttonMsg={t("upload_logo")}
                 imageSrc={team.logoUrl ?? undefined}
                 uploadInstruction={t("team_logo_upload_instruction")}
+                allowedMimeTypes={TEAM_LOGO_MIME_TYPES}
+                rejectedTypeMessage={t("team_logo_invalid_type")}
                 handleAvatarChange={(logo) => uploadLogo.mutate({ teamId: team.id, logo })}
               />
               {team.logoUrl && (

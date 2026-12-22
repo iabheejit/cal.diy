@@ -1,5 +1,5 @@
 import { showToast } from "@calcom/ui/components/toast";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DangerZone, TeamProfileForm } from "./team-profile-view";
 
@@ -145,7 +145,37 @@ describe("TeamProfileForm", () => {
       fireEvent.click(screen.getByTestId("open-upload-team-logo-dialog"));
       const fileInput = document.querySelector('input[type="file"]');
       expect(fileInput).toBeInTheDocument();
-      expect(fileInput).toHaveAttribute("accept", "image/*");
+      expect(fileInput).toHaveAttribute("accept", "image/png,image/jpeg,image/webp");
+    });
+
+    function chooseFile(file: File) {
+      fireEvent.click(screen.getByTestId("open-upload-team-logo-dialog"));
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+      // fireEvent.input with files bypasses the accept attribute, like drag-and-drop or "all files" does.
+      fireEvent.input(input, { target: { files: [file] } });
+    }
+
+    it("refuses an SVG with a translated error, opens no cropper and sends nothing", async () => {
+      render(<TeamProfileForm team={team} canEdit />);
+      chooseFile(new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }));
+      expect(showToast).toHaveBeenCalledWith("team_logo_invalid_type", "error");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(document.querySelector(".crop-container")).not.toBeInTheDocument();
+      expect(uploadMutate).not.toHaveBeenCalled();
+    });
+
+    it("accepts a PNG and opens the cropper without an error", async () => {
+      render(<TeamProfileForm team={team} canEdit />);
+      chooseFile(new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" }));
+      await waitFor(() => expect(document.querySelector(".crop-container")).toBeInTheDocument());
+      expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it("shows the success toast exactly once for one upload", async () => {
+      render(<TeamProfileForm team={team} canEdit />);
+      await uploadOptions?.onSuccess();
+      const successCalls = vi.mocked(showToast).mock.calls.filter(([, type]) => type === "success");
+      expect(successCalls).toEqual([["team_logo_updated", "success"]]);
     });
 
     it("hides the upload for read-only viewers", () => {
