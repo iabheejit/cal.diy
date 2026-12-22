@@ -7,7 +7,7 @@
 | 3 | Team event types and host assignment | COMPLETED | 2026-12-21 | 2026-12-21 | [plan](plans/milestone-3-team-event-types.md) | [audit](audit-trail.md#cto-consolidated--milestone-3) |
 | 4 | Public team booking pages | COMPLETED | 2026-12-21 | 2026-12-21 | [plan](plans/milestone-4-public-team-booking.md) | [audit](audit-trail.md#cto-consolidated--milestone-4) |
 | 5 | Teams launch: invite polish, E2E, production deploy | COMPLETED | 2026-12-21 | 2026-12-22 | [plan](plans/milestone-5-teams-launch.md) | [audit](audit-trail.md#cto-consolidated--milestone-5) |
-| 6 | Honest recurring bookings and invites | IN_PROGRESS | 2026-12-22 | | [plan](plans/milestone-6-honest-bookings-invites.md) | |
+| 6 | Honest team invites | IN_PROGRESS | 2026-12-22 | | [plan](plans/milestone-6-honest-bookings-invites.md) | |
 <!-- Status: PLANNED | IN_PROGRESS | COMPLETED | BLOCKED -->
 <!-- Plan links to .claude/plans/milestone-{N}-{slug}.md -->
 <!-- Audit links to section in audit-trail.md -->
