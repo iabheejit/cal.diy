@@ -2,38 +2,15 @@ import { defaultResponderForAppDir } from "app/api/defaultResponderForAppDir";
 import { parseRequestData } from "app/api/parseRequestData";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { ensureSignupIsEnabled } from "./ensureSignupIsEnabled";
 import calcomSignupHandler from "./handlers/calcomSignupHandler";
 import selfHostedSignupHandler from "./handlers/selfHostedHandler";
-import { FeaturesRepository } from "@calcom/features/flags/features.repository";
 import { checkIpRateLimitAndThrowError } from "@calcom/lib/checkIpRateLimitAndThrowError";
 import { IS_PREMIUM_USERNAME_ENABLED } from "@calcom/lib/constants";
 import getIP from "@calcom/lib/getIP";
 import { HttpError } from "@calcom/lib/http-error";
 import logger from "@calcom/lib/logger";
 import { checkCfTurnstileToken } from "@calcom/lib/server/checkCfTurnstileToken";
-import { prisma } from "@calcom/prisma";
-import { signupSchema } from "@calcom/prisma/zod-utils";
-
-async function ensureSignupIsEnabled(body: Record<string, string>) {
-  const { token } = signupSchema
-    .pick({
-      token: true,
-    })
-    .parse(body);
-
-  // Still allow signups if there is a team invite
-  if (token) return;
-
-  const featuresRepository = new FeaturesRepository(prisma);
-  const signupDisabled = await featuresRepository.checkIfFeatureIsEnabledGlobally("disable-signup");
-
-  if (process.env.NEXT_PUBLIC_DISABLE_SIGNUP === "true" || signupDisabled) {
-    throw new HttpError({
-      statusCode: 403,
-      message: "Signup is disabled",
-    });
-  }
-}
 
 async function handler(req: NextRequest) {
   const remoteIp = getIP(req);
