@@ -1,4 +1,5 @@
 import prismaMock from "@calcom/testing/lib/__mocks__/prisma";
+import { readCredentialKey, toStoredCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import type { CalendarServiceEvent } from "@calcom/types/Calendar";
 import type { CredentialPayload } from "@calcom/types/Credential";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -434,5 +435,58 @@ describe("Zoho writes", () => {
     serve({ override: () => json({}, 404) });
 
     await expect(BuildCalendarService(credential()).deleteEvent("uid", event)).resolves.toBeUndefined();
+  });
+});
+
+describe("an encrypted Zoho credential", () => {
+  const useKey = (byte: number) => {
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_K1", Buffer.alloc(32, byte).toString("base64"));
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_CURRENT", "K1");
+  };
+
+  const createEncrypted = (overrides: Record<string, unknown> = {}) => {
+    useKey(1);
+    return prismaMock.credential.create({
+      data: {
+        id: 1,
+        type: "zoho_calendar",
+        userId: 1,
+        ...toStoredCredentialKey({ type: "zoho_calendar", key: freshKey(overrides) }),
+      },
+    });
+  };
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is read, refreshed and written back encrypted", async () => {
+    const row = await createEncrypted({ expires_in: 0 });
+    serve({
+      override: (url) =>
+        url.pathname === "/oauth/v2/token"
+          ? json({ access_token: "refreshed", expires_in: 3600 })
+          : undefined,
+    });
+
+    await availability(undefined, undefined, row as unknown as CredentialPayload);
+
+    const stored = await prismaMock.credential.findUniqueOrThrow({ where: { id: 1 } });
+    expect(stored.key).toEqual({});
+    expect(readCredentialKey(stored)).toMatchObject({ access_token: "refreshed", refresh_token: "refresh" });
+    const authorizations = fetchMock.mock.calls.map(([, init]) => init?.headers?.Authorization);
+    expect(authorizations).toContain("Bearer refreshed");
+  });
+
+  it("fails without any request and stays untouched when it cannot be read", async () => {
+    const row = await createEncrypted();
+    useKey(2);
+    serve();
+
+    await expect(availability(undefined, undefined, row as unknown as CredentialPayload)).rejects.toThrow(
+      "Unable to read the key"
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(invalidateCredential).not.toHaveBeenCalled();
+    expect(await prismaMock.credential.findUniqueOrThrow({ where: { id: 1 } })).toEqual(row);
   });
 });

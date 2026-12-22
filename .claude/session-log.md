@@ -91,3 +91,8 @@
 - M8: PR #9 deployed; Railway service `background-jobs` runs every 5 minutes. The first 12 scheduled runs all passed; no failed requests during the release.
 - M7a: built and reviewed on milestone/7a-safe-calendars. The owner has set up the Google and Zoho apps; no calendar is to be connected before 7a is live, and the team waits for 7b.
 **Resume**: <!-- RESUME: PR for 7a, owner's OK, merge and deploy; test Google, then Zoho with the owner's account; then 7b (encrypt saved connections); then the Zoom submission -->
+
+## 2026-12-22 | Milestone 7 | v5.4.0 live, v5.5.0 (7b) release candidate
+- M7a: PR #10 deployed; 176 checks during the switch, none failed. The owner's Google test comes next, then Zoho.
+- M7b: encryption built and reviewed on milestone/7b-encrypt-connections. Off until the key is set; rollout in the runbook.
+**Resume**: <!-- RESUME: PR for 7b, owner's OK, then runbook steps A to F; needs the owner's key and backup decisions; then the team connects; then the Zoom submission -->

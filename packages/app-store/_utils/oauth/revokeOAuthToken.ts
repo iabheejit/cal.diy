@@ -1,3 +1,4 @@
+import { readCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import logger from "@calcom/lib/logger";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import { z } from "zod";
@@ -22,6 +23,7 @@ export type RevocableToken = {
   id?: number;
   type: string;
   key: unknown;
+  encryptedKey: string | null;
 };
 
 function postForm(
@@ -82,12 +84,12 @@ const REVOKERS = new Map([
  * Asks the provider to revoke a token. Best effort: it never throws, gives up after five seconds,
  * and does nothing for types without a provider revoke.
  */
-export async function revokeOAuthToken({ id, type, key }: RevocableToken): Promise<void> {
+export async function revokeOAuthToken({ id, type, key, encryptedKey }: RevocableToken): Promise<void> {
   const revoke = REVOKERS.get(type);
   if (!revoke) return;
 
   try {
-    const token = tokenSchema.safeParse(key);
+    const token = tokenSchema.safeParse(readCredentialKey({ id, type, key, encryptedKey }));
     const response = token.success ? await revoke(token.data, AbortSignal.timeout(REVOKE_TIMEOUT_MS)) : null;
 
     if (!response) {

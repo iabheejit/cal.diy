@@ -1,5 +1,6 @@
 import prismaMock from "@calcom/testing/lib/__mocks__/prisma";
 import getCalendarsEvents from "@calcom/features/calendars/lib/getCalendarsEvents";
+import { readCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { createMocks } from "node-mocks-http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,6 +126,19 @@ describe("Zoho callback", () => {
     ]);
   });
 
+  it("stores no readable token when encryption is on", async () => {
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_K1", Buffer.alloc(32, 1).toString("base64"));
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_CURRENT", "K1");
+    serve({ body: { ...goodToken.body, refresh_token: "SENTINEL_REFRESH" } }, withDefault);
+
+    await callback({ code: "c", state: signedState() });
+
+    const [stored] = await prismaMock.credential.findMany();
+    expect(stored.key).toEqual({});
+    expect(JSON.stringify(stored)).not.toContain("SENTINEL");
+    expect(readCredentialKey(stored)).toMatchObject({ refresh_token: "SENTINEL_REFRESH" });
+  });
+
   it.each([
     ["an error status", { body: { access_token: "a", refresh_token: "r" }, status: 500 }],
     ["an error body", { body: { error: "invalid_client" } }],
@@ -159,6 +173,7 @@ describe("Zoho callback", () => {
     expect(revokeOAuthToken).toHaveBeenCalledWith({
       type: "zoho_calendar",
       key: expect.objectContaining({ refresh_token: "refresh" }),
+      encryptedKey: null,
     });
     expect(await prismaMock.credential.findMany()).toHaveLength(0);
   });

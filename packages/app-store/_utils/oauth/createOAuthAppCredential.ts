@@ -1,8 +1,7 @@
-import type { NextApiRequest } from "next";
-
+import { toStoredCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import { HttpError } from "@calcom/lib/http-error";
 import prisma from "@calcom/prisma";
-
+import type { NextApiRequest } from "next";
 import { decodeOAuthState } from "../oauth/decodeOAuthState";
 import { throwIfNotHaveAdminAccessToTeam } from "../throwIfNotHaveAdminAccessToTeam";
 
@@ -34,7 +33,7 @@ const createOAuthAppCredential = async (
     return await prisma.credential.create({
       data: {
         type: appData.type,
-        key: key || {},
+        ...toStoredCredentialKey({ type: appData.type, key: key || {} }),
         teamId: state.teamId,
         appId: appData.appId,
       },
@@ -44,7 +43,7 @@ const createOAuthAppCredential = async (
   return await prisma.credential.create({
     data: {
       type: appData.type,
-      key: key || {},
+      ...toStoredCredentialKey({ type: appData.type, key: key || {} }),
       userId,
       appId: appData.appId,
     },

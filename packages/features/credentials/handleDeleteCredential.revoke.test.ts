@@ -1,4 +1,5 @@
 import { getCalendar } from "@calcom/app-store/_utils/getCalendar";
+import { toStoredCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import handleDeleteCredential from "./handleDeleteCredential";
 
@@ -48,6 +49,7 @@ describe("handleDeleteCredential token revocation", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -59,6 +61,34 @@ describe("handleDeleteCredential token revocation", () => {
     expect(prismaMock.credential.delete.mock.invocationCallOrder[0]).toBeLessThan(
       fetchMock.mock.invocationCallOrder[0]
     );
+  });
+
+  const storeEncrypted = () => {
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_K1", Buffer.alloc(32, 1).toString("base64"));
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_CURRENT", "K1");
+    const stored = {
+      ...credential,
+      ...toStoredCredentialKey({ type: credential.type, key: { refresh_token: "refresh-encrypted" } }),
+    };
+    prismaMock.credential.findFirst.mockImplementation(async ({ where }) => (where.type ? null : stored));
+  };
+
+  it("sends the decrypted token of an encrypted connection", async () => {
+    storeEncrypted();
+
+    await remove();
+
+    expect(String(fetchMock.mock.calls[0][1].body)).toBe("token=refresh-encrypted");
+  });
+
+  it("removes an encrypted connection when the key is wrong", async () => {
+    storeEncrypted();
+    vi.stubEnv("CALCOM_KEYRING_CREDENTIALS_K1", Buffer.alloc(32, 2).toString("base64"));
+
+    await expect(remove()).resolves.toBeUndefined();
+
+    expect(prismaMock.credential.delete).toHaveBeenCalledWith({ where: { id: 7 } });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("does not revoke when the delete fails", async () => {

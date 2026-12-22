@@ -1,8 +1,7 @@
+import { isEncryptedCredentialType } from "@calcom/lib/crypto/credentialKey";
 import { prisma } from "@calcom/prisma";
 import type { Prisma } from "@calcom/prisma/client";
-
 import { TRPCError } from "@trpc/server";
-
 import type { TrpcSessionUser } from "../../../types";
 import type { TUpdateAppCredentialsInputSchema } from "./updateAppCredentials.schema";
 
@@ -51,6 +50,14 @@ export const updateAppCredentialsHandler = async ({ ctx, input }: UpdateAppCrede
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: `Could not find credential ${input.credentialId}`,
+    });
+  }
+
+  // These tokens come from the provider's OAuth flow, and a merge here could override an encrypted key
+  if (isEncryptedCredentialType(credential.type)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `The key of a ${credential.type} credential cannot be edited`,
     });
   }
 

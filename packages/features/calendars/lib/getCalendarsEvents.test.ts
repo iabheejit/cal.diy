@@ -1,6 +1,7 @@
 import "@calcom/testing/lib/__mocks__/prisma";
 
 import { symmetricDecrypt } from "@calcom/lib/crypto";
+import { readCredentialKey } from "@calcom/lib/crypto/credentialKey";
 import logger from "@calcom/lib/logger";
 import type { SelectedCalendar } from "@calcom/prisma/client";
 import type { EventBusyDate } from "@calcom/types/Calendar";
@@ -22,21 +23,25 @@ const mockGoogleGetAvailabilityWithTimeZones = vi.fn().mockResolvedValue([]);
 const mockGoogleGetAvailabilityWithTitles = vi.fn().mockResolvedValue([]);
 const mockOfficeGetAvailability = vi.fn().mockResolvedValue([]);
 const mockOfficeGetAvailabilityWithTimeZones = vi.fn().mockResolvedValue([]);
+const googleServiceFactory = vi.hoisted(() => vi.fn());
 
 vi.mock("@calcom/app-store/calendar.services.generated", () => {
   return {
     CalendarServiceMap: {
       googlecalendar: Promise.resolve({
-        default: (credential: { id: number }) => ({
-          getCredentialId: () => credential.id,
-          createEvent: vi.fn().mockResolvedValue({}),
-          updateEvent: vi.fn().mockResolvedValue({}),
-          deleteEvent: vi.fn().mockResolvedValue({}),
-          getAvailability: mockGoogleGetAvailability,
-          getAvailabilityWithTimeZones: mockGoogleGetAvailabilityWithTimeZones,
-          getAvailabilityWithTitles: mockGoogleGetAvailabilityWithTitles,
-          listCalendars: vi.fn().mockResolvedValue([]),
-        }),
+        default: (credential: { id: number }) => {
+          googleServiceFactory(credential);
+          return {
+            getCredentialId: () => credential.id,
+            createEvent: vi.fn().mockResolvedValue({}),
+            updateEvent: vi.fn().mockResolvedValue({}),
+            deleteEvent: vi.fn().mockResolvedValue({}),
+            getAvailability: mockGoogleGetAvailability,
+            getAvailabilityWithTimeZones: mockGoogleGetAvailabilityWithTimeZones,
+            getAvailabilityWithTitles: mockGoogleGetAvailabilityWithTitles,
+            listCalendars: vi.fn().mockResolvedValue([]),
+          };
+        },
       }),
       office365calendar: Promise.resolve({
         default: (credential: { id: number }) => ({
@@ -146,6 +151,22 @@ describe("getCalendarsEvents", () => {
   });
 
   describe("Regular Credentials", () => {
+    it("hands over the stored row, so a newer key wins over a stale encryptedKey", async () => {
+      const encryptedKey = JSON.stringify({ ring: "CREDENTIALS", kid: "K1", ciphertext: "stale" });
+
+      await getCalendarsEvents(
+        [buildRegularCredential({ ...credential, encryptedKey })],
+        "2010-12-01",
+        "2010-12-02",
+        [],
+        "slots"
+      );
+
+      const [received] = googleServiceFactory.mock.lastCall ?? [];
+      expect(received).toMatchObject({ key: credential.key, encryptedKey });
+      expect(readCredentialKey(received)).toEqual(credential.key);
+    });
+
     it("should return empty array if no calendar credentials", async () => {
       const result = await getCalendarsEvents(
         [

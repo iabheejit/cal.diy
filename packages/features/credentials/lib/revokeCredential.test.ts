@@ -49,6 +49,7 @@ const google = (id: number, userId = 1) => ({
   userId,
   type: "google_calendar",
   key: { refresh_token: `r${id}` },
+  encryptedKey: null,
 });
 const row = (credentialId: number | null, userId = 1, externalId = HOST) => ({
   integration: "google_calendar",
@@ -152,6 +153,7 @@ describe("prepareCredentialRevocation", () => {
       id,
       type,
       key: { refresh_token: `r${id}` },
+      encryptedKey: null,
       ...owner,
     });
 
@@ -188,7 +190,7 @@ describe("prepareCredentialRevocation", () => {
   it("keeps every token when the shared checks fail", async () => {
     db.fails = true;
 
-    await remove(google(1), { id: 2, userId: 1, type: "zoom_video", key: {} });
+    await remove(google(1), { id: 2, userId: 1, type: "zoom_video", key: {}, encryptedKey: null });
 
     expect(revokedIds()).toEqual([]);
   });

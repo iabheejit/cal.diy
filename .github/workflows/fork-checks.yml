@@ -1,7 +1,7 @@
 name: Fork checks
 
 # The inherited pr.yml needs cal.com secrets and type-checks packages with known errors, so it cannot be
-# a required check here. These two jobs can pass on this fork and are the ones to require on main.
+# a required check here. These jobs can pass on this fork and are the ones to require on main.
 on:
   pull_request:
     branches:
@@ -38,3 +38,38 @@ jobs:
       - run: yarn prisma generate
       - run: yarn workspace @calcom/trpc run build
       - run: yarn workspace @calcom/web exec tsc --noEmit
+
+  credential-encryption:
+    name: Fork credential encryption
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendso
+      DATABASE_DIRECT_URL: postgresql://postgres:postgres@localhost:5432/calendso
+      INTEGRATION_TESTS: "true"
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: calendso
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/yarn-install
+      - run: yarn prisma generate
+      - run: yarn workspace @calcom/prisma db-deploy
+      - run: >-
+          yarn vitest run
+          packages/features/credentials/services/CredentialEncryptionService.integration-test.ts
+          packages/features/credentials/credentialEncryption.integration-test.ts
+        env:
+          VITEST_MODE: integration
+          TZ: UTC

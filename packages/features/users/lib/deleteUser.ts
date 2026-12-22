@@ -7,7 +7,7 @@ export async function deleteUser(user: Pick<User, "id" | "email" | "metadata">) 
   // Read before the delete, which cascades to the credentials and their selected calendars
   const credentials = await prisma.credential.findMany({
     where: { userId: user.id, type: { in: ["google_calendar", "zoho_calendar", "zoom_video"] } },
-    select: { id: true, type: true, key: true, userId: true },
+    select: { id: true, type: true, key: true, encryptedKey: true, userId: true },
   });
   const revokeTokens = await prepareCredentialRevocation(credentials);
 
