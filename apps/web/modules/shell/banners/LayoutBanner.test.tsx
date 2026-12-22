@@ -27,9 +27,9 @@ vi.mock("@calcom/web/modules/users/components/InvalidAppCredentialsBanner", () =
 }));
 
 const noBanners: AllBannerProps = {
-  verifyEmailBanner: null,
+  verifyEmailBanner: false,
   adminPasswordBanner: null,
-  calendarCredentialBanner: null,
+  calendarCredentialBanner: false,
   invalidAppCredentialBanners: [],
   teamInviteBanner: 0,
 };
