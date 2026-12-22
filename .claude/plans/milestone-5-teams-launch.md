@@ -73,3 +73,10 @@ M1–M4 and v4.0.1 live. PR4 follows PR1–PR3. AC 10 depends on the owner.
 - The in-process limiter counts per instance and resets on deploy; correct while Railway runs one replica. Moving to several replicas needs a shared store.
 - Local E2E environment, checked 2026-12-22: Postgres 16 is installed but stopped, and there is no `.env`. Playwright 1.57.0 expects Chromium build 1200 but only 1243 is installed, so the default launch fails; launching 1243 through `executablePath` works. `playwright.config.ts` has no such option, so either install build 1200 or add an env-driven path. The config starts a production build (`next start`), so build first or run a server on port 3000. Run with `--workers=1`. No mail server is needed: `BaseEmail.sendEmail` logs send failures and does not throw.
 - Rollback: redeploy the previous Railway deployment.
+
+## Release record (2026-12-22)
+- PR #5 merged as 3bb6e89, Railway deployment 4fa6741b SUCCESS. Backup `pre-m5-v5.0.0` taken before the merge.
+- **AC 8:** the owner confirmed that no team uses a newly reserved URL; all five public pages answered 404 before the release.
+- **Client address check: passed.** On one connection, 14 sign-up requests with a different forged `x-real-ip` each got 429 from the 9th on, while requests from other addresses in the same minute did not. Use one connection for this check from a network whose public address changes per connection; separate `curl` calls gave no 429 there.
+- **AC 12 smoke: passed**, except for receipt of the email. Round-robin booking and cancellation in an unmodified browser; invite banner shown and gone after accepting without a reload; 404 for another user's event type; `docs` refused as a team URL. A burst of 215 on one slots URL gave 200 answers and 15 times 429, and a second address still got 200. The smoke attendee used an example.com address, so no email could be received; no send errors were logged.
+- **AC 10 open:** Google and Zoom wait for the owner's OAuth apps.
