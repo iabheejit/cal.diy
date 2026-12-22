@@ -7,6 +7,7 @@ Takes effect only once the keys are set, in the order given in `.claude/docs/run
 - **A broken key setting stops the server from starting** in production. The startup log says whether encryption is off, read-only or on.
 - **For operators:** `scripts/credential-encryption.ts` shows the state, encrypts existing rows, decrypts them again and rotates keys.
 - **One-click rollback to v5.4.0 ends once rows are encrypted:** decrypt them first (see the runbook).
+- **Cal Video is no longer listed** in the event editor and app lists when it is not set up.
 - Known limits: Office 365 and all other apps, app client secrets and database backups taken earlier are not covered. API v2 cannot read encrypted rows and must not run against the same database.
 
 ## v5.4.0 — 2026-12-22 — Google, Zoho and Zoom connections (M7a)
