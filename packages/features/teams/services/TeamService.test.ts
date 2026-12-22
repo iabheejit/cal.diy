@@ -14,7 +14,13 @@ vi.mock("@calcom/lib/logger", () => ({
   default: { getSubLogger: () => ({ error: logError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() }) },
 }));
 
-type FakeMembership = { teamId: number; userId: number; role: MembershipRole; accepted: boolean };
+type FakeMembership = {
+  id?: number;
+  teamId: number;
+  userId: number;
+  role: MembershipRole;
+  accepted: boolean;
+};
 type FakeUser = { id: number; email: string; locale: string | null };
 
 const OWNER = 1;
@@ -52,7 +58,9 @@ function setup() {
     { teamId: TEAM_ID, userId: MEMBER, role: MembershipRole.MEMBER, accepted: true },
   ];
   const users: FakeUser[] = [{ id: OUTSIDER, email: "outsider@example.com", locale: "fr" }];
+  let lastId = 100;
   const tokens: {
+    id: number;
     identifier: string;
     token: string;
     teamId: number;
@@ -67,7 +75,7 @@ function setup() {
   const membershipRepository = {
     findUniqueByUserIdAndTeamId: vi.fn(async ({ teamId, userId }: { teamId: number; userId: number }) => {
       const m = find(teamId, userId);
-      return m ? { id: userId, ...m, customRoleId: null, createdAt: null, updatedAt: null } : null;
+      return m ? { ...m, id: m.id ?? userId, customRoleId: null, createdAt: null, updatedAt: null } : null;
     }),
     findByTeamIdIncludeUser: vi.fn(async ({ teamId }: { teamId: number }) =>
       memberships
@@ -85,8 +93,13 @@ function setup() {
         }))
     ),
     createOne: vi.fn(async (data: FakeMembership) => {
-      memberships.push(data);
-      return data;
+      const row = { ...data, id: ++lastId };
+      memberships.push(row);
+      return row;
+    }),
+    deletePendingById: vi.fn(async ({ id }: { id: number }) => {
+      const index = memberships.findIndex((m) => m.id === id && !m.accepted);
+      if (index >= 0) memberships.splice(index, 1);
     }),
     updateRole: vi.fn(async ({ teamId, userId, role }: FakeMembership) => {
       const m = find(teamId, userId);
@@ -139,14 +152,27 @@ function setup() {
         expires: Date;
         expiresInDays: number;
       }) => {
-        tokens.push(data);
-        return { id: tokens.length, ...data };
+        const row = { ...data, id: ++lastId };
+        tokens.push(row);
+        return row;
       }
     ),
     findAllByTeamId: vi.fn(async ({ teamId }: { teamId: number }) =>
       tokens
         .filter((t) => t.teamId === teamId && t.expires.getTime() > Date.now())
-        .map((t, i) => ({ id: i, ...t }))
+        .sort((a, b) => b.id - a.id)
+    ),
+    deleteById: vi.fn(async ({ id }: { id: number }) => {
+      const index = tokens.findIndex((t) => t.id === id);
+      if (index >= 0) tokens.splice(index, 1);
+    }),
+    deleteByIdentifierAndTeamIdOlderThanId: vi.fn(
+      async ({ identifier, teamId, id }: { identifier: string; teamId: number; id: number }) => {
+        for (let i = tokens.length - 1; i >= 0; i--) {
+          const t = tokens[i];
+          if (t.identifier === identifier && t.teamId === teamId && t.id < id) tokens.splice(i, 1);
+        }
+      }
     ),
     deleteByIdentifierAndTeamId: vi.fn(
       async ({ identifier, teamId }: { identifier: string; teamId: number }) => {
@@ -888,6 +914,132 @@ describe("TeamService", () => {
         })
       ).rejects.toThrow("SMTP down");
       expect(ctx.tokens).toHaveLength(0);
+    });
+  });
+
+  describe("when the invite email is slow or refused", () => {
+    const refusal = new Error("team_invite_email_failed");
+    const invite = (email: string) =>
+      ctx.service.inviteMember({
+        teamId: TEAM_ID,
+        userId: OWNER,
+        inviterName: "Owner",
+        email,
+        role: MembershipRole.MEMBER,
+        locale: "en",
+      });
+
+    // Holds the send open so the test can act while the email is "on its way".
+    function holdNextSend() {
+      let accept: () => void = () => undefined;
+      let refuse: () => void = () => undefined;
+      vi.mocked(ctx.inviteNotifier.sendInvite).mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            accept = resolve;
+            refuse = () => reject(refusal);
+          })
+      );
+      const calls = vi.mocked(ctx.inviteNotifier.sendInvite).mock.calls.length;
+      return {
+        started: () =>
+          vi.waitFor(() => expect(ctx.inviteNotifier.sendInvite).toHaveBeenCalledTimes(calls + 1)),
+        accept: () => accept(),
+        refuse: () => refuse(),
+      };
+    }
+
+    const sentLink = (call: number) => vi.mocked(ctx.inviteNotifier.sendInvite).mock.calls[call][0].joinLink;
+
+    it.each([
+      ["outsider@example.com"],
+      ["new@example.com"],
+    ])("lets %s be invited again after a refusal", async (email) => {
+      vi.mocked(ctx.inviteNotifier.sendInvite).mockRejectedValueOnce(refusal);
+      await expect(invite(email)).rejects.toBe(refusal);
+      await expect(invite(email)).resolves.toBeDefined();
+    });
+
+    it("keeps the earlier token when a re-invite is refused", async () => {
+      await invite("new@example.com");
+      const [earlier] = ctx.tokens.map((token) => ({ ...token }));
+      vi.mocked(ctx.inviteNotifier.sendInvite).mockRejectedValueOnce(refusal);
+
+      await expect(invite("new@example.com")).rejects.toBe(refusal);
+
+      expect(ctx.tokens).toEqual([earlier]);
+    });
+
+    it("keeps only the newest token when a re-invite is accepted", async () => {
+      await invite("new@example.com");
+      await invite("new@example.com");
+
+      expect(ctx.tokens).toHaveLength(1);
+      expect(sentLink(1)).toContain(ctx.tokens[0].token);
+    });
+
+    it("still succeeds, and logs, when the older token can't be removed", async () => {
+      logError.mockClear();
+      ctx.inviteTokenRepository.deleteByIdentifierAndTeamIdOlderThanId.mockRejectedValueOnce(
+        new Error("database down")
+      );
+
+      await expect(invite("new@example.com")).resolves.toEqual({ status: "invited_new_user" });
+      expect(logError).toHaveBeenCalledWith("Failed to remove older invite tokens", expect.anything());
+    });
+
+    it("keeps a membership accepted while the refused email was being sent", async () => {
+      const send = holdNextSend();
+      const inviting = invite("outsider@example.com");
+      await send.started();
+      await ctx.service.acceptInvite({ teamId: TEAM_ID, userId: OUTSIDER });
+      send.refuse();
+
+      await expect(inviting).rejects.toBe(refusal);
+      expect(ctx.find(TEAM_ID, OUTSIDER)?.accepted).toBe(true);
+    });
+
+    it.each([
+      ["first"],
+      ["second"],
+    ])("leaves the newest link working when two re-invites overlap and the %s finishes first", async (order) => {
+      const first = holdNextSend();
+      const firstInvite = invite("new@example.com");
+      await first.started();
+      const second = holdNextSend();
+      const secondInvite = invite("new@example.com");
+      await second.started();
+
+      const sends = order === "first" ? [first, second] : [second, first];
+      for (const send of sends) send.accept();
+      await Promise.all([firstInvite, secondInvite]);
+
+      expect(ctx.tokens).toHaveLength(1);
+      expect(sentLink(1)).toContain(ctx.tokens[0].token);
+    });
+
+    it("lists an email once while a re-invite is being sent", async () => {
+      await invite("new@example.com");
+      const send = holdNextSend();
+      const inviting = invite("new@example.com");
+      await send.started();
+
+      const { pendingSignups } = await ctx.service.getForMember({ teamId: TEAM_ID, userId: OWNER });
+
+      expect(pendingSignups).toEqual([{ email: "new@example.com", expires: ctx.tokens[1].expires }]);
+      send.accept();
+      await inviting;
+    });
+
+    it("keeps the error out of the log", async () => {
+      logError.mockClear();
+      vi.mocked(ctx.inviteNotifier.sendInvite).mockRejectedValueOnce(
+        new Error("550 https://cal.test/signup")
+      );
+
+      await expect(invite("new@example.com")).rejects.toThrow();
+
+      expect(logError.mock.calls).toEqual([["Team invite email failed", { isExistingUser: false }]]);
     });
   });
 });

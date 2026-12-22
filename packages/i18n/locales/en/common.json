@@ -2732,6 +2732,7 @@
   "three_months": "3 months",
   "one_year": "1 year",
   "team_invite_received": "You have been invited to join {{teamName}}",
+  "team_invite_email_failed": "We couldn't send the invite email, so no invite was saved. Please try again. If an email from this attempt still arrives, its invitation won't work.",
   "currency_string": "{{amount, currency}}",
   "charge_card_dialog_body": "You are about to charge the attendee {{amount, currency}}. Are you sure you want to continue?",
   "charge_attendee": "Charge attendee {{amount, currency}}",

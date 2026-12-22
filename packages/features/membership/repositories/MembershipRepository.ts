@@ -406,6 +406,15 @@ export class MembershipRepository {
     ]);
   }
 
+  async deletePendingById({ id, userId, teamId }: { id: number; userId: number; teamId: number }) {
+    await this.prismaClient.$transaction(async (tx) => {
+      const { count } = await tx.membership.deleteMany({ where: { id, userId, teamId, accepted: false } });
+      // Host rows of someone who accepted in the meantime must stay.
+      if (count === 0) return;
+      await tx.host.deleteMany({ where: { userId, eventType: { teamId } } });
+    });
+  }
+
   async countAcceptedByTeamIdAndRole({ teamId, role }: { teamId: number; role: MembershipRole }) {
     return this.prismaClient.membership.count({ where: { teamId, role, accepted: true } });
   }

@@ -65,12 +65,15 @@ export class TeamService {
     }));
 
     // Emails of people who haven't signed up yet are only visible to those who can manage invites.
-    const pendingSignups = hasAtLeastRole(role, MembershipRole.ADMIN)
-      ? (await this.deps.inviteTokenRepository.findAllByTeamId({ teamId })).map((signupToken) => ({
-          email: signupToken.identifier,
-          expires: signupToken.expires,
-        }))
+    const signupTokens = hasAtLeastRole(role, MembershipRole.ADMIN)
+      ? await this.deps.inviteTokenRepository.findAllByTeamId({ teamId })
       : [];
+    // A re-invite holds two tokens while its email is being sent. The list is newest first.
+    const newestByEmail = new Map<string, Date>();
+    for (const { identifier, expires } of signupTokens) {
+      if (!newestByEmail.has(identifier)) newestByEmail.set(identifier, expires);
+    }
+    const pendingSignups = Array.from(newestByEmail, ([email, expires]) => ({ email, expires }));
 
     return { team, role, members, pendingSignups };
   }
@@ -157,7 +160,7 @@ export class TeamService {
         );
       }
 
-      await this.deps.membershipRepository.createOne({
+      const membership = await this.deps.membershipRepository.createOne({
         teamId,
         userId: existingUser.id,
         role,
@@ -172,18 +175,18 @@ export class TeamService {
           isExistingUser: true,
           locale: existingUser.locale ?? locale,
         },
-        () => this.deps.membershipRepository.deleteByUserIdAndTeamId({ teamId, userId: existingUser.id })
+        () =>
+          this.deps.membershipRepository.deletePendingById({
+            id: membership.id,
+            teamId,
+            userId: existingUser.id,
+          })
       );
       return { status: "invited_existing_user" as const };
     }
 
-    // Re-inviting replaces the old token so only the latest link works.
-    await this.deps.inviteTokenRepository.deleteByIdentifierAndTeamId({
-      identifier: normalizedEmail,
-      teamId,
-    });
     const token = randomBytes(32).toString("hex");
-    await this.deps.inviteTokenRepository.create({
+    const signupToken = await this.deps.inviteTokenRepository.create({
       identifier: normalizedEmail,
       token,
       teamId,
@@ -194,9 +197,19 @@ export class TeamService {
     const joinLink = `${WEBAPP_URL}/signup?token=${token}&callbackUrl=${encodeURIComponent("/teams")}`;
     await this.sendInviteOrRollback(
       { to: normalizedEmail, teamName: team.name, inviterName, joinLink, isExistingUser: false, locale },
-      () =>
-        this.deps.inviteTokenRepository.deleteByIdentifierAndTeamId({ identifier: normalizedEmail, teamId })
+      () => this.deps.inviteTokenRepository.deleteById({ id: signupToken.id })
     );
+
+    // Older links are removed only now, so a refused re-invite leaves the earlier one working.
+    try {
+      await this.deps.inviteTokenRepository.deleteByIdentifierAndTeamIdOlderThanId({
+        identifier: normalizedEmail,
+        teamId,
+        id: signupToken.id,
+      });
+    } catch (error) {
+      log.error("Failed to remove older invite tokens", { teamId, error });
+    }
     return { status: "invited_new_user" as const };
   }
 
@@ -289,7 +302,8 @@ export class TeamService {
           rollbackError,
         });
       }
-      log.error("Team invite email failed", { isExistingUser: notification.isExistingUser, error });
+      // The error is left out: the email layer has already logged its codes, and nothing else is safe to log.
+      log.error("Team invite email failed", { isExistingUser: notification.isExistingUser });
       throw error;
     }
   }

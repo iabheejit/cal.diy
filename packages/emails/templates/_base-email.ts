@@ -9,10 +9,13 @@ import { getServerErrorFromUnknown } from "@calcom/lib/server/getServerErrorFrom
 import { setTestEmail } from "@calcom/lib/testEmails";
 import { prisma } from "@calcom/prisma";
 
+import { EmailNotSentError, withConnectionLimits, withSendDeadline } from "../lib/deliverOrThrow";
 import { sanitizeDisplayName } from "../lib/sanitizeDisplayName";
 
 export default class BaseEmail {
   name = "";
+  // Off by default: most callers must not start failing because the mail server does.
+  protected reportsSendFailure = false;
 
   protected getTimezone() {
     return "";
@@ -30,11 +33,23 @@ export default class BaseEmail {
     return {};
   }
   public async sendEmail() {
+    if (!this.reportsSendFailure) return this.dispatchEmail();
+    try {
+      return await this.dispatchEmail();
+    } catch (error) {
+      const failure = new EmailNotSentError(error);
+      console.error(`${this.name}_ERROR`, { code: failure.code, responseCode: failure.responseCode });
+      throw failure;
+    }
+  }
+
+  private async dispatchEmail() {
     const featuresRepository = new FeaturesRepository(prisma);
     const emailsDisabled = await featuresRepository.checkIfFeatureIsEnabledGlobally("emails");
     /** If email kill switch exists and is active, we prevent emails being sent. */
     if (emailsDisabled) {
       console.warn("Skipped Sending Email due to active Kill Switch");
+      if (this.reportsSendFailure) throw new EmailNotSentError({ code: "EMAILS_DISABLED" });
       return new Promise((r) => r("Skipped Sending Email due to active Kill Switch"));
     }
 
@@ -54,6 +69,7 @@ export default class BaseEmail {
     const to = "to" in payload ? (payload.to as string) : "";
 
     if (isSmsCalEmail(to)) {
+      if (this.reportsSendFailure) throw new EmailNotSentError({ code: "UNDELIVERABLE_ADDRESS" });
       console.log(`Skipped Sending Email to faux email: ${to}`);
       return new Promise((r) => r(`Skipped Sending Email to faux email: ${to}`));
     }
@@ -72,6 +88,11 @@ export default class BaseEmail {
       ...(parseSubject.success && { subject: decodeHTML(parseSubject.data) }),
     };
     const { createTransport } = await import("nodemailer");
+    if (this.reportsSendFailure) {
+      const transport = withConnectionLimits(this.getMailerOptions().transport);
+      await withSendDeadline(createTransport(transport).sendMail(payloadWithUnEscapedSubject));
+      return "sent";
+    }
     await new Promise((resolve, reject) =>
       createTransport(this.getMailerOptions().transport).sendMail(
         payloadWithUnEscapedSubject,
