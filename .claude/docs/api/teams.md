@@ -2,7 +2,7 @@
 
 Source: `packages/trpc/server/routers/viewer/teams/_router.tsx` (router), `teams.schema.ts` (input), `packages/features/teams/services/TeamService.ts` (rules). Reached over tRPC at `/api/trpc/teams/<procedure>`; there is no public REST API for teams.
 
-This describes v5.0.0. Every rate-limited call site in the app is listed in [rate-limits.md](rate-limits.md).
+This describes v5.0.0, plus the `inviteMember` email failure reporting added after it. Every rate-limited call site in the app is listed in [rate-limits.md](rate-limits.md).
 
 ## Conventions
 
@@ -26,7 +26,7 @@ This describes v5.0.0. Every rate-limited call site in the app is listed in [rat
 
 ### `get` (query)
 - **Input:** `{ teamId }`.
-- **Output:** `{ team: TeamDto, role, members, pendingSignups }`. `members` have `id`, `name`, `username`, `email`, `avatarUrl`, `role`, `accepted`. `pendingSignups` (`email`, `expires`, for people without an account) is filled only for ADMIN and above, otherwise `[]`.
+- **Output:** `{ team: TeamDto, role, members, pendingSignups }`. `members` have `id`, `name`, `username`, `email`, `avatarUrl`, `role`, `accepted`. `pendingSignups` (`email`, `expires`, for people without an account) is filled only for ADMIN and above, otherwise `[]`, and lists each email once, with its newest token.
 - **Role:** MEMBER. **Errors:** `NOT_FOUND`. **Rate limit:** none.
 
 ### `create` (mutation)
@@ -60,9 +60,9 @@ This describes v5.0.0. Every rate-limited call site in the app is listed in [rat
 
 ### `inviteMember` (mutation)
 - **Input:** `{ teamId, email, role? }`. `role` defaults to `MEMBER`. The email is lowercased.
-- **Output:** `{ status: "invited_existing_user" }` (a pending membership is created and a mail links to `/teams`) or `{ status: "invited_new_user" }` (a 7-day signup token replaces any earlier one for that email).
+- **Output:** `{ status: "invited_existing_user" }` (a pending membership is created and a mail links to `/teams`) or `{ status: "invited_new_user" }` (a 7-day signup token is created; earlier tokens for that email are removed only after the mail server accepts the new mail). Success means the mail server accepted the message (with local sendmail, that sendmail took it). Later bounces are not seen.
 - **Role:** ADMIN. Only an OWNER may invite an OWNER.
-- **Errors:** `FORBIDDEN`; `BAD_REQUEST` "is already a member of this team" or "has already been invited to this team" (these answers reveal to admins whether an email has an account, accepted as D2); `NOT_FOUND`. If building the email fails, the membership or token is removed again and the error is returned. A refusal by the mail server is **not** reported: `BaseEmail.sendEmail` only logs it, so the caller gets the success status and the invite row stays.
+- **Errors:** `FORBIDDEN`; `BAD_REQUEST` "is already a member of this team" or "has already been invited to this team" (these answers reveal to admins whether an email has an account, accepted as D2); `NOT_FOUND`; `INTERNAL_SERVER_ERROR` `team_invite_email_failed` (a translation key) when the email could not be built or sent: the server refused it or could not be reached, it did not accept it within 20 seconds, the `emails` kill switch is on, or the address ends in `@sms.cal.com`. The membership or token created by the call is removed (a membership accepted in the meantime stays, and so does an earlier signup token). The response carries no mail server text; the server logs only the mail error's code and SMTP response code. A server that accepts the message after the 20 seconds delivers a signup link that no longer works.
 - **Rate limit:** `core`, key `teamInvite:<userId>`.
 
 ### `cancelPendingSignup` (mutation)

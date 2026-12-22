@@ -11,6 +11,7 @@ export default class TeamInviteEmail extends BaseEmail {
   constructor(teamInviteEvent: TeamInvite) {
     super();
     this.name = "SEND_TEAM_INVITE_EMAIL";
+    this.reportsSendFailure = true;
     this.teamInviteEvent = teamInviteEvent;
   }
 
