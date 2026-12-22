@@ -4,6 +4,27 @@ import { createContainer, createModule } from "@evyweb/ioctopus";
 export type ModuleLoader = { token: string | symbol; loadModule: (container: Container) => void };
 
 /**
+ * For a class whose constructor takes no arguments, so there is nothing to inject.
+ * A class that does take a constructor argument does not match this form and must use `dep` or `depsMap`.
+ *
+ * @returns A function that can be used to load the module into the container.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function bindModuleToClassOnToken<TClass extends new () => any>({
+  module,
+  token,
+  classs,
+  moduleToken,
+}: {
+  module: Module;
+  moduleToken: string | symbol;
+  token: string | symbol;
+  classs: TClass;
+  depsMap?: undefined;
+  dep?: undefined;
+}): (container: Container) => void;
+
+/**
  * A type-safe alternative to module.bind(token).toClass(classs, deps) that automatically ensures that all dependencies required by the Class are provided.
  * It assumes that dependencies are passed to the constructor as an object map(e.g. new MyService(deps))
  *
@@ -85,7 +106,8 @@ export function bindModuleToClassOnToken<TClass extends new (deps: any) => any>(
     );
   }
 
-  if (!dep && !depsMap) {
+  // Function.length is the declared parameter count, so only a zero-argument constructor may skip injection.
+  if (!dep && !depsMap && classs.length > 0) {
     throw new Error(
       "Must provide either 'dep' for single dependency or 'depsMap' for multiple dependencies."
     );
@@ -93,7 +115,9 @@ export function bindModuleToClassOnToken<TClass extends new (deps: any) => any>(
 
   if (dep) {
     module.bind(token).toClass(classs, [dep.token]);
-  } else if (depsMap) {
+  } else if (!depsMap) {
+    module.bind(token).toClass(classs);
+  } else {
     const depsObject = Object.fromEntries(Object.entries(depsMap).map(([key, value]) => [key, value.token]));
     module.bind(token).toClass(classs, depsObject);
   }

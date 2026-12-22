@@ -1,33 +1,36 @@
 import type { CredentialForCalendarService } from "@calcom/types/Credential";
 
-export type QualifiedHost = {
-  user: {
-    id: number;
-    email?: string;
-    credentials: CredentialForCalendarService[];
-  };
+type BaseHostUser = {
+  id: number;
+  email?: string;
+  credentials: CredentialForCalendarService[];
+};
+
+// Generic so callers keep the full user shape they pass in; the service only reads id and email.
+export type QualifiedHost<TUser extends BaseHostUser = BaseHostUser> = {
+  user: TUser;
   isFixed?: boolean;
   groupId?: string | null;
 };
 
-export type QualifiedHostsResult = {
-  qualifiedRRHosts: QualifiedHost[];
-  allFallbackRRHosts: QualifiedHost[];
-  fixedHosts: QualifiedHost[];
+export type QualifiedHostsResult<TUser extends BaseHostUser = BaseHostUser> = {
+  qualifiedRRHosts: QualifiedHost<TUser>[];
+  allFallbackRRHosts: QualifiedHost<TUser>[];
+  fixedHosts: QualifiedHost<TUser>[];
 };
 
-type EventTypeHost = {
+type EventTypeHost<TUser extends BaseHostUser = BaseHostUser> = {
   isFixed: boolean;
-  user: QualifiedHost["user"];
+  user: TUser;
   groupId?: string | null;
 };
 
-export type FindQualifiedHostsInput = {
+export type FindQualifiedHostsInput<TUser extends BaseHostUser = BaseHostUser> = {
   eventType: {
     teamId?: number | null;
     schedulingType?: string | null;
-    hosts?: EventTypeHost[];
-    users?: QualifiedHost["user"][];
+    hosts?: EventTypeHost<TUser>[];
+    users?: TUser[];
   };
   contactOwnerEmail?: string | null;
   routedTeamMemberIds?: number[] | null;
@@ -35,16 +38,16 @@ export type FindQualifiedHostsInput = {
   rrHostSubsetIds?: number[];
 };
 
-const emptyResult = (): QualifiedHostsResult => ({
+const emptyResult = <TUser extends BaseHostUser>(): QualifiedHostsResult<TUser> => ({
   qualifiedRRHosts: [],
   allFallbackRRHosts: [],
   fixedHosts: [],
 });
 
 export class QualifiedHostsService {
-  async findQualifiedHostsWithDelegationCredentials(
-    input: FindQualifiedHostsInput
-  ): Promise<QualifiedHostsResult> {
+  async findQualifiedHostsWithDelegationCredentials<TUser extends BaseHostUser>(
+    input: FindQualifiedHostsInput<TUser>
+  ): Promise<QualifiedHostsResult<TUser>> {
     const { eventType, contactOwnerEmail, routedTeamMemberIds } = input;
     const hosts = eventType.hosts ?? [];
     const users = eventType.users ?? [];
@@ -71,22 +74,22 @@ export class QualifiedHostsService {
     };
   }
 
-  private splitHosts({
+  private splitHosts<TUser extends BaseHostUser>({
     hosts,
     isRoundRobin,
     contactOwnerEmail,
     routedTeamMemberIds,
   }: {
-    hosts: EventTypeHost[];
+    hosts: EventTypeHost<TUser>[];
     isRoundRobin: boolean;
     contactOwnerEmail?: string | null;
     routedTeamMemberIds: number[];
-  }): QualifiedHostsResult {
-    const fixedHosts: QualifiedHost[] = [];
-    const allRRHosts: QualifiedHost[] = [];
+  }): QualifiedHostsResult<TUser> {
+    const fixedHosts: QualifiedHost<TUser>[] = [];
+    const allRRHosts: QualifiedHost<TUser>[] = [];
 
     for (const host of hosts) {
-      const qualifiedHost: QualifiedHost = {
+      const qualifiedHost: QualifiedHost<TUser> = {
         user: host.user,
         isFixed: host.isFixed,
         groupId: host.groupId ?? null,

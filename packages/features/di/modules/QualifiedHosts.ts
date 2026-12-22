@@ -1,6 +1,14 @@
 import { QualifiedHostsService } from "@calcom/features/host/services/QualifiedHostsService";
-import { createModule } from "../di";
+import { bindModuleToClassOnToken, createModule, type ModuleLoader } from "../di";
 import { DI_TOKENS } from "../tokens";
 
-export const qualifiedHostsModule = createModule();
-qualifiedHostsModule.bind(DI_TOKENS.QUALIFIED_HOSTS_SERVICE).toValue(new QualifiedHostsService());
+const thisModule = createModule();
+const token = DI_TOKENS.QUALIFIED_HOSTS_SERVICE;
+const loadModule = bindModuleToClassOnToken({
+  module: thisModule,
+  moduleToken: DI_TOKENS.QUALIFIED_HOSTS_SERVICE_MODULE,
+  token,
+  classs: QualifiedHostsService,
+});
+
+export const moduleLoader: ModuleLoader = { token, loadModule };
