@@ -621,7 +621,8 @@ async function handler(
 
     try {
       await verifyCodeUnAuthenticated(bookerEmail, verificationCode);
-    } catch {
+    } catch (error) {
+      if (error instanceof HttpError && error.statusCode === 429) throw error;
       throw new HttpError({
         statusCode: 400,
         message: "invalid_verification_code",

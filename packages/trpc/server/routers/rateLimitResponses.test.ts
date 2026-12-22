@@ -85,6 +85,12 @@ const cases: Case[] = [
     call: () => auth.sendVerifyEmailCode({ email: "visitor@example.com", language: "en" }),
   },
   {
+    name: "auth.verifyCodeUnAuthenticated",
+    type: "common",
+    identifier: "emailVerifyCodeIp:",
+    call: () => auth.verifyCodeUnAuthenticated({ email: "visitor@example.com", code: "123456" }),
+  },
+  {
     name: "loggedInViewer.addSecondaryEmail",
     type: "core",
     identifier: "addSecondaryEmail:42",
@@ -148,5 +154,36 @@ describe.each(cases)("$name when rate limited", ({ type, identifier, call }) => 
     expect(args.identifier.startsWith(identifier)).toBe(true);
     expect(args.identifier).not.toContain("203.0.113.5");
     expect(args.identifier).not.toContain("visitor@example.com");
+  });
+});
+
+describe("auth.verifyCodeUnAuthenticated per-email limit", () => {
+  it("answers HTTP 429, not invalid_code, when only the email key is limited", async () => {
+    limiter.mockReset();
+    limiter
+      .mockResolvedValueOnce({ success: true, limit: 200, remaining: 199, reset: Date.now() + 30_000 })
+      .mockResolvedValueOnce({ success: false, limit: 10, remaining: 0, reset: Date.now() + 30_000 });
+
+    const error = await auth.verifyCodeUnAuthenticated({ email: "visitor@example.com", code: "123456" }).then(
+      () => null,
+      (caught: unknown) => caught
+    );
+
+    expect(error).toBeInstanceOf(TRPCError);
+    expect((error as TRPCError).code).toBe("TOO_MANY_REQUESTS");
+    expect(limiter.mock.calls[1][0].identifier.startsWith("emailVerifyCode.")).toBe(true);
+  });
+
+  it("still reports a wrong code as invalid_code when not limited", async () => {
+    limiter.mockReset();
+    limiter.mockResolvedValue({ success: true, limit: 10, remaining: 9, reset: Date.now() + 30_000 });
+
+    const error = await auth.verifyCodeUnAuthenticated({ email: "visitor@example.com", code: "000000" }).then(
+      () => null,
+      (caught: unknown) => caught
+    );
+
+    expect((error as TRPCError).code).toBe("BAD_REQUEST");
+    expect((error as TRPCError).message).toBe("invalid_code");
   });
 });

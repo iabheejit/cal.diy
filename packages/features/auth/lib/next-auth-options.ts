@@ -13,6 +13,7 @@ import { buildCredentialCreateData } from "@calcom/features/credentials/services
 import { ProfileRepository } from "@calcom/features/profile/repositories/ProfileRepository";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { isPasswordValid } from "@calcom/lib/auth/isPasswordValid";
+import { checkIpRateLimitAndThrowError } from "@calcom/lib/checkIpRateLimitAndThrowError";
 import { checkRateLimitAndThrowError } from "@calcom/lib/checkRateLimitAndThrowError";
 import {
   ENABLE_PROFILE_SWITCHER,
@@ -27,10 +28,11 @@ import {
 import { symmetricDecrypt, symmetricEncrypt } from "@calcom/lib/crypto";
 import { defaultCookies } from "@calcom/lib/default-cookies";
 import { isENVDev } from "@calcom/lib/env";
+import { getRateLimitClientIp } from "@calcom/lib/getRateLimitClientIp";
+import { HttpError } from "@calcom/lib/http-error";
 import logger from "@calcom/lib/logger";
 import { randomString } from "@calcom/lib/random";
 import { safeStringify } from "@calcom/lib/safeStringify";
-import { getRateLimitClientIp } from "@calcom/lib/getRateLimitClientIp";
 import { piiHasher } from "@calcom/lib/server/PiiHasher";
 import slugify from "@calcom/lib/slugify";
 import type { TrackingData } from "@calcom/lib/tracking";
@@ -167,7 +169,24 @@ export async function authorizeCredentials(
     .filter((part): part is string => Boolean(part))
     .map((part) => piiHasher.hash(part))
     .join(":");
-  await checkRateLimitAndThrowError({ identifier: `login:${loginSubject}` });
+  try {
+    // Per-IP cap before the per-email key: that key is caller-chosen, so without a cap one client
+    // could mint keys fast enough to push a blocked login key out of the limiter. "common" (200 per
+    // minute) leaves room for a shared office behind one address.
+    if (request) {
+      await checkIpRateLimitAndThrowError({
+        request,
+        identifierPrefix: "loginIp",
+        rateLimitingType: "common",
+      });
+    }
+    await checkRateLimitAndThrowError({ identifier: `login:${loginSubject}` });
+  } catch (error) {
+    if (error instanceof HttpError && error.statusCode === 429) {
+      throw new Error(ErrorCode.RateLimitExceeded);
+    }
+    throw error;
+  }
 
   const userRepo = new UserRepository(prisma);
   const user = await userRepo.findByEmailAndIncludeProfilesAndPassword({

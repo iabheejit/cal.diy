@@ -3,7 +3,8 @@ import {
   clearInProcessRateLimitStore,
   getInProcessRateLimitSize,
   inProcessRateLimit,
-  MAX_IN_PROCESS_RATE_LIMIT_KEYS,
+  MAX_IN_PROCESS_RATE_LIMIT_KEYS_PER_PREFIX,
+  MAX_IN_PROCESS_RATE_LIMIT_PREFIXES,
 } from "./inProcessRateLimiter";
 
 const base = { type: "core", limit: 3, windowMs: 60_000 };
@@ -55,27 +56,30 @@ describe("inProcessRateLimit", () => {
   });
 
   it("evicts expired keys when the store is full", () => {
-    for (let i = 0; i < MAX_IN_PROCESS_RATE_LIMIT_KEYS; i++) {
-      inProcessRateLimit({ ...base, identifier: `old-${i}` });
+    for (let i = 0; i < MAX_IN_PROCESS_RATE_LIMIT_KEYS_PER_PREFIX; i++) {
+      inProcessRateLimit({ ...base, identifier: `p:old-${i}` });
     }
-    expect(getInProcessRateLimitSize()).toBe(MAX_IN_PROCESS_RATE_LIMIT_KEYS);
+    expect(getInProcessRateLimitSize()).toBe(MAX_IN_PROCESS_RATE_LIMIT_KEYS_PER_PREFIX);
     vi.advanceTimersByTime(60_001);
-    inProcessRateLimit({ ...base, identifier: "new" });
+    inProcessRateLimit({ ...base, identifier: "p:new" });
     expect(getInProcessRateLimitSize()).toBe(1);
   });
 
   it("never exceeds the maximum when flooded with unique keys", () => {
-    for (let i = 0; i < MAX_IN_PROCESS_RATE_LIMIT_KEYS * 2; i++) {
-      inProcessRateLimit({ ...base, identifier: `flood-${i}` });
+    for (let i = 0; i < MAX_IN_PROCESS_RATE_LIMIT_KEYS_PER_PREFIX * 2; i++) {
+      inProcessRateLimit({ ...base, identifier: `p:flood-${i}` });
     }
-    expect(getInProcessRateLimitSize()).toBe(MAX_IN_PROCESS_RATE_LIMIT_KEYS);
+    expect(getInProcessRateLimitSize()).toBe(MAX_IN_PROCESS_RATE_LIMIT_KEYS_PER_PREFIX);
   });
 
   it("does not hold raw identifiers in the store", () => {
     inProcessRateLimit({ ...base, identifier: "person@example.com" });
-    const holder = globalThis as unknown as Record<symbol, { entries: Map<string, unknown> }>;
+    const holder = globalThis as unknown as Record<
+      symbol,
+      { buckets: Map<string, { entries: Map<string, unknown> }> }
+    >;
     const store = holder[Symbol.for("cal.diy.inProcessRateLimitStore")];
-    const keys = [...store.entries.keys()];
+    const keys = [...store.buckets.values()].flatMap((bucket) => [...bucket.entries.keys()]);
     expect(keys).toHaveLength(1);
     expect(keys[0]).not.toContain("person@example.com");
   });
@@ -84,5 +88,36 @@ describe("inProcessRateLimit", () => {
     const holder = globalThis as unknown as Record<symbol, unknown>;
     inProcessRateLimit({ ...base, identifier: "a" });
     expect(holder[Symbol.for("cal.diy.inProcessRateLimitStore")]).toBeDefined();
+  });
+
+  it("keeps a blocked key under one prefix blocked while another prefix is flooded", () => {
+    for (let i = 0; i < 3; i++) inProcessRateLimit({ ...base, identifier: "login:victim" });
+    expect(inProcessRateLimit({ ...base, identifier: "login:victim" }).success).toBe(false);
+
+    for (let i = 0; i < MAX_IN_PROCESS_RATE_LIMIT_KEYS_PER_PREFIX * 3; i++) {
+      inProcessRateLimit({ ...base, identifier: `emailVerifyCode.flood-${i}` });
+    }
+
+    expect(inProcessRateLimit({ ...base, identifier: "login:victim" }).success).toBe(false);
+  });
+
+  it("bounds total memory when callers invent many prefixes", () => {
+    for (let p = 0; p < MAX_IN_PROCESS_RATE_LIMIT_PREFIXES * 3; p++) {
+      for (let i = 0; i < 10; i++) inProcessRateLimit({ ...base, identifier: `prefix${p}:k${i}` });
+    }
+    expect(getInProcessRateLimitSize()).toBeLessThanOrEqual(
+      (MAX_IN_PROCESS_RATE_LIMIT_PREFIXES + 1) * MAX_IN_PROCESS_RATE_LIMIT_KEYS_PER_PREFIX
+    );
+    const holder = globalThis as unknown as Record<symbol, { buckets: Map<string, unknown> }>;
+    expect(holder[Symbol.for("cal.diy.inProcessRateLimitStore")].buckets.size).toBeLessThanOrEqual(
+      MAX_IN_PROCESS_RATE_LIMIT_PREFIXES + 1
+    );
+  });
+
+  it("puts identifiers without a code prefix, such as emails, in the shared bucket", () => {
+    inProcessRateLimit({ ...base, identifier: "someone@example.com" });
+    inProcessRateLimit({ ...base, identifier: "203.0.113.5" });
+    const holder = globalThis as unknown as Record<symbol, { buckets: Map<string, unknown> }>;
+    expect([...holder[Symbol.for("cal.diy.inProcessRateLimitStore")].buckets.keys()]).toEqual(["shared"]);
   });
 });

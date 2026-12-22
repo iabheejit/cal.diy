@@ -1,3 +1,5 @@
+import process from "node:process";
+import { HttpError } from "@calcom/lib/http-error";
 import { IdentityProvider, UserPermissionRole } from "@calcom/prisma/enums";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorCode } from "./ErrorCode";
@@ -30,6 +32,10 @@ vi.mock("@calcom/features/users/repositories/UserRepository", () => {
 
 vi.mock("./verifyPassword", () => ({
   verifyPassword: vi.fn(),
+}));
+
+vi.mock("@calcom/lib/checkIpRateLimitAndThrowError", () => ({
+  checkIpRateLimitAndThrowError: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@calcom/lib/checkRateLimitAndThrowError", () => ({
@@ -476,6 +482,52 @@ describe("CredentialsProvider authorize", () => {
         authorizeCredentials(credentials, { headers: { "x-real-ip": "203.0.113.5" } })
       ).rejects.toThrow("limited");
       expect(mockFindByEmailAndIncludeProfilesAndPassword).not.toHaveBeenCalled();
+    });
+
+    it("checks a roomy per-IP login cap first, only when there is a client IP", async () => {
+      const { checkIpRateLimitAndThrowError } = await import("@calcom/lib/checkIpRateLimitAndThrowError");
+      vi.mocked(checkIpRateLimitAndThrowError).mockClear();
+      const request = { headers: { "x-real-ip": "203.0.113.5" } };
+      await limitedIdentifier(request);
+      expect(checkIpRateLimitAndThrowError).toHaveBeenCalledWith({
+        request,
+        identifierPrefix: "loginIp",
+        rateLimitingType: "common",
+      });
+
+      vi.mocked(checkIpRateLimitAndThrowError).mockClear();
+      await limitedIdentifier(undefined);
+      expect(checkIpRateLimitAndThrowError).not.toHaveBeenCalled();
+    });
+
+    it("turns a per-email 429 into RateLimitExceeded", async () => {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockRejectedValueOnce(
+        new HttpError({ statusCode: 429, message: "Rate limit exceeded. Try again in 30 seconds." })
+      );
+      await expect(authorizeCredentials(credentials, { headers: {} })).rejects.toThrow(
+        ErrorCode.RateLimitExceeded
+      );
+      expect(mockFindByEmailAndIncludeProfilesAndPassword).not.toHaveBeenCalled();
+    });
+
+    it("turns a per-IP 429 into RateLimitExceeded before the per-email key is spent", async () => {
+      const { checkIpRateLimitAndThrowError } = await import("@calcom/lib/checkIpRateLimitAndThrowError");
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockClear();
+      vi.mocked(checkIpRateLimitAndThrowError).mockRejectedValueOnce(
+        new HttpError({ statusCode: 429, message: "Rate limit exceeded." })
+      );
+      await expect(
+        authorizeCredentials(credentials, { headers: { "x-real-ip": "203.0.113.5" } })
+      ).rejects.toThrow(ErrorCode.RateLimitExceeded);
+      expect(checkRateLimitAndThrowError).not.toHaveBeenCalled();
+    });
+
+    it("lets other limiter failures through unchanged", async () => {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockRejectedValueOnce(new Error("limiter down"));
+      await expect(authorizeCredentials(credentials, { headers: {} })).rejects.toThrow("limiter down");
     });
 
     it("combines the normalized email and the client IP, without raw values", async () => {

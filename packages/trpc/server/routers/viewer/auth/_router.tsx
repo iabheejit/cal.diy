@@ -1,5 +1,4 @@
 import { ZVerifyCodeInputSchema } from "@calcom/prisma/zod-utils";
-
 import authedProcedure from "../../../procedures/authedProcedure";
 import publicProcedure from "../../../procedures/publicProcedure";
 import { router } from "../../../trpc";
@@ -37,13 +36,16 @@ export const authRouter = router({
     });
   }),
 
-  verifyCodeUnAuthenticated: publicProcedure.input(ZVerifyCodeInputSchema).mutation(async ({ input }) => {
-    const { verifyCodeUnAuthenticatedHandler } = await import("./verifyCodeUnAuthenticated.handler");
+  verifyCodeUnAuthenticated: publicProcedure
+    .input(ZVerifyCodeInputSchema)
+    .mutation(async ({ input, ctx }) => {
+      const { verifyCodeUnAuthenticatedHandler } = await import("./verifyCodeUnAuthenticated.handler");
 
-    return verifyCodeUnAuthenticatedHandler({
-      input,
-    });
-  }),
+      return verifyCodeUnAuthenticatedHandler({
+        input,
+        req: ctx.req,
+      });
+    }),
 
   sendVerifyEmailCode: publicProcedure.input(ZSendVerifyEmailCodeSchema).mutation(async ({ input, ctx }) => {
     const { sendVerifyEmailCodeHandler } = await import("./sendVerifyEmailCode.handler");

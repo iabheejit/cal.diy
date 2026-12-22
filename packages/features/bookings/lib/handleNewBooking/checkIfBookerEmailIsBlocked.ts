@@ -3,6 +3,7 @@ import { ErrorCode } from "@calcom/lib/errorCodes";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import { extractBaseEmail } from "@calcom/lib/extract-base-email";
 import { getBlacklistedGuestEmails } from "@calcom/lib/getBlacklistedGuestEmails";
+import { HttpError } from "@calcom/lib/http-error";
 import prisma from "@calcom/prisma";
 
 export const checkIfBookerEmailIsBlocked = async ({
@@ -66,7 +67,8 @@ export const checkIfBookerEmailIsBlocked = async ({
 
       try {
         isValid = await verifyCodeUnAuthenticated(baseEmail, verificationCode);
-      } catch {
+      } catch (error) {
+        if (error instanceof HttpError && error.statusCode === 429) throw error;
         throw new ErrorWithCode(
           ErrorCode.UnableToValidateVerificationCode,
           "There was an error validating the verification code"
