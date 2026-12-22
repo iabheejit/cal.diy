@@ -260,7 +260,7 @@ export const BookEventForm = ({
   );
 };
 
-const getError = ({
+export const getError = ({
   globalError,
   dataError,
   t,
@@ -284,6 +284,12 @@ const getError = ({
   if (globalError) return globalError?.message;
 
   const error = dataError;
+
+  if (error?.statusCode === 429) {
+    // The server sends English prose with no code, so the wait time is read back out of it.
+    const seconds = /(\d+) seconds/.exec(error.message ?? "")?.[1];
+    return seconds ? t("booking_rate_limited", { seconds }) : t("booking_rate_limited_generic");
+  }
 
   let date = "";
   let count = 0;

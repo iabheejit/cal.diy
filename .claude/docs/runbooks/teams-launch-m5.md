@@ -31,13 +31,16 @@ for i in $(seq 1 12); do
 done
 ```
 
-Within the same minute, send one such request from a second network, for example a phone hotspot.
+Within the same minute, send one such request from a second network, for example a phone hotspot. To show that two networks do not share a limit without a forged header: send 12 requests from network A, without the `x-real-ip` header, until it gets 429, then within the same minute send one from network B, which must not get 429. One request from each network proves nothing, because the limit is 10 a minute.
+
+Read the 503 row first. If every answer was 503, the other rows do not apply.
 
 | First network | Second network | Meaning | Action |
 |---|---|---|---|
+| only 503 | any | Signup is disabled at the proxy, so the request never reached the limiter. The check is invalid | Not a reason to roll back. Repeat it against another limited endpoint, or after signup is enabled |
 | 429 on requests 11 and 12 | not 429 | Forged value overwritten, clients told apart | Record in the plan, continue |
 | 429 on requests 11 and 12 | 429 | Everyone shares one address: 10 bookings a minute for the whole site | **Roll back** |
-| never 429 | any | Forged value accepted, or header missing (look for `Rate limiting by IP skipped`) | **Roll back** |
+| never 429, and not only 503 | any | Forged value accepted, or header missing (look for `Rate limiting by IP skipped`) | **Roll back** |
 
 The first ten answers are some other error status; only 429 matters. If the loop took more than a minute, repeat it.
 

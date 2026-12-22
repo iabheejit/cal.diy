@@ -1,6 +1,7 @@
 import process from "node:process";
 import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
 import { getRecurringBookingService } from "@calcom/features/bookings/di/RecurringBookingService.container";
+import { assertValidRecurringSeriesShape } from "@calcom/features/bookings/lib/handleNewBooking/validateRecurringSeries";
 import type { BookingResponse } from "@calcom/features/bookings/types";
 import { checkIpRateLimitAndThrowError } from "@calcom/lib/checkIpRateLimitAndThrowError";
 import getIP from "@calcom/lib/getIP";
@@ -27,6 +28,9 @@ type RequestMeta = {
 
 async function handler(req: NextApiRequest & RequestMeta) {
   const userIp = getIP(req);
+
+  // Before the Turnstile token is read from req.body[0], which would throw on an empty body.
+  assertValidRecurringSeriesShape(req.body);
 
   if (process.env.NEXT_PUBLIC_CLOUDFLARE_USE_TURNSTILE_IN_BOOKER === "1") {
     await checkCfTurnstileToken({

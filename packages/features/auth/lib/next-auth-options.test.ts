@@ -74,10 +74,12 @@ vi.mock("@calcom/lib/constants", async (importOriginal) => {
   };
 });
 
+const logDebug = vi.hoisted(() => vi.fn());
+
 vi.mock("@calcom/lib/logger", () => ({
   default: {
     getSubLogger: vi.fn(() => ({
-      debug: vi.fn(),
+      debug: logDebug,
       error: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),
@@ -242,6 +244,43 @@ describe("CredentialsProvider authorize", () => {
     ],
     teams: [],
     ...overrides,
+  });
+
+  describe("debug logging", () => {
+    it("records only whether each credential field was present", async () => {
+      logDebug.mockClear();
+      mockFindByEmailAndIncludeProfilesAndPassword.mockResolvedValue(null);
+
+      await expect(
+        authorizeCredentials({
+          email: "test@example.com",
+          password: "hunter2-plaintext",
+          totpCode: "123456",
+          backupCode: "backup-code-value",
+        })
+      ).rejects.toThrow(ErrorCode.IncorrectEmailPassword);
+
+      const logged = logDebug.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(logged).toContain('"hasPassword":true');
+      expect(logged).toContain('"hasTotpCode":true');
+      expect(logged).toContain('"hasBackupCode":true');
+      expect(logged).not.toContain("hunter2-plaintext");
+      expect(logged).not.toContain("123456");
+      expect(logged).not.toContain("backup-code-value");
+    });
+
+    it("reports absent fields as absent", async () => {
+      logDebug.mockClear();
+      mockFindByEmailAndIncludeProfilesAndPassword.mockResolvedValue(null);
+
+      await expect(
+        authorizeCredentials({ email: "test@example.com", password: "", totpCode: "", backupCode: "" })
+      ).rejects.toThrow();
+
+      const logged = logDebug.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(logged).toContain('"hasPassword":false');
+      expect(logged).toContain('"hasTotpCode":false');
+    });
   });
 
   describe("Password validation", () => {
@@ -611,6 +650,31 @@ describe("Azure AD signIn callback", () => {
     getOptions = authModule.getOptions;
     const options = getOptions({ getDubId: () => undefined, getTrackingData: () => ({}) as any });
     signInCallback = options.callbacks!.signIn! as any;
+  });
+
+  describe("debug logging", () => {
+    it("does not log the provider tokens of the account", async () => {
+      logDebug.mockClear();
+
+      await signInCallback({
+        user: { id: "1", email: "user@example.com", name: "User", emailVerified: null },
+        account: {
+          provider: "azure-ad",
+          providerAccountId: "azure-123",
+          type: "oauth",
+          access_token: "secret-access-token",
+          refresh_token: "secret-refresh-token",
+          id_token: "secret-id-token",
+        },
+        profile: { email_verified: true } as never,
+      } as never).catch(() => undefined);
+
+      const logged = logDebug.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(logged).toContain("azure-123");
+      expect(logged).not.toContain("secret-access-token");
+      expect(logged).not.toContain("secret-refresh-token");
+      expect(logged).not.toContain("secret-id-token");
+    });
   });
 
   describe("Azure AD email verification (xms_edov)", () => {

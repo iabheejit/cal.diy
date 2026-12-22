@@ -4802,5 +4802,10 @@
   "no_team_members_to_assign": "This team has no members to assign yet.",
   "team_slug_reserved": "This team URL is reserved. Choose a different one.",
   "slug_taken": "This team URL is already taken. Choose a different one.",
+  "booking_rate_limited": "Too many booking attempts. Try again in {{seconds}} seconds.",
+  "booking_rate_limited_generic": "Too many booking attempts. Wait a moment, then try again.",
+  "recurring_booking_exceeds_event_type_count": "This recurring series is longer than the host allows. Reload the page and pick your dates again.",
+  "recurring_booking_mixed_event_types": "All occurrences of a recurring booking must be for the same event type. Reload the page and try again.",
+  "recurring_booking_requires_occurrences": "This recurring booking has no occurrences. Reload the page and try again.",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }

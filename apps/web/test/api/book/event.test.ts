@@ -1,6 +1,6 @@
 import { createMocks } from "node-mocks-http";
 import { expect, it, vi } from "vitest";
-import handler from "./event";
+import handler from "../../../pages/api/book/event";
 
 const createBooking = vi.hoisted(() => vi.fn().mockResolvedValue({ id: 1 }));
 
@@ -43,4 +43,15 @@ it("drops the recurring fields that would switch off the availability check", as
     recurringEventId: "series",
     creationSource: "WEBAPP",
   });
+});
+
+it("passes an empty booking to validation when the request has no body", async () => {
+  createBooking.mockClear();
+  const { req, res } = createMocks({ method: "POST" });
+  req.body = undefined;
+
+  await handler(req as never, res as never);
+
+  expect(res.statusCode).toBe(200);
+  expect(createBooking.mock.calls[0][0].bookingData).toEqual({ creationSource: "WEBAPP" });
 });

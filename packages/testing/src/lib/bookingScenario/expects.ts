@@ -710,7 +710,7 @@ export function expectCalendarEventCreationFailureEmails({
   );
 }
 
-export function expectSuccessfulRoundRobinReschedulingEmails({
+export async function expectSuccessfulRoundRobinReschedulingEmails({
   emails,
   newOrganizer,
   prevOrganizer,
@@ -722,7 +722,7 @@ export function expectSuccessfulRoundRobinReschedulingEmails({
   bookerReschedule?: boolean;
 }) {
   if (newOrganizer !== prevOrganizer) {
-    vi.waitFor(() => {
+    await vi.waitFor(() => {
       // new organizer should receive scheduling emails
       expect(emails).toHaveEmail(
         {
@@ -733,7 +733,7 @@ export function expectSuccessfulRoundRobinReschedulingEmails({
       );
     });
 
-    vi.waitFor(() => {
+    await vi.waitFor(() => {
       // old organizer should receive cancelled emails
       expect(emails).toHaveEmail(
         {
@@ -744,12 +744,14 @@ export function expectSuccessfulRoundRobinReschedulingEmails({
       );
     });
 
-    // if booking is rescheduled by booker, old organizer should receive reassigned emails
+    // The booker reschedule path tells the old organizer through the cancelled template with the
+    // reassigned subtitle; OrganizerReassignedEmail currently has no sender in this repository.
     if (bookerReschedule) {
-      vi.waitFor(() => {
+      await vi.waitFor(() => {
         expect(emails).toHaveEmail(
           {
-            heading: "event_request_reassigned",
+            heading: "event_request_cancelled",
+            subHeading: "event_reassigned_subtitle",
             to: `${prevOrganizer.email}`,
           },
           `${prevOrganizer.email}`
@@ -757,7 +759,7 @@ export function expectSuccessfulRoundRobinReschedulingEmails({
       });
     }
   } else {
-    vi.waitFor(() => {
+    await vi.waitFor(() => {
       // organizer should receive rescheduled emails
       expect(emails).toHaveEmail(
         {
