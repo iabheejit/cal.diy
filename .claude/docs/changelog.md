@@ -1,5 +1,15 @@
 # Changelog
 
+## v5.3.0 — 2026-12-22 — Scheduled background jobs (M8)
+Takes effect once the Railway cron service from `.claude/docs/runbooks/background-jobs.md` is set up.
+- **Jobs run every 5 minutes:** queued tasks, meeting webhooks, reminders to organizers about bookings waiting for approval, and travel time zones.
+- **Security:** all job addresses now check credentials the same way. Task payloads and webhook secrets are no longer written to the logs.
+- **Once, not twice:** overlapping runs no longer send the same webhook or reminder.
+- **Travel schedules without an end date** are now applied; before, they were deleted unused. A trip missed for days is applied on the next run.
+- **Late is dropped:** webhooks, no-show marks, analytics events and payment emails more than 24 hours overdue are not sent. Payment emails are also skipped for cancelled, rejected or started bookings.
+- **Finished tasks are deleted** after 30 days.
+- **Webhooks give up after 10 seconds** on an address that does not answer.
+
 ## v5.2.0 — 2026-12-22 — Privacy and terms pages, invite-only accounts
 - **New pages:** `/privacy` and `/terms`. The terms line on the sign-up and booking pages links to them once both URL variables are set.
 - **Sign-up can be closed** with `NEXT_PUBLIC_DISABLE_SIGNUP=true`. It must be set both when the image is built (hides the link) and at run time (blocks the sign-up); Railway variables do both. Only people with a team invite can then create an account. The `disable-signup` feature flag also blocks the invite page, so don't use it for this.

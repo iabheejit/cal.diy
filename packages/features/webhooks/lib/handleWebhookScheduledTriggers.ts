@@ -1,12 +1,15 @@
 import dayjs from "@calcom/dayjs";
 import logger from "@calcom/lib/logger";
+import { runInPool } from "@calcom/lib/runInPool";
 import type { PrismaClient } from "@calcom/prisma";
-
+import { Prisma } from "@calcom/prisma/client";
 import { DEFAULT_WEBHOOK_VERSION } from "./interface/IWebhookRepository";
-import { createWebhookSignature, jsonParse } from "./sendPayload";
+import { createWebhookSignature, jsonParse, WEBHOOK_TIMEOUT_MS } from "./sendPayload";
+
+const CONCURRENCY = 10;
 
 export async function handleWebhookScheduledTriggers(prisma: PrismaClient) {
-  await prisma.webhookScheduledTriggers.deleteMany({
+  const { count: expired } = await prisma.webhookScheduledTriggers.deleteMany({
     where: {
       startAfter: {
         lte: dayjs().subtract(1, "day").toDate(),
@@ -34,10 +37,20 @@ export async function handleWebhookScheduledTriggers(prisma: PrismaClient) {
     },
   });
 
-  const fetchPromises: Promise<Response | void>[] = [];
+  const summary = { expired, sent: 0, failed: 0, skipped: 0 };
 
-  // run jobs
-  for (const job of jobsToRun) {
+  // Deleting the row is the claim: only the run that removes it may send it.
+  const claim = async (id: number) => {
+    try {
+      await prisma.webhookScheduledTriggers.delete({ where: { id } });
+      return true;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return false;
+      throw error;
+    }
+  };
+
+  const run = async (job: (typeof jobsToRun)[number]) => {
     // Fetch the webhook configuration so that we can get the secret.
     let webhook = job.webhook;
 
@@ -63,25 +76,36 @@ export async function handleWebhookScheduledTriggers(prisma: PrismaClient) {
     if (webhook) {
       headers["X-Cal-Signature-256"] = createWebhookSignature({ secret: webhook.secret, body: job.payload });
     }
-    fetchPromises.push(
-      fetch(job.subscriberUrl, {
-        method: "POST",
-        body: job.payload,
-        headers,
-        // Avoid following redirect
-        redirect: "manual",
-      }).catch((error) => {
-        console.error(`Webhook trigger for subscriber url ${job.subscriberUrl} failed with error: ${error}`);
-      })
-    );
 
-    // clean finished job
-    await prisma.webhookScheduledTriggers.delete({
-      where: {
-        id: job.id,
-      },
+    if (!(await claim(job.id))) {
+      summary.skipped++;
+      return;
+    }
+
+    const response = await fetch(job.subscriberUrl, {
+      method: "POST",
+      body: job.payload,
+      headers,
+      // Avoid following redirect
+      redirect: "manual",
+      signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
-  }
 
-  Promise.allSettled(fetchPromises);
+    if (response.ok) summary.sent++;
+    else summary.failed++;
+  };
+
+  await runInPool(jobsToRun, CONCURRENCY, async (job) => {
+    try {
+      await run(job);
+    } catch (error) {
+      summary.failed++;
+      // Subscriber URLs often embed a token, so the job is identified by id only.
+      console.error(
+        `Webhook trigger ${job.id} failed: ${error instanceof Error ? error.name : "Unknown error"}`
+      );
+    }
+  });
+
+  return summary;
 }

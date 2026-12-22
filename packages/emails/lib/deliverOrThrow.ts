@@ -12,11 +12,25 @@ const CONNECTION_LIMITS = {
   socketTimeout: 15_000,
 };
 
+// A timeout or a dropped connection can also come after the server took the message.
+const UNKNOWN_OUTCOME_CODES = ["ETIMEDOUT", "ECONNECTION", "ESOCKET"];
+
+// Nodemailer reports these two timeouts before it hands over the message, but only the text tells them apart.
+const BEFORE_SENDING_MESSAGES = ["Connection timeout", "Greeting never received"];
+
+function failedBeforeSending(cause: object): boolean {
+  if ("syscall" in cause && cause.syscall === "connect") return true;
+  const message = "message" in cause ? String(cause.message) : "";
+  // Node checks the certificate during the handshake, and nodemailer replaces its error code with ESOCKET.
+  return BEFORE_SENDING_MESSAGES.includes(message) || /certificate/i.test(message);
+}
+
 export class EmailNotSentError extends Error {
   readonly code?: string;
   readonly responseCode?: number;
+  readonly mayHaveBeenAccepted: boolean = false;
 
-  // Only these two fields are copied: a mail server's reply can quote the message, links included.
+  // Only the codes are copied: a mail server's reply can quote the message, links included.
   constructor(cause: unknown) {
     super("Email was not sent");
     this.name = "EmailNotSentError";
@@ -25,6 +39,9 @@ export class EmailNotSentError extends Error {
     if ("responseCode" in cause && typeof cause.responseCode === "number") {
       this.responseCode = cause.responseCode;
     }
+    // A reply from the server settles the outcome.
+    this.mayHaveBeenAccepted =
+      !this.responseCode && UNKNOWN_OUTCOME_CODES.includes(this.code ?? "") && !failedBeforeSending(cause);
   }
 }
 
