@@ -48,6 +48,23 @@ export class TeamInviteTokenRepository {
     });
   }
 
+  async deleteById({ id }: { id: number }) {
+    await this.prismaClient.verificationToken.deleteMany({ where: { id } });
+  }
+
+  // Only older rows, so that two overlapping invites can't delete each other's link.
+  async deleteByIdentifierAndTeamIdOlderThanId({
+    identifier,
+    teamId,
+    id,
+  }: {
+    identifier: string;
+    teamId: number;
+    id: number;
+  }) {
+    await this.prismaClient.verificationToken.deleteMany({ where: { identifier, teamId, id: { lt: id } } });
+  }
+
   async deleteByIdentifierAndTeamId({ identifier, teamId }: { identifier: string; teamId: number }) {
     await this.prismaClient.verificationToken.deleteMany({ where: { identifier, teamId } });
   }

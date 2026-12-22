@@ -71,3 +71,8 @@
 - Checks on 7d036be: 4,891 tests pass (both shards exit 0), web tsc 0, features tsc 89 (baseline), build 0, both E2E pass, test files under /api/book answer 404.
 - Restore test: the owner restores the daily backup into a new service from the Railway dashboard. The available restore tool swaps the live volume, and point-in-time recovery is off.
 **Resume**: <!-- RESUME: get reserved-slug count from owner (AC 8), take Postgres backup, runbook steps 1-6, merge the M5 PR, client address check, production smoke, then mark M5 COMPLETED; require "Fork unit tests" and "Fork web types" on main once both have passed -->
+
+## 2026-12-22 | Milestone 5 | COMPLETED (v5.0.0), live
+- PR #5 merged and deployed; client address check and production smoke passed. Record in the M5 plan.
+- Owner to do: require "Fork unit tests" and "Fork web types" on main; restore a backup into a new service; Google and Zoom OAuth apps (AC 10).
+**Resume**: <!-- RESUME: next is planning M6 from the M5 carry list; finish AC 10 and the restore test once the owner is ready -->

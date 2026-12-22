@@ -2,7 +2,7 @@
 
 Covers `apps/web/playwright/teams.e2e.ts` (the full team journey) and `apps/web/playwright/event-type-status.e2e.ts` (404 status of the event type editor). Both run in the `@calcom/web` Playwright project against a local production build and a throwaway Postgres. Never point them at a shared or production database: the fixtures create and delete users and teams.
 
-What the journey does, through the UI and without request mocking: owner creates a team, invites an existing user, that user sees the invite banner and accepts it from `/teams`, owner creates a round-robin event with both as hosts, a signed-out visitor books it at `/team/<slug>/<event>`. It asserts the success page, that slots came from `/api/trpc/`, and one `Booking` row whose organizer is a host.
+What the journey does, through the UI and without request mocking: owner creates a team, sees an error when the mail server refuses an invite, invites an existing user, that user sees the invite banner and accepts it from `/teams`, owner creates a round-robin event with both as hosts, a signed-out visitor books it at `/team/<slug>/<event>`. It asserts the success page, that slots came from `/api/trpc/`, and one `Booking` row whose organizer is a host.
 
 ## 1. Database
 
@@ -43,7 +43,7 @@ export NODE_OPTIONS=--max-old-space-size=6144
 
 `NEXT_PUBLIC_IS_E2E=1` is needed at **build** time and at run time. It switches the in-process rate limiter off, because every E2E request comes from one address. Never set it in production. Build and run must use the same `NEXTAUTH_SECRET` and `CALENDSO_ENCRYPTION_KEY`.
 
-No mail server is needed: a failed send is logged and does not fail the test. `yarn db-seed` is not needed either, the fixtures create what each test uses.
+No mail server is needed: `teams.e2e.ts` starts its own on `EMAIL_SERVER_HOST`:`EMAIL_SERVER_PORT` (`playwright/lib/smtpSink.ts`), so nothing else may listen there and the app must use the same two values. Leave `EMAIL_SERVER` and `RESEND_API_KEY` unset, they take precedence. `yarn db-seed` is not needed either, the fixtures create what each test uses.
 
 ## 3. Migrate, generate, build
 

@@ -76,7 +76,7 @@ export function InviteMemberForm({ teamId, actorRole }: { teamId: number; actorR
       </div>
       {invite.error && (
         <p className="mt-2 text-error text-sm" role="alert">
-          {invite.error.message}
+          {t(invite.error.message)}
         </p>
       )}
     </form>

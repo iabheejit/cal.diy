@@ -414,3 +414,13 @@
 - Enable GitHub Actions on the fork and require Unit and Check types on main; no workflow has ever run.
 - One test restore of the Postgres backup.
 - Optional server-side off switch for the in-process limiter.
+
+---
+## Milestone 6 — Honest team invites
+
+### Plan Review — Milestone 6 (2026-12-22)
+Vikram: REFINE, fixes applied in the plan (06c9b17). He added the accept-during-send race, rollback by row id, the overall send deadline, and error text that never reaches the browser or the logs.
+
+### Code review — Milestone 6 (2026-12-22)
+One adversarial review of 41779fa: APPROVE, no findings. It used mutations, a temporary Postgres, and mail servers that refuse, hang, stall and drip. The full specialist audit round was not run: the change is small and the owner asked for less rigour.
+
