@@ -3,17 +3,153 @@ import { getCalendar } from "@calcom/app-store/_utils/getCalendar";
 import { symmetricDecrypt } from "@calcom/lib/crypto";
 import { decryptSecret } from "@calcom/lib/crypto/keyring";
 import { isDelegationCredential } from "@calcom/lib/delegationCredential";
+import { ErrorCode } from "@calcom/lib/errorCodes";
+import { ErrorWithCode } from "@calcom/lib/errors";
 import logger from "@calcom/lib/logger";
 import { getPiiFreeCredential, getPiiFreeSelectedCalendar } from "@calcom/lib/piiFreeData";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import { performance } from "@calcom/lib/server/perfObserver";
-import type { CalendarFetchMode, EventBusyDate, SelectedCalendar } from "@calcom/types/Calendar";
+import type { Calendar, CalendarFetchMode, EventBusyDate, SelectedCalendar } from "@calcom/types/Calendar";
 import type { CredentialForCalendarService } from "@calcom/types/Credential";
 import { normalizeTimezone } from "./timezone-conversion";
 
 const log = logger.getSubLogger({ prefix: ["getCalendarsEvents"] });
 
 const CALENDSO_ENCRYPTION_KEY = process.env.CALENDSO_ENCRYPTION_KEY || "";
+
+// An invalid credential cannot be read. Skipping one that is still checked for conflicts would show its owner as free.
+function assertNoBrokenConflictCalendar(
+  credentials: CredentialForCalendarService[],
+  selectedCalendars: SelectedCalendar[]
+) {
+  const invalidIds = new Set(
+    credentials.filter((credential) => credential.invalid).map((credential) => credential.id)
+  );
+  const broken = selectedCalendars.find((sc) => sc.credentialId && invalidIds.has(sc.credentialId));
+  if (broken) {
+    throw new ErrorWithCode(
+      ErrorCode.InternalServerError,
+      `Calendar credential ${broken.credentialId} is invalid and must be reconnected`
+    );
+  }
+
+  // A row without a credential id may belong to the broken one. Reconnecting moves such rows to the new credential.
+  const brokenTypes = new Set(credentials.filter((c) => c.invalid).map((c) => c.type));
+  const unreadable = selectedCalendars.find((sc) => !sc.credentialId && brokenTypes.has(sc.integration));
+  if (unreadable) {
+    throw new ErrorWithCode(
+      ErrorCode.InternalServerError,
+      `The ${unreadable.integration} connection is invalid and must be reconnected`
+    );
+  }
+}
+
+// Only these fail on a calendar they cannot see, once the row names their credential
+const TYPES_THAT_FAIL_ON_UNSEEN_CALENDARS = ["google_calendar", "zoho_calendar"];
+
+type CalendarReader = { calendar: Calendar; credential: CredentialForCalendarService };
+
+function getReaders(pairs: (readonly [Calendar | null, CredentialForCalendarService])[]): CalendarReader[] {
+  return pairs.flatMap(([calendar, credential]) => (calendar ? [{ calendar, credential }] : []));
+}
+
+/** A selected calendar that nothing reads would show its owner as free, so it has to fail instead */
+function assertSelectedCalendarsHaveReader(
+  selectedCalendars: SelectedCalendar[],
+  credentials: CredentialForCalendarService[],
+  readers: CalendarReader[]
+) {
+  const loadedTypes = new Set(credentials.map((credential) => credential.type));
+
+  for (const sc of selectedCalendars) {
+    // Without any connection of its type the settings page cannot show the row, so blocking bookings
+    // would leave its owner nothing to turn off or reconnect
+    if (!sc.credentialId && !loadedTypes.has(sc.integration)) {
+      log.warn("No connection can read a selected calendar", safeStringify(getPiiFreeSelectedCalendar(sc)));
+      continue;
+    }
+
+    const isRead = readers.some(({ credential }) => {
+      if (credential.type !== sc.integration) return false;
+      // A delegated connection replaces the user's own ones and reads their rows
+      if (isDelegationCredential({ credentialId: credential.id })) return true;
+      if (sc.credentialId) return sc.credentialId === credential.id;
+      return filterSelectedCalendarsForCredential([sc], credential).length > 0;
+    });
+    if (!isRead) {
+      throw new ErrorWithCode(
+        ErrorCode.InternalServerError,
+        `A selected ${sc.integration} calendar has no connection that can read it (credential ${sc.credentialId ?? "unknown"})`
+      );
+    }
+  }
+}
+
+function claimUnownedCalendars(selectedCalendars: SelectedCalendar[], credentialId: number) {
+  return selectedCalendars.map((sc) => (sc.credentialId ? sc : { ...sc, credentialId }));
+}
+
+/** With one account of a type, a row without an owner can only be its own, so it must not skip the row */
+function claimIfOnlyReader(
+  selectedCalendars: SelectedCalendar[],
+  credential: CredentialForCalendarService,
+  readers: CalendarReader[]
+) {
+  const isOnlyReader = readers.filter((r) => r.credential.type === credential.type).length === 1;
+  return isOnlyReader ? claimUnownedCalendars(selectedCalendars, credential.id) : selectedCalendars;
+}
+
+/**
+ * With several accounts of a type, each one ignores an unowned calendar it cannot see, because it may be
+ * another's. So each account is asked for it as its own, and at least one of them has to succeed.
+ */
+async function assertUnownedCalendarsAreRead({
+  readers,
+  selectedCalendars,
+  dateFrom,
+  dateTo,
+  mode,
+}: {
+  readers: CalendarReader[];
+  selectedCalendars: SelectedCalendar[];
+  dateFrom: string;
+  dateTo: string;
+  mode: CalendarFetchMode;
+}) {
+  const checks = TYPES_THAT_FAIL_ON_UNSEEN_CALENDARS.flatMap((type) => {
+    const sameType = readers.filter((r) => r.credential.type === type);
+    if (sameType.length < 2) return [];
+
+    const readerIds = new Set(sameType.map((r) => r.credential.id));
+    const rows = selectedCalendars.filter((sc) => sc.integration === type);
+    const ownedIds = new Set(
+      rows.filter((sc) => sc.credentialId && readerIds.has(sc.credentialId)).map((sc) => sc.externalId)
+    );
+
+    return rows
+      .filter((sc) => !sc.credentialId && !ownedIds.has(sc.externalId))
+      .map(async (row) => {
+        const attempts = await Promise.allSettled(
+          sameType.map(async ({ calendar, credential }) =>
+            calendar.getAvailability({
+              dateFrom,
+              dateTo,
+              selectedCalendars: claimUnownedCalendars([row], credential.id),
+              mode,
+              fallbackToPrimary: false,
+            })
+          )
+        );
+        if (attempts.every((attempt) => attempt.status === "rejected")) {
+          throw new ErrorWithCode(
+            ErrorCode.InternalServerError,
+            `A selected ${type} calendar could not be read by any connected account`
+          );
+        }
+      });
+  });
+  await Promise.all(checks);
+}
 
 // only for Google Calendar for now
 export const getCalendarsEventsWithTimezones = async (
@@ -22,10 +158,10 @@ export const getCalendarsEventsWithTimezones = async (
   dateTo: string,
   selectedCalendars: SelectedCalendar[]
 ): Promise<(EventBusyDate & { timeZone: string })[][]> => {
-  const calendarCredentials = withCredentials
-    .filter((credential) => credential.type === "google_calendar")
-    // filter out invalid credentials - these won't work.
-    .filter((credential) => !credential.invalid);
+  const googleCredentials = withCredentials.filter((credential) => credential.type === "google_calendar");
+  assertNoBrokenConflictCalendar(googleCredentials, selectedCalendars);
+  // filter out invalid credentials - these won't work.
+  const calendarCredentials = googleCredentials.filter((credential) => !credential.invalid);
 
   const calendarAndCredentialPairs = await Promise.all(
     calendarCredentials.map(async (credential) => {
@@ -36,6 +172,12 @@ export const getCalendarsEventsWithTimezones = async (
 
   const calendars = calendarAndCredentialPairs.map(([calendar]) => calendar);
   const calendarToCredentialMap = new Map(calendarAndCredentialPairs);
+  const readers = getReaders(calendarAndCredentialPairs);
+  assertSelectedCalendarsHaveReader(
+    selectedCalendars.filter((sc) => sc.integration === "google_calendar"),
+    calendarCredentials,
+    readers
+  );
 
   const results = calendars.map(async (c, i) => {
     /** Filter out nulls */
@@ -74,7 +216,9 @@ export const getCalendarsEventsWithTimezones = async (
       (await c.getAvailabilityWithTimeZones?.({
         dateFrom,
         dateTo,
-        selectedCalendars: passedSelectedCalendars,
+        selectedCalendars: credential
+          ? claimIfOnlyReader(passedSelectedCalendars, credential, readers)
+          : passedSelectedCalendars,
         mode: "slots",
         fallbackToPrimary: allowFallbackToPrimary,
       })) || [];
@@ -84,7 +228,10 @@ export const getCalendarsEventsWithTimezones = async (
       timeZone: normalizeTimezone(event.timeZone),
     }));
   });
-  const awaitedResults = await Promise.all(results);
+  const [awaitedResults] = await Promise.all([
+    Promise.all(results),
+    assertUnownedCalendarsAreRead({ readers, selectedCalendars, dateFrom, dateTo, mode: "slots" }),
+  ]);
   return awaitedResults;
 };
 
@@ -95,10 +242,12 @@ const getCalendarsEvents = async (
   selectedCalendars: SelectedCalendar[],
   mode: CalendarFetchMode
 ): Promise<EventBusyDate[][]> => {
-  const calendarCredentials = withCredentials
-    .filter((credential) => credential.type.endsWith("_calendar"))
-    // filter out invalid credentials - these won't work.
-    .filter((credential) => !credential.invalid);
+  const allCalendarCredentials = withCredentials.filter((credential) =>
+    credential.type.endsWith("_calendar")
+  );
+  assertNoBrokenConflictCalendar(allCalendarCredentials, selectedCalendars);
+  // filter out invalid credentials - these won't work.
+  const calendarCredentials = allCalendarCredentials.filter((credential) => !credential.invalid);
 
   const calendarAndCredentialPairs = await Promise.all(
     calendarCredentials.map(async (credential) => {
@@ -135,6 +284,8 @@ const getCalendarsEvents = async (
 
   const calendars = calendarAndCredentialPairs.map(([calendar]) => calendar);
   const calendarToCredentialMap = new Map(calendarAndCredentialPairs);
+  const readers = getReaders(calendarAndCredentialPairs);
+  assertSelectedCalendarsHaveReader(selectedCalendars, calendarCredentials, readers);
   performance.mark("getBusyCalendarTimesStart");
   const results = calendars.map(async (calendarService, i) => {
     /** Filter out nulls */
@@ -184,7 +335,9 @@ const getCalendarsEvents = async (
     const availabilityParams = {
       dateFrom,
       dateTo,
-      selectedCalendars: passedSelectedCalendars,
+      selectedCalendars: credential
+        ? claimIfOnlyReader(passedSelectedCalendars, credential, readers)
+        : passedSelectedCalendars,
       mode,
       fallbackToPrimary: allowFallbackToPrimary,
     };
@@ -195,7 +348,8 @@ const getCalendarsEvents = async (
         ? await calendarService.getAvailabilityWithTitles(availabilityParams).catch((error) => {
             log.warn(
               "getAvailabilityWithTitles failed, falling back to getAvailability",
-              safeStringify({ credentialId: credential?.id, error })
+              // The error's request config can carry tokens and addresses
+              safeStringify({ credentialId: credential?.id, message: error?.message })
             );
             return calendarService.getAvailability(availabilityParams);
           })
@@ -212,7 +366,10 @@ const getCalendarsEvents = async (
       source: `${appId}`,
     }));
   });
-  const awaitedResults = await Promise.all(results);
+  const [awaitedResults] = await Promise.all([
+    Promise.all(results),
+    assertUnownedCalendarsAreRead({ readers, selectedCalendars, dateFrom, dateTo, mode }),
+  ]);
   performance.mark("getBusyCalendarTimesEnd");
   performance.measure(
     `getBusyCalendarTimes took $1 for creds ${calendarCredentials.map((cred) => cred.id)}`,
@@ -224,7 +381,7 @@ const getCalendarsEvents = async (
     safeStringify({
       calendarCredentials: calendarCredentials.map(getPiiFreeCredential),
       selectedCalendars: selectedCalendars.map(getPiiFreeSelectedCalendar),
-      calendarEvents: awaitedResults,
+      eventCounts: awaitedResults.map((events) => events.length),
     })
   );
   return awaitedResults;
@@ -286,35 +443,12 @@ export function filterSelectedCalendarsForCredential(
     log.warn("Could not extract server URL from CalDAV credential", {
       credentialId: credential.id,
     });
-    return [];
   }
 
   return selectedCalendars.filter((sc) => {
-    if (sc.integration !== type) {
-      return false;
-    }
-
-    const calendarServerUrl = getServerUrlFromCalendarExternalId(sc.externalId);
-
-    if (!calendarServerUrl) {
-      log.warn("Could not extract server URL from calendar externalId", {
-        externalId: sc.externalId,
-        integration: sc.integration,
-      });
-      return false;
-    }
-
-    const matches = credentialServerUrl === calendarServerUrl;
-
-    if (!matches) {
-      log.debug("CalDAV calendar server URL does not match credential server URL", {
-        credentialId: credential.id,
-        credentialServerUrl,
-        calendarServerUrl,
-        calendarExternalId: sc.externalId,
-      });
-    }
-
-    return matches;
+    if (sc.integration !== type) return false;
+    // Two accounts can be on one server, so the host only decides for rows that name no owner
+    if (sc.credentialId) return sc.credentialId === credential.id;
+    return !!credentialServerUrl && credentialServerUrl === getServerUrlFromCalendarExternalId(sc.externalId);
   });
 }

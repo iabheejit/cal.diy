@@ -7,6 +7,11 @@ import { SelectedCalendarRepository } from "@calcom/features/selectedCalendar/re
 import { getLocation, getRichDescription } from "@calcom/lib/CalEventParser";
 import { ORGANIZER_EMAIL_EXEMPT_DOMAINS } from "@calcom/lib/constants";
 import logger from "@calcom/lib/logger";
+import {
+  getPiiFreeCalendarEvent,
+  getPiiFreeCredential,
+  getPiiFreeSelectedCalendar,
+} from "@calcom/lib/piiFreeData";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import type { Prisma } from "@calcom/prisma/client";
 import type {
@@ -21,9 +26,7 @@ import type {
 } from "@calcom/types/Calendar";
 import type { CredentialForCalendarServiceWithEmail } from "@calcom/types/Credential";
 import type { calendar_v3 } from "@googleapis/calendar";
-import type { GaxiosResponse } from "googleapis-common";
 import { RRule } from "rrule";
-
 import { AxiosLikeResponseToFetchResponse } from "../../_utils/oauth/AxiosLikeResponseToFetchResponse";
 import { CalendarAuth } from "./CalendarAuth";
 
@@ -64,15 +67,22 @@ export interface GoogleCalendar extends Calendar {
   ): Promise<unknown>;
 
   authedCalendar(): Promise<calendar_v3.Calendar>;
+
+  getAllCalendars(
+    calendar: calendar_v3.Calendar,
+    fields?: string[]
+  ): Promise<calendar_v3.Schema$CalendarListEntry[]>;
 }
 
 interface GoogleCalError extends Error {
   code?: number;
 }
 
-const isGaxiosResponse = (error: unknown): error is GaxiosResponse<calendar_v3.Schema$Event> =>
-  // biome-ignore lint/suspicious/noPrototypeBuiltins: Object.hasOwn not available in all build targets
-  typeof error === "object" && !!error && Object.prototype.hasOwnProperty.call(error, "config");
+// The request a Google error carries holds the event, so only these two are ever logged
+const getPiiFreeGoogleError = (error: unknown) => {
+  const { code, message } = (error ?? {}) as Partial<GoogleCalError>;
+  return { code, message };
+};
 
 class GoogleCalendarService implements Calendar {
   private integrationName = "";
@@ -333,14 +343,9 @@ class GoogleCalendarService implements Calendar {
         iCalUID: event?.iCalUID,
       };
     } catch (error) {
-      if (isGaxiosResponse(error)) {
-        // Prevent clogging up the logs with the body of the request
-        // Plus, we already have this data in error.data.summary
-        delete error.config.body;
-      }
       this.log.error(
         "There was an error creating event in google calendar: ",
-        safeStringify({ error, selectedCalendar, credentialId })
+        safeStringify({ error: getPiiFreeGoogleError(error), selectedCalendar, credentialId })
       );
       throw error;
     }
@@ -455,7 +460,7 @@ class GoogleCalendarService implements Calendar {
     } catch (error) {
       this.log.error(
         "There was an error updating event in google calendar: ",
-        safeStringify({ error, event, uid })
+        safeStringify({ error: getPiiFreeGoogleError(error), event: getPiiFreeCalendarEvent(event), uid })
       );
       throw error;
     }
@@ -477,7 +482,11 @@ class GoogleCalendarService implements Calendar {
     } catch (error) {
       this.log.error(
         "There was an error deleting event from google calendar: ",
-        safeStringify({ error, event, externalCalendarId })
+        safeStringify({
+          error: getPiiFreeGoogleError(error),
+          event: getPiiFreeCalendarEvent(event),
+          externalCalendarId,
+        })
       );
       const err = error as GoogleCalError;
       /**
@@ -485,14 +494,14 @@ class GoogleCalendarService implements Calendar {
        *  404 is when the event is on a different calendar
        */
       if (err.code === 410) return;
-      console.error("There was an error contacting google calendar service: ", err);
       if (err.code === 404) return;
       throw err;
     }
   }
 
   async fetchAvailability(requestBody: FreeBusyArgs): Promise<calendar_v3.Schema$FreeBusyResponse> {
-    log.debug("fetchAvailability", safeStringify({ requestBody }));
+    const { timeMin, timeMax, items } = requestBody;
+    log.debug("fetchAvailability", safeStringify({ timeMin, timeMax, calendarCount: items.length }));
     const calendar = await this.authedCalendar();
     const apiResponse = await this.auth.authManager.request(
       async () => new AxiosLikeResponseToFetchResponse(await calendar.freebusy.query({ requestBody }))
@@ -517,9 +526,34 @@ class GoogleCalendarService implements Calendar {
     return validCals[0];
   }
 
-  async getFreeBusyData(args: FreeBusyArgs): Promise<(EventBusyDate & { id: string })[] | null> {
+  /**
+   * Every account is asked about every selected Google calendar, so this tells apart a calendar this
+   * one has to be able to read from one that belongs to another connection.
+   */
+  private mustBeReadable(selectedCalendars: GetAvailabilityParams["selectedCalendars"]) {
+    return (calendarId: string, reason?: string | null) => {
+      if (isGoogleSystemCalendar(calendarId)) return false;
+      const rows = selectedCalendars.filter(
+        (sc) => sc.integration === this.integrationName && sc.externalId === calendarId
+      );
+      if (!rows.length || rows.some((sc) => sc.credentialId === this.credential.id)) return true;
+      // A row with no owner may be another account's, which this one reports as not found
+      return rows.some((sc) => !sc.credentialId) && reason !== "notFound";
+    };
+  }
+
+  async getFreeBusyData(
+    args: FreeBusyArgs,
+    isRequired: (calendarId: string, reason?: string | null) => boolean = () => true
+  ): Promise<(EventBusyDate & { id: string })[] | null> {
     const freeBusyResult = await this.getFreeBusyResult(args);
     if (!freeBusyResult.calendars) return null;
+
+    // Google answers 200 for a calendar it could not read, with no busy times, which would read as free
+    const isUnread = Object.entries(freeBusyResult.calendars).some(([id, calendar]) =>
+      calendar.errors?.some(({ reason }) => isRequired(id, reason))
+    );
+    if (isUnread) throw new Error("Google could not read a selected calendar");
 
     const result = Object.entries(freeBusyResult.calendars).reduce(
       (c, [id, i]) => {
@@ -577,11 +611,14 @@ class GoogleCalendarService implements Calendar {
     try {
       const calIdsWithTimeZone = await getCalIdsWithTimeZone();
       const calIds = calIdsWithTimeZone.map((calIdWithTimeZone) => ({ id: calIdWithTimeZone.id }));
-      const freeBusyData = await this.getFreeBusyData({
-        timeMin: dateFrom,
-        timeMax: dateTo,
-        items: calIds,
-      });
+      const freeBusyData = await this.getFreeBusyData(
+        {
+          timeMin: dateFrom,
+          timeMax: dateTo,
+          items: calIds,
+        },
+        this.mustBeReadable(selectedCalendars)
+      );
       if (!freeBusyData) throw new Error("No response from google calendar");
 
       const timeZoneMap = new Map(calIdsWithTimeZone.map((cal) => [cal.id, cal.timeZone]));
@@ -598,7 +635,10 @@ class GoogleCalendarService implements Calendar {
     } catch (error) {
       this.log.error(
         "There was an error getting availability from google calendar: ",
-        safeStringify({ error, selectedCalendars })
+        safeStringify({
+          error: getPiiFreeGoogleError(error),
+          selectedCalendars: selectedCalendars.map(getPiiFreeSelectedCalendar),
+        })
       );
       throw error;
     }
@@ -648,8 +688,10 @@ class GoogleCalendarService implements Calendar {
   private async fetchAvailabilityData(
     calendarIds: string[],
     dateFrom: string,
-    dateTo: string
+    dateTo: string,
+    selectedCalendars: GetAvailabilityParams["selectedCalendars"]
   ): Promise<EventBusyDate[]> {
+    const isRequired = this.mustBeReadable(selectedCalendars);
     // More efficient date difference calculation using native Date objects
     // Use Math.floor to match dayjs diff behavior (truncates, doesn't round up)
     const fromDate = new Date(dateFrom);
@@ -659,11 +701,14 @@ class GoogleCalendarService implements Calendar {
 
     // Google API only allows a date range of 90 days for /freebusy
     if (diff <= 90) {
-      const freeBusyData = await this.getFreeBusyData({
-        timeMin: dateFrom,
-        timeMax: dateTo,
-        items: calendarIds.map((id) => ({ id })),
-      });
+      const freeBusyData = await this.getFreeBusyData(
+        {
+          timeMin: dateFrom,
+          timeMax: dateTo,
+          items: calendarIds.map((id) => ({ id })),
+        },
+        isRequired
+      );
 
       if (!freeBusyData) throw new Error("No response from google calendar");
       return freeBusyData.map((freeBusy) => ({ start: freeBusy.start, end: freeBusy.end }));
@@ -671,31 +716,27 @@ class GoogleCalendarService implements Calendar {
 
     // Handle longer periods by chunking into 90-day periods
     const busyData: EventBusyDate[] = [];
-    const loopsNumber = Math.ceil(diff / 90);
     let currentStartTime = fromDate.getTime();
     const originalEndTime = toDate.getTime();
-    const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-    const oneMinuteMs = 60 * 1000;
+    const ninetyDaysMs = 90 * oneDayMs;
 
-    for (let i = 0; i < loopsNumber; i++) {
-      let currentEndTime = currentStartTime + ninetyDaysMs;
+    // Runs to the end of the range itself, since a count of whole days would leave a partial day unread
+    while (currentStartTime < originalEndTime) {
+      const currentEndTime = Math.min(currentStartTime + ninetyDaysMs, originalEndTime);
 
-      // Don't go beyond the original end date
-      if (currentEndTime > originalEndTime) {
-        currentEndTime = originalEndTime;
-      }
+      const chunkData = await this.getFreeBusyData(
+        {
+          timeMin: new Date(currentStartTime).toISOString(),
+          timeMax: new Date(currentEndTime).toISOString(),
+          items: calendarIds.map((id) => ({ id })),
+        },
+        isRequired
+      );
 
-      const chunkData = await this.getFreeBusyData({
-        timeMin: new Date(currentStartTime).toISOString(),
-        timeMax: new Date(currentEndTime).toISOString(),
-        items: calendarIds.map((id) => ({ id })),
-      });
+      if (!chunkData) throw new Error("No response from google calendar");
+      busyData.push(...chunkData.map((freeBusy) => ({ start: freeBusy.start, end: freeBusy.end })));
 
-      if (chunkData) {
-        busyData.push(...chunkData.map((freeBusy) => ({ start: freeBusy.start, end: freeBusy.end })));
-      }
-
-      currentStartTime = currentEndTime + oneMinuteMs;
+      currentStartTime = currentEndTime;
     }
 
     return busyData;
@@ -703,7 +744,14 @@ class GoogleCalendarService implements Calendar {
 
   async getAvailability(params: GetAvailabilityParams): Promise<EventBusyDate[]> {
     const { dateFrom, dateTo, selectedCalendars, fallbackToPrimary } = params;
-    this.log.debug("Getting availability", safeStringify({ dateFrom, dateTo, selectedCalendars }));
+    this.log.debug(
+      "Getting availability",
+      safeStringify({
+        dateFrom,
+        dateTo,
+        selectedCalendars: selectedCalendars.map(getPiiFreeSelectedCalendar),
+      })
+    );
 
     const selectedCalendarIds = selectedCalendars
       .filter((e) => e.integration === this.integrationName)
@@ -716,11 +764,14 @@ class GoogleCalendarService implements Calendar {
 
     try {
       const calendarIds = await this.getCalendarIds(selectedCalendarIds, fallbackToPrimary);
-      return await this.fetchAvailabilityData(calendarIds, dateFrom, dateTo);
+      return await this.fetchAvailabilityData(calendarIds, dateFrom, dateTo, selectedCalendars);
     } catch (error) {
       this.log.error(
         "There was an error getting availability from google calendar: ",
-        safeStringify({ error, selectedCalendars })
+        safeStringify({
+          error: getPiiFreeGoogleError(error),
+          selectedCalendars: selectedCalendars.map(getPiiFreeSelectedCalendar),
+        })
       );
       throw error;
     }
@@ -803,7 +854,10 @@ class GoogleCalendarService implements Calendar {
     } catch (error) {
       this.log.error(
         "There was an error getting events from google calendar: ",
-        safeStringify({ error, selectedCalendars })
+        safeStringify({
+          error: getPiiFreeGoogleError(error),
+          selectedCalendars: selectedCalendars.map(getPiiFreeSelectedCalendar),
+        })
       );
       throw error;
     }
@@ -841,7 +895,7 @@ class GoogleCalendarService implements Calendar {
           }) satisfies IntegrationCalendar
       );
     } catch (error) {
-      this.log.error("There was an error getting calendars: ", safeStringify(error));
+      this.log.error("There was an error getting calendars: ", safeStringify(getPiiFreeGoogleError(error)));
       throw error;
     }
   }
@@ -902,7 +956,7 @@ class GoogleCalendarService implements Calendar {
   ) {
     log.debug(
       "upsertSelectedCalendarsForEventTypeIds",
-      safeStringify({ data, eventTypeIds, credential: this.credential })
+      safeStringify({ data, eventTypeIds, credential: getPiiFreeCredential(this.credential) })
     );
     if (!this.credential.userId) {
       logger.error("upsertSelectedCalendarsForEventTypeIds failed. userId is missing.");
@@ -942,7 +996,7 @@ class GoogleCalendarService implements Calendar {
 
       return allCalendars;
     } catch (error) {
-      logger.error("Error fetching all Google Calendars", { error });
+      logger.error("Error fetching all Google Calendars", safeStringify(getPiiFreeGoogleError(error)));
       throw error;
     }
   }
@@ -956,7 +1010,7 @@ class GoogleCalendarService implements Calendar {
       return response.data;
     } catch (error) {
       // should not be reached because Google Cal always has a primary cal
-      logger.error("Error getting primary calendar", { error });
+      logger.error("Error getting primary calendar", safeStringify(getPiiFreeGoogleError(error)));
       throw error;
     }
   }
@@ -970,7 +1024,10 @@ class GoogleCalendarService implements Calendar {
       }
       return primaryCalendar.timeZone;
     } catch (error) {
-      this.log.error("Error getting main timezone from Google Calendar", { error });
+      this.log.error(
+        "Error getting main timezone from Google Calendar",
+        safeStringify(getPiiFreeGoogleError(error))
+      );
       throw error;
     }
   }

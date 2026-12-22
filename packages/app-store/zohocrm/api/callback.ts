@@ -1,14 +1,12 @@
+import { WEBAPP_URL } from "@calcom/lib/constants";
+import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
 import axios from "axios";
 import type { NextApiRequest, NextApiResponse } from "next";
 import qs from "qs";
-
-import { WEBAPP_URL } from "@calcom/lib/constants";
-import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
-
 import getAppKeysFromSlug from "../../_utils/getAppKeysFromSlug";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
 import createOAuthAppCredential from "../../_utils/oauth/createOAuthAppCredential";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import appConfig from "../config.json";
 
 function isAuthorizedAccountsServerUrl(accountsServer: string) {
@@ -47,6 +45,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(401).json({ message: "You must be logged in to do this" });
   }
 
+  const state = requireOAuthState(req, res, appConfig.slug);
+  if (!state) return;
+
   let clientId = "";
   let clientSecret = "";
   const appKeys = await getAppKeysFromSlug("zohocrm");
@@ -77,9 +78,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   await createOAuthAppCredential({ appId: appConfig.slug, type: appConfig.type }, zohoCrmTokenInfo.data, req);
 
-  const state = decodeOAuthState(req);
-
   res.redirect(
-    getSafeRedirectUrl(state?.returnTo) ?? getInstalledAppPath({ variant: "other", slug: "zohocrm" })
+    getSafeRedirectUrl(state.returnTo) ?? getInstalledAppPath({ variant: "other", slug: "zohocrm" })
   );
 }

@@ -1,5 +1,5 @@
 import type { appDataSchemas } from "@calcom/app-store/apps.schemas.generated";
-import { DailyLocationType } from "@calcom/app-store/constants";
+import { DailyLocationType, MeetLocationType } from "@calcom/app-store/constants";
 import { eventTypeAppMetadataOptionalSchema } from "@calcom/app-store/zod-utils";
 import { CalVideoSettingsRepository } from "@calcom/features/calVideoSettings/repositories/CalVideoSettingsRepository";
 import { HashedLinkRepository } from "@calcom/features/hashedLink/lib/repository/HashedLinkRepository";
@@ -54,6 +54,8 @@ type UpdateOptions = {
     prisma: PrismaClient;
   };
   input: TUpdateInputSchema;
+  /** Set by the web app only. API v2 accepted this before and public endpoints must not start rejecting it */
+  requireGoogleCalendarForMeet?: boolean;
 };
 
 type HostResourceCheckInput = {
@@ -107,7 +109,7 @@ async function assertHostResourcesOwnedByHosts({
 
 export type UpdateEventTypeReturn = Awaited<ReturnType<typeof updateHandler>>;
 
-export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
+export const updateHandler = async ({ ctx, input, requireGoogleCalendarForMeet }: UpdateOptions) => {
   const {
     schedule,
     instantMeetingSchedule,
@@ -155,6 +157,11 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
     select: {
       title: true,
       locations: true,
+      destinationCalendar: {
+        select: {
+          integration: true,
+        },
+      },
       description: true,
       seatsPerTimeSlot: true,
       recurringEvent: true,
@@ -252,6 +259,27 @@ export const updateHandler = async ({ ctx, input }: UpdateOptions) => {
   }
 
   const teamId = storedTeamId;
+
+  // Only a newly added Meet location is checked, so event types that already have it stay editable.
+  // Team hosts each have their own destination calendar, so this can only be decided for personal events.
+  const isAddingMeet =
+    !!locations?.some((location) => location.type === MeetLocationType) &&
+    !eventTypeLocations
+      .safeParse(eventType.locations)
+      .data?.some((location) => location.type === MeetLocationType);
+  if (requireGoogleCalendarForMeet && !teamId && isAddingMeet) {
+    const effectiveDestinationCalendar =
+      destinationCalendar ??
+      eventType.destinationCalendar ??
+      (await ctx.prisma.destinationCalendar.findFirst({
+        where: { userId: ctx.user.id, eventTypeId: null },
+        select: { integration: true },
+      }));
+    if (effectiveDestinationCalendar?.integration !== "google_calendar") {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "event_type_requires_google_calendar_error" });
+    }
+  }
+
   const effectiveSchedulingType =
     input.schedulingType !== undefined ? input.schedulingType : eventType.schedulingType;
   const effectiveAssignAllTeamMembers =

@@ -1224,7 +1224,6 @@
   "at_least_characters_one": "Please enter at least one character",
   "at_least_characters_other": "Please enter at least {{count}} characters",
   "team_logo": "Team logo",
-  "team_logo_alt": "{{name}} logo",
   "add_location": "Add a location",
   "attendees": "Attendees",
   "add_attendees": "Add attendees",
@@ -1622,6 +1621,7 @@
   "calendar_error": "Try reconnecting your calendar with all necessary permissions",
   "set_your_phone_number": "Set a phone number for the meeting",
   "calendar_no_busy_slots": "There are no busy slots",
+  "calendar_no_longer_found": "{{name}} can no longer be found. Switch it off to stop checking it for conflicts.",
   "display_location_label": "Display on booking page",
   "display_location_info_badge": "Location will be visible before the booking is confirmed",
   "add_gif": "Add GIF",
@@ -4810,5 +4810,12 @@
   "recurring_booking_inconsistent_count": "The occurrences of this recurring booking don't match. Reload the page and pick your dates again.",
   "recurring_booking_mixed_event_types": "All occurrences of a recurring booking must be for the same event type. Reload the page and try again.",
   "recurring_booking_requires_occurrences": "This recurring booking has no occurrences. Reload the page and try again.",
+  "oauth_state_invalid": "We could not verify this connection request. Please start connecting the app again.",
+  "oauth_access_denied": "The app was not connected because access was not granted.",
+  "oauth_connection_failed": "We could not connect your account. Please try again.",
+  "zoho_unsupported_data_centre": "This Zoho data center is not supported, so your account was not connected.",
+  "cal_video_unavailable_warning": "Cal Video isn't set up here, so bookings won't get a video link. Choose another location, such as Link meeting.",
+  "event_type_requires_google_calendar_error": "To use Google Meet, set \"Add to calendar\" for this event type to a Google Calendar.",
+  "google_meet_team_destination_warning": "Google Meet links are only created for hosts whose \"Add to calendar\" is a Google Calendar.",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
 }

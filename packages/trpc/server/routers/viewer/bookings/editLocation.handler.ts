@@ -7,11 +7,12 @@ import { BookingRepository } from "@calcom/features/bookings/repositories/Bookin
 import { CredentialRepository } from "@calcom/features/credentials/repositories/CredentialRepository";
 import { CredentialAccessService } from "@calcom/features/credentials/services/CredentialAccessService";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
+import { getTranslation } from "@calcom/i18n/server";
 import { buildCalEventFromBooking } from "@calcom/lib/buildCalEventFromBooking";
 import { getVideoCallUrlFromCalEvent } from "@calcom/lib/CalEventParser";
 import logger from "@calcom/lib/logger";
+import { getPiiFreeEventResult } from "@calcom/lib/piiFreeData";
 import { safeStringify } from "@calcom/lib/safeStringify";
-import { getTranslation } from "@calcom/i18n/server";
 import { prisma } from "@calcom/prisma";
 import type { Booking, BookingReference } from "@calcom/prisma/client";
 import type { EventTypeMetadata, userMetadata } from "@calcom/prisma/zod-utils";
@@ -56,10 +57,17 @@ async function updateLocationInConnectedAppForBooking({
       errorCode: "BookingUpdateLocationFailed",
       message: "Updating location failed",
     };
-    logger.error(`Updating location failed`, safeStringify(error), safeStringify(results));
+    logger.error(
+      `Updating location failed`,
+      safeStringify(error),
+      safeStringify(results.map(getPiiFreeEventResult))
+    );
     throw new SystemError("Updating location failed");
   }
-  logger.info(`Got results from updateLocationInConnectedApp`, safeStringify(updatedResult.results));
+  logger.info(
+    `Got results from updateLocationInConnectedApp`,
+    safeStringify(results.map(getPiiFreeEventResult))
+  );
   return updatedResult;
 }
 

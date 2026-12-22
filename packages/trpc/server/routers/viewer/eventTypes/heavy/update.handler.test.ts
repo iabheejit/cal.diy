@@ -475,6 +475,82 @@ describe("update.handler host resource ownership", () => {
   });
 });
 
+describe("update.handler Google Meet destination calendar", () => {
+  const meet = { type: "integrations:google:meet" };
+
+  const save = async (
+    input: Record<string, unknown>,
+    stored: {
+      locations?: unknown[];
+      eventCalendar?: string;
+      userCalendar?: string;
+      teamId?: number;
+      fromApi?: boolean;
+    } = {}
+  ) => {
+    const base = buildCtx({
+      teamId: stored.teamId ?? null,
+      schedulingType: stored.teamId ? "ROUND_ROBIN" : null,
+    });
+    const row = await base.findUniqueOrThrow();
+    base.findUniqueOrThrow.mockResolvedValue({
+      ...row,
+      locations: stored.locations ?? [],
+      destinationCalendar: stored.eventCalendar ? { integration: stored.eventCalendar } : null,
+    });
+    Object.assign(base.ctx.prisma, {
+      destinationCalendar: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue(stored.userCalendar ? { integration: stored.userCalendar } : null),
+      },
+    });
+    const result = updateHandler({
+      ctx: base.ctx,
+      input: { id: 5, ...input },
+      requireGoogleCalendarForMeet: !stored.fromApi,
+    } as unknown as Parameters<typeof updateHandler>[0]);
+    return { result, update: base.update };
+  };
+
+  it.each([
+    ["the user's calendar is Zoho", { userCalendar: "zoho_calendar" }],
+    ["the event calendar is Zoho", { eventCalendar: "zoho_calendar", userCalendar: "google_calendar" }],
+    ["there is no destination calendar", {}],
+  ])("rejects adding Meet when %s", async (_name, stored) => {
+    const { result, update } = await save({ locations: [meet] }, stored);
+
+    await expect(result).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "event_type_requires_google_calendar_error",
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the user's calendar is Google", { userCalendar: "google_calendar" }],
+    ["the event calendar is Google", { eventCalendar: "google_calendar", userCalendar: "zoho_calendar" }],
+    ["the event type already had Meet", { locations: [meet], userCalendar: "zoho_calendar" }],
+    ["it is a team event type", { teamId: 3, userCalendar: "zoho_calendar" }],
+    ["the request comes from API v2", { fromApi: true, userCalendar: "zoho_calendar" }],
+  ])("accepts Meet when %s", async (_name, stored) => {
+    const { result, update } = await save({ locations: [meet] }, stored);
+
+    await result;
+    expect(update).toHaveBeenCalled();
+  });
+
+  it("accepts an unrelated edit to an event type with Meet", async () => {
+    const { result, update } = await save(
+      { title: "renamed" },
+      { locations: [meet], userCalendar: "zoho_calendar" }
+    );
+
+    await result;
+    expect(update).toHaveBeenCalled();
+  });
+});
+
 describe("update.handler", () => {
   describe("bookingFields null to Prisma.DbNull transformation", () => {
     function transformBookingFields(

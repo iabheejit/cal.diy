@@ -1,24 +1,28 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-
 import { WEBAPP_URL, WEBAPP_URL_FOR_OAUTH } from "@calcom/lib/constants";
 import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
 import prisma from "@calcom/prisma";
-
+import type { NextApiRequest, NextApiResponse } from "next";
 import getAppKeysFromSlug from "../../_utils/getAppKeysFromSlug";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
 import createOAuthAppCredential from "../../_utils/oauth/createOAuthAppCredential";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import { OFFICE365_VIDEO_SCOPES } from "./add";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (!req.session?.user?.id) {
+    return res.status(401).json({ message: "You must be logged in to do this" });
+  }
+
+  const state = requireOAuthState(req, res, "msteams");
+  if (!state) return;
+
   const { code } = req.query;
-  const state = decodeOAuthState(req);
 
   if (typeof code !== "string") {
-    if (state?.onErrorReturnTo || state?.returnTo) {
+    if (state.onErrorReturnTo || state.returnTo) {
       res.redirect(
         getSafeRedirectUrl(state.onErrorReturnTo) ??
-          getSafeRedirectUrl(state?.returnTo) ??
+          getSafeRedirectUrl(state.returnTo) ??
           `${WEBAPP_URL}/apps/installed`
       );
       return;
@@ -103,6 +107,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   await createOAuthAppCredential({ appId: "msteams", type: "office365_video" }, responseBody, req);
 
   return res.redirect(
-    getSafeRedirectUrl(state?.returnTo) ?? getInstalledAppPath({ variant: "conferencing", slug: "msteams" })
+    getSafeRedirectUrl(state.returnTo) ?? getInstalledAppPath({ variant: "conferencing", slug: "msteams" })
   );
 }

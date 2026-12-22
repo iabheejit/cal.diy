@@ -6,7 +6,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import getAppKeysFromSlug from "../../_utils/getAppKeysFromSlug";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
 import createOAuthAppCredential from "../../_utils/oauth/createOAuthAppCredential";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import metadata from "../_metadata";
 
 const hubspotClient = new hubspot.Client();
@@ -17,7 +17,6 @@ export interface HubspotToken extends TokenResponseIF {
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { code } = req.query;
-  const state = decodeOAuthState(req);
 
   if (code && typeof code !== "string") {
     res.status(400).json({ message: "`code` must be a string" });
@@ -27,6 +26,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!req.session?.user?.id) {
     return res.status(401).json({ message: "You must be logged in to do this" });
   }
+
+  const state = requireOAuthState(req, res, metadata.slug);
+  if (!state) return;
 
   let clientId = "";
   let clientSecret = "";
@@ -50,6 +52,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   await createOAuthAppCredential({ appId: metadata.slug, type: metadata.type }, hubspotToken, req);
 
   res.redirect(
-    getSafeRedirectUrl(state?.returnTo) ?? getInstalledAppPath({ variant: "other", slug: "hubspot" })
+    getSafeRedirectUrl(state.returnTo) ?? getInstalledAppPath({ variant: "other", slug: "hubspot" })
   );
 }

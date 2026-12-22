@@ -1,5 +1,6 @@
 "use client";
 
+import { type ActiveAppCategoryKeys, APP_CATEGORY_ENTRIES } from "@calcom/app-store/_utils/getAppCategories";
 import getAppCategoryTitle from "@calcom/app-store/_utils/getAppCategoryTitle";
 import { AppList, type HandleDisconnect } from "@calcom/features/apps/components/AppList";
 import type { UpdateUsersDefaultConferencingAppParams } from "@calcom/features/apps/components/AppSetDefaultLinkDialog";
@@ -18,9 +19,9 @@ import AppListCardWebWrapper from "@calcom/web/modules/apps/components/AppListCa
 import { SkeletonLoader } from "@calcom/web/modules/apps/components/SkeletonLoader";
 import { CalendarListContainer } from "@components/apps/CalendarListContainer";
 import InstalledAppsLayout from "@components/apps/layouts/InstalledAppsLayout";
+import { useOAuthErrorToast } from "@lib/hooks/useOAuthErrorToast";
 import { QueryCell } from "@lib/QueryCell";
 import { useReducer } from "react";
-import { APP_CATEGORY_ENTRIES, ActiveAppCategoryKeys } from "@calcom/app-store/_utils/getAppCategories";
 
 interface IntegrationsContainerProps {
   variant?: AppCategories;
@@ -187,6 +188,7 @@ type PageProps = {
 export default function InstalledApps({ category, connectedCalendars, installedCalendars }: PageProps) {
   const { t } = useLocale();
   const utils = trpc.useUtils();
+  useOAuthErrorToast();
   const categoryList: AppCategories[] = Object.values(AppCategories).filter((category) => {
     // Exclude calendar and other from categoryList, we handle those slightly differently below
     return !(category in { other: null, calendar: null });

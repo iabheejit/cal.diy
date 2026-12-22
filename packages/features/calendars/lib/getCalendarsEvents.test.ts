@@ -1,16 +1,14 @@
 import "@calcom/testing/lib/__mocks__/prisma";
 
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-
 import { symmetricDecrypt } from "@calcom/lib/crypto";
 import logger from "@calcom/lib/logger";
 import type { SelectedCalendar } from "@calcom/prisma/client";
 import type { EventBusyDate } from "@calcom/types/Calendar";
 import type { CredentialForCalendarService, CredentialPayload } from "@calcom/types/Credential";
-
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import getCalendarsEvents, {
-  getCalendarsEventsWithTimezones,
   filterSelectedCalendarsForCredential,
+  getCalendarsEventsWithTimezones,
 } from "./getCalendarsEvents";
 
 vi.mock("@calcom/lib/crypto", () => ({
@@ -79,7 +77,7 @@ function buildRegularCredential(credential: CredentialPayload): CredentialForCal
 }
 
 function buildSelectedCalendar(credential: {
-  credentialId: number;
+  credentialId: number | null;
   externalId: string;
   integration: string;
   userId: number;
@@ -184,7 +182,7 @@ describe("getCalendarsEvents", () => {
 
     it("should return unmatched calendars as empty", async () => {
       const selectedCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: null,
         externalId: "externalId",
         integration: "office365_calendar",
         userId: 200,
@@ -221,7 +219,7 @@ describe("getCalendarsEvents", () => {
       mockGoogleGetAvailability.mockResolvedValueOnce(availability);
 
       const selectedCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "google_calendar",
         userId: 200,
@@ -273,14 +271,14 @@ describe("getCalendarsEvents", () => {
       mockOfficeGetAvailability.mockResolvedValueOnce(officeAvailability);
 
       const selectedGoogleCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "google_calendar",
         userId: 200,
         id: "id",
       });
       const selectedOfficeCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "office365_calendar",
         userId: 200,
@@ -360,7 +358,7 @@ describe("getCalendarsEvents", () => {
       mockGoogleGetAvailabilityWithTitles.mockClear();
       mockOfficeGetAvailability.mockClear();
       selectedGoogleCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "google_calendar",
         userId: 200,
@@ -411,7 +409,7 @@ describe("getCalendarsEvents", () => {
     it("should use getAvailability in overlay mode for calendars that can't provide titles", async () => {
       mockOfficeGetAvailability.mockResolvedValueOnce(busyTimes);
       const selectedOfficeCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "office365_calendar",
         userId: 200,
@@ -535,7 +533,7 @@ describe("getCalendarsEventsWithTimezones", () => {
 
     it("should return unmatched calendars as empty", async () => {
       const selectedCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: null,
         externalId: "externalId",
         integration: "office365_calendar",
         userId: 200,
@@ -573,7 +571,7 @@ describe("getCalendarsEventsWithTimezones", () => {
       mockGoogleGetAvailabilityWithTimeZones.mockResolvedValueOnce(availability);
 
       const selectedCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "google_calendar",
         userId: 200,
@@ -659,7 +657,7 @@ describe("getCalendarsEventsWithTimezones", () => {
       mockGoogleGetAvailabilityWithTimeZones.mockResolvedValueOnce(availability);
 
       const selectedCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "google_calendar",
         userId: 200,
@@ -700,7 +698,7 @@ describe("getCalendarsEventsWithTimezones", () => {
       mockGoogleGetAvailabilityWithTimeZones.mockResolvedValueOnce(availability);
 
       const selectedCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "google_calendar",
         userId: 200,
@@ -736,7 +734,7 @@ describe("getCalendarsEventsWithTimezones", () => {
       mockGoogleGetAvailabilityWithTimeZones.mockResolvedValueOnce(availability);
 
       const selectedCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "google_calendar",
         userId: 200,
@@ -772,7 +770,7 @@ describe("getCalendarsEventsWithTimezones", () => {
       mockGoogleGetAvailabilityWithTimeZones.mockResolvedValueOnce(availability);
 
       const selectedCalendar: SelectedCalendar = buildSelectedCalendar({
-        credentialId: 100,
+        credentialId: 303,
         externalId: "externalId",
         integration: "google_calendar",
         userId: 200,
@@ -795,6 +793,187 @@ describe("getCalendarsEventsWithTimezones", () => {
         ],
       ]);
     });
+  });
+});
+
+describe("invalid calendar credentials", () => {
+  const invalidCredential = buildRegularCredential({
+    id: 303,
+    type: "google_calendar",
+    key: {},
+    userId: 808,
+    teamId: null,
+    user: { email: "test@example.com" },
+    appId: "exampleApp",
+    invalid: true,
+    delegationCredentialId: null,
+  });
+  const selectedFor = (credentialId: number) =>
+    buildSelectedCalendar({
+      credentialId,
+      externalId: "externalId",
+      integration: "google_calendar",
+      userId: 808,
+      id: "id",
+    });
+  const fetchers = {
+    getCalendarsEvents: (selected: SelectedCalendar[]) =>
+      getCalendarsEvents([invalidCredential], "2010-12-01", "2010-12-02", selected, "slots"),
+    getCalendarsEventsWithTimezones: (selected: SelectedCalendar[]) =>
+      getCalendarsEventsWithTimezones([invalidCredential], "2010-12-01", "2010-12-02", selected),
+  };
+
+  it.each(Object.entries(fetchers))("%s rejects when its calendar is still selected", async (_name, run) => {
+    await expect(run([selectedFor(303)])).rejects.toThrow("must be reconnected");
+  });
+
+  it.each(
+    Object.entries(fetchers)
+  )("%s rejects a calendar without a credential id when no connection of its type works", async (_name, run) => {
+    const unlinked = { ...selectedFor(303), credentialId: null };
+
+    await expect(run([unlinked])).rejects.toThrow("must be reconnected");
+  });
+
+  it.each(Object.entries(fetchers))("%s skips it when no calendar is selected", async (_name, run) => {
+    await expect(run([])).resolves.toEqual([]);
+  });
+
+  it.each(
+    Object.entries(fetchers)
+  )("%s rejects a calendar whose connection was not loaded", async (_name, run) => {
+    await expect(run([selectedFor(999)])).rejects.toThrow("no connection that can read it");
+  });
+});
+
+describe("calendars without a credential id", () => {
+  const google = (id: number, invalid = false) =>
+    buildRegularCredential({
+      id,
+      type: "google_calendar",
+      key: {},
+      userId: 808,
+      teamId: null,
+      user: { email: "test@example.com" },
+      appId: "exampleApp",
+      invalid,
+      delegationCredentialId: null,
+    });
+  const unowned = {
+    ...buildSelectedCalendar({
+      credentialId: 1,
+      externalId: "gone@example.com",
+      integration: "google_calendar",
+      userId: 808,
+      id: "id",
+    }),
+    credentialId: null,
+  };
+
+  // Like Google: a calendar an account cannot see is an error only when the row names that account
+  const accountsSeeing = (visible: Record<number, string[]>) => {
+    const read = async ({ selectedCalendars }: { selectedCalendars: SelectedCalendar[] }) => {
+      const unseen = selectedCalendars.some(
+        (sc) => sc.credentialId && !visible[sc.credentialId]?.includes(sc.externalId)
+      );
+      if (unseen) throw new Error("notFound");
+      return [];
+    };
+    mockGoogleGetAvailability.mockImplementation(read);
+    mockGoogleGetAvailabilityWithTimeZones.mockImplementation(read);
+    mockGoogleGetAvailabilityWithTitles.mockImplementation(read);
+  };
+
+  const fetchers = {
+    availability: (credentials: CredentialForCalendarService[]) =>
+      getCalendarsEvents(credentials, "2010-12-01", "2010-12-02", [unowned], "slots"),
+    titles: (credentials: CredentialForCalendarService[]) =>
+      getCalendarsEvents(credentials, "2010-12-01", "2010-12-02", [unowned], "overlay"),
+    timeZones: (credentials: CredentialForCalendarService[]) =>
+      getCalendarsEventsWithTimezones(credentials, "2010-12-01", "2010-12-02", [unowned]),
+  };
+
+  afterEach(() => {
+    for (const mock of [
+      mockGoogleGetAvailability,
+      mockGoogleGetAvailabilityWithTimeZones,
+      mockGoogleGetAvailabilityWithTitles,
+    ]) {
+      mock.mockReset().mockResolvedValue([]);
+    }
+  });
+
+  describe.each(Object.entries(fetchers))("%s", (_name, run) => {
+    it("rejects when the only account cannot see it", async () => {
+      accountsSeeing({ 1: [] });
+      await expect(run([google(1)])).rejects.toThrow();
+    });
+
+    it("rejects when none of several accounts can see it", async () => {
+      accountsSeeing({ 1: [], 2: [] });
+      await expect(run([google(1), google(2)])).rejects.toThrow("could not be read");
+    });
+
+    it("resolves when one of several accounts can see it", async () => {
+      accountsSeeing({ 1: [], 2: ["gone@example.com"] });
+      await expect(run([google(1), google(2)])).resolves.toBeDefined();
+    });
+
+    it("rejects while any connection of its type is invalid", async () => {
+      accountsSeeing({ 2: ["gone@example.com"] });
+      await expect(run([google(1, true), google(2)])).rejects.toThrow("must be reconnected");
+    });
+  });
+});
+
+describe("selected calendars that nothing reads", () => {
+  const credentialOf = (id: number, type: string) =>
+    buildRegularCredential({
+      id,
+      type,
+      key: {},
+      userId: 808,
+      teamId: null,
+      user: { email: "test@example.com" },
+      appId: "exampleApp",
+      invalid: false,
+      delegationCredentialId: null,
+    });
+  const rowOf = (credentialId: number | null, integration: string) =>
+    buildSelectedCalendar({ credentialId, externalId: "externalId", integration, userId: 808, id: "id" });
+  const read = (credentials: CredentialForCalendarService[], rows: SelectedCalendar[]) =>
+    getCalendarsEvents(credentials, "2010-12-01", "2010-12-02", rows, "slots");
+
+  it.each([
+    [
+      "owned by a connection that was not loaded",
+      rowOf(999, "google_calendar"),
+      credentialOf(303, "google_calendar"),
+    ],
+    [
+      "owned by a connection without a calendar service",
+      rowOf(303, "unknown_calendar"),
+      credentialOf(303, "unknown_calendar"),
+    ],
+    [
+      "unowned, with only a connection without a calendar service",
+      rowOf(null, "unknown_calendar"),
+      credentialOf(303, "unknown_calendar"),
+    ],
+  ])("rejects a calendar %s", async (_name, row, credential) => {
+    await expect(read([credential], [row])).rejects.toThrow("no connection that can read it");
+  });
+
+  it("stays bookable for an unowned calendar of a type the user has no connection for", async () => {
+    await expect(
+      read([credentialOf(303, "google_calendar")], [rowOf(null, "office365_calendar")])
+    ).resolves.toEqual([[]]);
+  });
+
+  it("lets a delegated connection read a calendar of the connection it replaced", async () => {
+    const delegated = { ...credentialOf(-1, "google_calendar"), delegatedToId: "delegation" };
+
+    await expect(read([delegated], [rowOf(303, "google_calendar")])).resolves.toBeDefined();
   });
 });
 
@@ -838,7 +1017,7 @@ describe("CalDAV credential leak prevention", () => {
       googleChannelResourceUri: null,
       googleChannelExpiration: null,
       delegationCredentialId: null,
-        error: null,
+      error: null,
       lastErrorAt: null,
       watchAttempts: 0,
       unwatchAttempts: 0,
@@ -946,6 +1125,50 @@ describe("CalDAV credential leak prevention", () => {
       const secureFiltering = filterSelectedCalendarsForCredential(selectedCalendars, serverACredential);
       expect(secureFiltering).toHaveLength(1); // Only calendars from matching server
       expect(secureFiltering[0].externalId).toContain("server-a.example.com");
+    });
+
+    describe("rows that name their connection", () => {
+      const onServer = (host: string) =>
+        JSON.stringify({ username: "u", password: "p", url: `https://${host}/dav/` });
+      const account = (id: number) => buildCalDAVCredential({ id, key: `key_${id}` });
+      const row = (credentialId?: number, host = "dav.example.com") =>
+        buildCalDAVSelectedCalendar({ id: "cal", externalId: `https://${host}/dav/cal/`, credentialId });
+      const read = (rows: SelectedCalendar[]) =>
+        getCalendarsEvents([account(1), account(2)], "2030-01-01", "2030-01-02", rows, "slots");
+
+      it("does not send a calendar to another account on the same server", () => {
+        mockedSymmetricDecrypt.mockReturnValue(onServer("dav.example.com"));
+
+        const sent = filterSelectedCalendarsForCredential([row(1), row(2)], account(1));
+
+        expect(sent.map((calendar) => calendar.credentialId)).toEqual([1]);
+      });
+
+      it("reads a calendar whose address is on another host than its account's", () => {
+        mockedSymmetricDecrypt.mockReturnValue(onServer("dav.example.com"));
+
+        expect(filterSelectedCalendarsForCredential([row(1, "p01.example.com")], account(1))).toHaveLength(1);
+      });
+
+      it("matches a calendar without an owner by its host only", () => {
+        mockedSymmetricDecrypt.mockReturnValue(onServer("dav.example.com"));
+
+        const sent = filterSelectedCalendarsForCredential(
+          [row(), row(undefined, "evil.example")],
+          account(1)
+        );
+
+        expect(sent.map((calendar) => calendar.externalId)).toEqual(["https://dav.example.com/dav/cal/"]);
+      });
+
+      it("rejects when no loaded account matches a selected calendar", async () => {
+        mockedSymmetricDecrypt.mockReturnValue(onServer("dav.example.com"));
+
+        await expect(read([row(undefined, "other.example")])).rejects.toThrow(
+          "no connection that can read it"
+        );
+        await expect(read([row(3)])).rejects.toThrow("no connection that can read it");
+      });
     });
 
     it("handles non-CalDAV calendars normally", () => {

@@ -6,9 +6,10 @@ import {
   getConnectedCalendars,
 } from "@calcom/features/calendars/lib/CalendarManager";
 import { DestinationCalendarRepository } from "@calcom/features/calendars/repositories/DestinationCalendarRepository";
+import { SelectedCalendarRepository } from "@calcom/features/selectedCalendar/repositories/SelectedCalendarRepository";
 import { isDelegationCredential } from "@calcom/lib/delegationCredential";
 import logger from "@calcom/lib/logger";
-import { SelectedCalendarRepository } from "@calcom/features/selectedCalendar/repositories/SelectedCalendarRepository";
+import { buildCredentialPayloadForPrisma } from "@calcom/lib/server/buildCredentialPayloadForCalendar";
 import type { PrismaClient } from "@calcom/prisma";
 import prisma from "@calcom/prisma";
 import type { DestinationCalendar, SelectedCalendar, User } from "@calcom/prisma/client";
@@ -80,10 +81,46 @@ async function handleNoConnectedCalendars(user: UserWithCalendars) {
   };
 }
 
-type ToggledCalendarDetails = {
+type CalendarOwner = {
+  credentialId: number | null | undefined;
+  delegationCredentialId: string | null | undefined;
+};
+
+type ToggledCalendarDetails = CalendarOwner & {
   externalId: string;
   integration: string;
 };
+
+type PrimaryCalendar = NonNullable<ConnectedCalendarsFromGetConnectedCalendars[number]["primary"]>;
+
+/**
+ * The connection whose primary calendar becomes the default destination.
+ * A connection that could not be listed, or that has no calendars, has no primary.
+ */
+function findDefaultDestination(connectedCalendars: ConnectedCalendarsFromGetConnectedCalendars) {
+  const candidates = connectedCalendars.flatMap((connection) =>
+    connection.primary?.externalId ? [{ connection, primary: connection.primary }] : []
+  );
+  // Events are written to it, so one that accepts them comes first
+  return candidates.find(({ primary }) => !primary.readOnly) ?? candidates[0];
+}
+
+function markSelectedForOnboarding(
+  connection: ConnectedCalendarsFromGetConnectedCalendars[number],
+  primary: PrimaryCalendar
+): ToggledCalendarDetails | null {
+  const calendar = connection.calendars?.find(
+    (item) => item.externalId === primary.externalId && item.integration === primary.integration
+  );
+  if (!calendar) return null;
+  calendar.isSelected = true;
+  return {
+    externalId: primary.externalId,
+    integration: primary.integration,
+    credentialId: primary.credentialId,
+    delegationCredentialId: primary.delegationCredentialId,
+  };
+}
 
 async function handleNoDestinationCalendar({
   user,
@@ -94,40 +131,22 @@ async function handleNoDestinationCalendar({
   connectedCalendars: ConnectedCalendarsFromGetConnectedCalendars;
   onboarding: boolean;
 }) {
-  if (!connectedCalendars.length) {
-    throw new Error("No connected calendars");
+  const replacement = findDefaultDestination(connectedCalendars);
+  if (!replacement) {
+    log.debug(`No connection has a calendar to use as the destination calendar for user ${user.id}`);
+    return { user, connectedCalendars, calendarToEnsureIsEnabledForConflictCheck: null };
   }
-
-  // This is the calendar that we will ensure is enabled for conflict check
-  let calendarToEnsureIsEnabledForConflictCheck: ToggledCalendarDetails | null = null;
 
   log.debug(
     `There are connected calendars, but no destination calendar, so create a default destination calendar in DB for user ${user.id}`
   );
-  /*
-    So create a default destination calendar with the first primary connected calendar
-    */
-  const {
-    integration = "",
-    externalId = "",
-    credentialId,
-    delegationCredentialId,
-    email: primaryEmail,
-  } = connectedCalendars[0].primary ?? {};
+  const { connection, primary } = replacement;
+  const { integration, externalId, credentialId, delegationCredentialId, email: primaryEmail } = primary;
 
-  // Select the first calendar matching the primary by default since that will also be the destination calendar
-  if (onboarding && externalId) {
-    const calendarIndex = (connectedCalendars[0].calendars || []).findIndex(
-      (item) => item.externalId === externalId && item.integration === integration
-    );
-    if (calendarIndex >= 0 && connectedCalendars[0].calendars) {
-      connectedCalendars[0].calendars[calendarIndex].isSelected = true;
-      calendarToEnsureIsEnabledForConflictCheck = {
-        externalId,
-        integration,
-      };
-    }
-  }
+  // The destination calendar is also checked for conflicts by default
+  const calendarToEnsureIsEnabledForConflictCheck = onboarding
+    ? markSelectedForOnboarding(connection, primary)
+    : null;
 
   user.destinationCalendar = await DestinationCalendarRepository.createIfNotExistsForUser({
     userId: user.id,
@@ -150,33 +169,57 @@ async function handleNoDestinationCalendar({
   };
 }
 
+/**
+ * Whether the destination calendar is known to be gone, rather than missing because its connection
+ * could not be read. A reconnect can only repair a row that still names its calendar.
+ */
+function isDestinationGone(
+  destination: DestinationCalendar,
+  connectedCalendars: ConnectedCalendarsFromGetConnectedCalendars
+) {
+  if (!destination.externalId) return true;
+
+  const owners = connectedCalendars.filter((connection) => {
+    if (destination.credentialId) return connection.credentialId === destination.credentialId;
+    if (destination.delegationCredentialId) {
+      return connection.delegationCredentialId === destination.delegationCredentialId;
+    }
+    return connection.integration.type === destination.integration;
+  });
+  const hasKnownOwner = !!destination.credentialId || !!destination.delegationCredentialId;
+  if (!owners.length) return !hasKnownOwner;
+
+  return owners.every((connection) => !connection.error && !!connection.calendars);
+}
+
 async function handleDestinationCalendarNotInConnectedCalendars({
   user,
+  destination,
   connectedCalendars,
   onboarding,
 }: {
   user: UserWithCalendars;
+  destination: DestinationCalendar;
   connectedCalendars: ConnectedCalendarsFromGetConnectedCalendars;
   onboarding: boolean;
 }) {
-  let calendarToEnsureIsEnabledForConflictCheck: ToggledCalendarDetails | null = null;
+  const replacement = isDestinationGone(destination, connectedCalendars)
+    ? findDefaultDestination(connectedCalendars)
+    : undefined;
+  if (!replacement) {
+    log.debug(`Keeping the destination calendar of user ${user.id}, though no connection lists it`);
+    return { user, connectedCalendars, calendarToEnsureIsEnabledForConflictCheck: null };
+  }
+
   log.debug(
     `Destination calendar isn't in connectedCalendars, update it to the first primary connected calendar for user ${user.id}`
   );
-  const { integration = "", externalId = "", email: primaryEmail } = connectedCalendars[0].primary ?? {};
-  // Select the first calendar matching the primary by default since that will also be the destination calendar
-  if (onboarding && externalId) {
-    const calendarIndex = (connectedCalendars[0].calendars || []).findIndex(
-      (item) => item.externalId === externalId && item.integration === integration
-    );
-    if (calendarIndex >= 0 && connectedCalendars[0].calendars) {
-      connectedCalendars[0].calendars[calendarIndex].isSelected = true;
-      calendarToEnsureIsEnabledForConflictCheck = {
-        externalId,
-        integration,
-      };
-    }
-  }
+  const { connection, primary } = replacement;
+  const { integration, externalId, credentialId, delegationCredentialId, email: primaryEmail } = primary;
+
+  const calendarToEnsureIsEnabledForConflictCheck = onboarding
+    ? markSelectedForOnboarding(connection, primary)
+    : null;
 
   user.destinationCalendar = await prisma.destinationCalendar.update({
     where: { userId: user.id },
@@ -184,6 +227,8 @@ async function handleDestinationCalendarNotInConnectedCalendars({
       integration,
       externalId,
       primaryEmail,
+      // Bookings are written with this credential, so it has to change together with the calendar
+      ...buildCredentialPayloadForPrisma({ credentialId, delegationCredentialId }),
     },
   });
 
@@ -216,23 +261,18 @@ async function ensureSelectedCalendarIsInDb({
   eventTypeId,
 }: {
   user: UserWithCalendars;
-  selectedCalendar: {
-    integration: string;
-    externalId: string;
-  };
+  selectedCalendar: ToggledCalendarDetails;
   eventTypeId: number | null;
 }) {
-  console.log(
-    `Upsert the selectedCalendar record to the DB for user ${user.id} with details ${JSON.stringify(
-      selectedCalendar
-    )}`
-  );
+  log.debug(`Ensure a ${selectedCalendar.integration} selected calendar is in the DB for user ${user.id}`);
 
   await SelectedCalendarRepository.createIfNotExists({
     userId: user.id,
     integration: selectedCalendar.integration,
     externalId: selectedCalendar.externalId,
     eventTypeId,
+    // Without its owner, the calendar would later have to be read through whichever connection can see it
+    ...buildCredentialPayloadForPrisma(selectedCalendar),
   });
 }
 
@@ -306,7 +346,16 @@ export async function getConnectedDestinationCalendarsAndEnsureDefaultsInDb({
     },
   });
 
-  const selectedCalendars = getSelectedCalendars({ user, eventTypeId: eventTypeId ?? null });
+  // Not every caller's user rows carry credentialId, so ownership is read from the credentials
+  const ownerIdBySelectedCalendarId = new Map(
+    userCredentials.flatMap((credential) =>
+      (credential.selectedCalendars ?? []).map(({ id }) => [id, credential.id] as const)
+    )
+  );
+  const selectedCalendars = getSelectedCalendars({ user, eventTypeId: eventTypeId ?? null }).map((sc) => ({
+    ...sc,
+    credentialId: ownerIdBySelectedCalendarId.get(sc.id) ?? null,
+  }));
   let connectedCalendars: Awaited<ReturnType<typeof getConnectedCalendars>>["connectedCalendars"] = [];
   let destinationCalendar: IntegrationCalendar | undefined;
 
@@ -349,6 +398,7 @@ export async function getConnectedDestinationCalendarsAndEnsureDefaultsInDb({
         ({ user, calendarToEnsureIsEnabledForConflictCheck, connectedCalendars } =
           await handleDestinationCalendarNotInConnectedCalendars({
             user,
+            destination: user.destinationCalendar,
             connectedCalendars,
             onboarding,
           }));
@@ -369,6 +419,8 @@ export async function getConnectedDestinationCalendarsAndEnsureDefaultsInDb({
             calendarToEnsureIsEnabledForConflictCheck = {
               externalId: destinationCal.externalId,
               integration: destinationCal.integration || "",
+              credentialId: cal.credentialId,
+              delegationCredentialId: cal.delegationCredentialId,
             };
             return false;
           }

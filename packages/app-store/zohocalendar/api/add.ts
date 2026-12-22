@@ -1,10 +1,8 @@
-import type { NextApiRequest, NextApiResponse } from "next";
 import { stringify } from "node:querystring";
-
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { defaultHandler } from "@calcom/lib/server/defaultHandler";
 import { defaultResponder } from "@calcom/lib/server/defaultResponder";
-
+import type { NextApiRequest, NextApiResponse } from "next";
 import getAppKeysFromSlug from "../../_utils/getAppKeysFromSlug";
 import { encodeOAuthState } from "../../_utils/oauth/encodeOAuthState";
 import config from "../config.json";
@@ -27,7 +25,7 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
       "ZohoCalendar.event.ALL",
       "ZohoCalendar.freebusy.READ",
       "AaaServer.profile.READ",
-    ],
+    ].join(","),
     access_type: "offline",
     state,
     prompt: "consent",

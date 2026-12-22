@@ -1,6 +1,3 @@
-import short from "short-uuid";
-import { v5 as uuidv5 } from "uuid";
-
 import { DailyLocationType } from "@calcom/app-store/constants";
 import { getDailyAppKeys } from "@calcom/app-store/dailyvideo/lib/getDailyAppKeys";
 import { getVideoAdapters } from "@calcom/app-store/getVideoAdapters";
@@ -11,11 +8,13 @@ import logger from "@calcom/lib/logger";
 import { getPiiFreeCalendarEvent, getPiiFreeCredential } from "@calcom/lib/piiFreeData";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import { prisma } from "@calcom/prisma";
-import type { GetRecordingsResponseSchema, GetAccessLinkResponseSchema } from "@calcom/prisma/zod-utils";
+import type { GetAccessLinkResponseSchema, GetRecordingsResponseSchema } from "@calcom/prisma/zod-utils";
 import type { CalendarEvent, EventBusyDate } from "@calcom/types/Calendar";
-import type { CredentialPayload, CredentialForCalendarService } from "@calcom/types/Credential";
+import type { CredentialForCalendarService, CredentialPayload } from "@calcom/types/Credential";
 import type { EventResult, PartialReference } from "@calcom/types/EventManager";
 import type { VideoCallData } from "@calcom/types/VideoApiAdapter";
+import short from "short-uuid";
+import { v5 as uuidv5 } from "uuid";
 
 const log = logger.getSubLogger({ prefix: ["[features/conferencing/lib] videoClient"] });
 
@@ -82,7 +81,11 @@ const createMeeting = async (
     createdMeeting = await firstVideoAdapter?.createMeeting(calEvent);
 
     returnObject = { ...returnObject, createdEvent: createdMeeting, success: true };
-    log.debug("created Meeting", safeStringify(returnObject));
+    // The result holds the whole event and the meeting password, so only identifiers are logged
+    log.debug(
+      "created Meeting",
+      safeStringify({ success: true, type: credential.type, uid, credentialId: credential.id })
+    );
   } catch (err) {
     await sendBrokenIntegrationEmail(calEvent, "video");
     log.error(
@@ -94,6 +97,9 @@ const createMeeting = async (
     const defaultMeeting = await createMeetingWithCalVideo(calEvent);
     if (defaultMeeting) {
       calEvent.location = DailyLocationType;
+    } else if (calEvent.location === DailyLocationType) {
+      // The organizer was just warned. Guests must not be told to expect a Cal Video call that doesn't exist
+      calEvent.location = "";
     }
 
     returnObject = { ...returnObject, originalEvent: calEvent, createdEvent: defaultMeeting };
@@ -114,7 +120,11 @@ const updateMeeting = async (
   const updatedMeeting = canCallUpdateMeeting
     ? await firstVideoAdapter?.updateMeeting(bookingRef, calEvent).catch(async (e) => {
         await sendBrokenIntegrationEmail(calEvent, "video");
-        log.error("updateMeeting failed", e, calEvent);
+        log.error(
+          "updateMeeting failed",
+          safeStringify(e),
+          safeStringify({ calEvent: getPiiFreeCalendarEvent(calEvent) })
+        );
         success = false;
         return undefined;
       })
@@ -123,7 +133,13 @@ const updateMeeting = async (
   if (!updatedMeeting) {
     log.error(
       "updateMeeting failed",
-      safeStringify({ bookingRef, canCallUpdateMeeting, calEvent, credential })
+      safeStringify({
+        // A booking reference holds the meeting password and URL
+        bookingRef: bookingRef && { type: bookingRef.type, uid: bookingRef.uid },
+        canCallUpdateMeeting,
+        calEvent: getPiiFreeCalendarEvent(calEvent),
+        credential: getPiiFreeCredential(credential),
+      })
     );
     return {
       appName: credential.appName || credential.appId || "",

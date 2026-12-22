@@ -11,7 +11,7 @@ import { ORGANIZER_EMAIL_EXEMPT_DOMAINS } from "@calcom/lib/constants";
 import { buildNonDelegationCredentials } from "@calcom/lib/delegationCredential";
 import { formatCalEvent } from "@calcom/lib/formatCalendarEvent";
 import logger from "@calcom/lib/logger";
-import { getPiiFreeCalendarEvent, getPiiFreeCredential } from "@calcom/lib/piiFreeData";
+import { getLoggableError, getPiiFreeCalendarEvent, getPiiFreeCredential } from "@calcom/lib/piiFreeData";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import type {
   CalendarEvent,
@@ -101,6 +101,61 @@ export const getCalendarCredentialsWithoutDelegation = (credentials: CredentialP
   return getCalendarCredentials(buildNonDelegationCredentials(credentials));
 };
 
+type SelectedCalendarRef = { externalId: string; integration?: string; credentialId?: number | null };
+
+type ConnectionResult = {
+  integration: CleanIntegration;
+  calendars?: ConnectedCalendar[];
+  // Selected calendars the provider no longer lists. Kept apart so they are never offered for bookings.
+  missingCalendars?: ConnectedCalendar[];
+  credentialId: number;
+  delegationCredentialId?: string | null;
+  error?: {
+    message: string;
+  };
+  primary?: ConnectedCalendar;
+};
+
+/**
+ * Without these entries a calendar deleted or unshared at the provider could not be unticked, while the
+ * conflict check keeps failing on it.
+ */
+const addMissingSelectedCalendars = (
+  connections: ConnectionResult[],
+  listedIds: (Set<string> | undefined)[],
+  selectedCalendars: SelectedCalendarRef[]
+) => {
+  for (const { externalId, integration, credentialId } of selectedCalendars) {
+    if (!integration) continue;
+    const sameType = connections.flatMap((connection, index) =>
+      connection.integration.type === integration ? [{ connection, listed: listedIds[index] }] : []
+    );
+    const candidates = credentialId
+      ? sameType.filter(({ connection }) => connection.credentialId === credentialId)
+      : sameType;
+    // A connection that could not be listed may still have the calendar
+    if (!candidates.length || candidates.some(({ listed }) => !listed || listed.has(externalId))) continue;
+
+    const { connection } =
+      candidates.find((candidate) => candidate.connection.delegationCredentialId) ?? candidates[0];
+    if (connection.missingCalendars?.some((calendar) => calendar.externalId === externalId)) continue;
+
+    connection.missingCalendars = [
+      ...(connection.missingCalendars ?? []),
+      {
+        externalId,
+        integration,
+        name: externalId,
+        readOnly: true,
+        primary: null,
+        isSelected: true,
+        credentialId: connection.credentialId,
+        delegationCredentialId: connection.delegationCredentialId ?? null,
+      },
+    ];
+  }
+};
+
 export type ConnectedCalendar = Omit<IntegrationCalendar, "primary"> & {
   primary: boolean | null;
   isSelected: boolean;
@@ -111,23 +166,15 @@ export type ConnectedCalendar = Omit<IntegrationCalendar, "primary"> & {
 
 export const getConnectedCalendars = async (
   calendarCredentials: ReturnType<typeof getCalendarCredentials>,
-  selectedCalendars: { externalId: string }[],
+  selectedCalendars: SelectedCalendarRef[],
   destinationCalendarExternalId?: string
 ): Promise<{
-  connectedCalendars: {
-    integration: CleanIntegration;
-    calendars?: ConnectedCalendar[];
-    credentialId: number;
-    delegationCredentialId?: string | null;
-    error?: {
-      message: string;
-    };
-    primary?: ConnectedCalendar;
-  }[];
+  connectedCalendars: ConnectionResult[];
   destinationCalendar: IntegrationCalendar | undefined;
 }> => {
+  const listedIds: (Set<string> | undefined)[] = [];
   const connectedCalendars = await Promise.all(
-    calendarCredentials.map(async (item) => {
+    calendarCredentials.map(async (item, index): Promise<ConnectionResult> => {
       try {
         const { integration, credential } = item;
         const safeToSendIntegration = cleanIntegrationKeys(integration);
@@ -154,6 +201,7 @@ export const getConnectedCalendars = async (
           };
         }
         const cals = await calendarInstance.listCalendars();
+        listedIds[index] = new Set(cals.map((cal) => cal.externalId));
         const calendars: ConnectedCalendar[] = sortBy(
           cals.map((cal: IntegrationCalendar) => {
             return {
@@ -199,7 +247,10 @@ export const getConnectedCalendars = async (
           errorMessage = error.message;
         }
 
-        log.error("getConnectedCalendars failed", error, safeStringify({ credentialId: item.credential.id }));
+        log.error(
+          "getConnectedCalendars failed",
+          safeStringify({ credentialId: item.credential.id, ...getLoggableError(error) })
+        );
 
         return {
           integration: cleanIntegrationKeys(item.integration),
@@ -212,6 +263,8 @@ export const getConnectedCalendars = async (
       }
     })
   );
+
+  addMissingSelectedCalendars(connectedCalendars, listedIds, selectedCalendars);
 
   let destinationCalendar: IntegrationCalendar | undefined;
   if (destinationCalendarExternalId) {
@@ -350,7 +403,7 @@ export const getBusyCalendarTimes = async (
   } catch (e) {
     log.warn(`Error getting calendar availability`, {
       selectedCalendarIds: selectedCalendars.map((calendar) => calendar.externalId),
-      error: safeStringify(e),
+      error: safeStringify(getLoggableError(e)),
     });
     return { success: false, data: [{ start: startDate, end: endDate, source: "error-placeholder" }] };
   }
@@ -406,7 +459,7 @@ export const createEvent = async (
           }
           log.error(
             "createEvent failed",
-            safeStringify(error),
+            safeStringify(getLoggableError(error)),
             safeStringify({ calEvent: getPiiFreeCalendarEvent(calEvent) })
           );
           // @TODO: This code will be off till we can investigate an error with it
@@ -421,7 +474,6 @@ export const createEvent = async (
       safeStringify({
         success,
         uid,
-        creationResult,
         originalEvent: getPiiFreeCalendarEvent(calEvent),
         calError,
       })
@@ -431,7 +483,8 @@ export const createEvent = async (
     "Created calendar event",
     safeStringify({
       calEvent: getPiiFreeCalendarEvent(calEvent),
-      creationResult,
+      // The provider's answer echoes the attendees
+      createdEventUid: creationResult?.uid,
     })
   );
   return {
@@ -496,7 +549,7 @@ export const updateEvent = async (
             // await sendBrokenIntegrationEmail(calEvent, "calendar");
             log.error(
               "updateEvent failed",
-              safeStringify({ e, calEvent: getPiiFreeCalendarEvent(calEvent) })
+              safeStringify({ ...getLoggableError(e), calEvent: getPiiFreeCalendarEvent(calEvent) })
             );
             if (e?.calError) {
               calError = e.calError;
@@ -572,7 +625,7 @@ export const deleteEvent = async ({
       "Could not do deleteEvent - No calendar adapter found",
       safeStringify({
         credential: getPiiFreeCredential(credential),
-        event,
+        event: getPiiFreeCalendarEvent(event),
       })
     );
   }

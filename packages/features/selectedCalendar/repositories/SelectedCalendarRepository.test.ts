@@ -7,6 +7,7 @@ import prisma from "@calcom/prisma";
 import type { Prisma, SelectedCalendar } from "@calcom/prisma/client";
 import { MembershipRole } from "@calcom/prisma/enums";
 import { beforeEach, describe, expect, it, test, vi } from "vitest";
+
 vi.mock("@calcom/app-store/delegationCredential", () => ({
   enrichHostsWithDelegationCredentials: vi.fn(),
   getUsersCredentialsIncludeServiceAccountKey: vi.fn(),
@@ -564,6 +565,38 @@ describe("SelectedCalendarRepository", () => {
               credentialId: 999,
             },
           })
+        ).rejects.toThrow("SelectedCalendar not found");
+      });
+    });
+
+    describe("deleteMany", () => {
+      const calendar = { userId: 1, integration: "google_calendar", externalId: "test@gmail.com" };
+
+      it("should delete every duplicate of a calendar, and nothing else", async () => {
+        // The unique index lets these in, because its eventTypeId is NULL
+        await prismock.selectedCalendar.createMany({
+          data: [
+            { ...calendar, eventTypeId: null, credentialId: 1 },
+            { ...calendar, eventTypeId: null, credentialId: 2 },
+            { ...calendar, eventTypeId: 5, credentialId: 1 },
+            { ...calendar, externalId: "other@gmail.com", eventTypeId: null, credentialId: 1 },
+          ],
+        });
+
+        await expect(
+          SelectedCalendarRepository.deleteMany({ where: { ...calendar, eventTypeId: null } })
+        ).resolves.toBe(2);
+
+        const left = await prismock.selectedCalendar.findMany();
+        expect(left.map(({ externalId, eventTypeId }) => [externalId, eventTypeId])).toEqual([
+          ["test@gmail.com", 5],
+          ["other@gmail.com", null],
+        ]);
+      });
+
+      it("should throw when there is nothing to delete", async () => {
+        await expect(
+          SelectedCalendarRepository.deleteMany({ where: { ...calendar, eventTypeId: null } })
         ).rejects.toThrow("SelectedCalendar not found");
       });
     });

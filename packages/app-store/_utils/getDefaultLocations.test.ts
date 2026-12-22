@@ -1,9 +1,6 @@
 import prismaMock from "@calcom/testing/lib/__mocks__/prisma";
-
 import { getGoogleMeetCredential, TestData } from "@calcom/testing/lib/bookingScenario/bookingScenario";
-
 import { describe, expect, it } from "vitest";
-
 import { DailyLocationType, MeetLocationType } from "../locations";
 import { getDefaultLocations } from "./getDefaultLocations";
 
@@ -26,7 +23,7 @@ type User = {
         refresh_token?: string;
         scope: string;
       };
-    }
+    },
   ];
 };
 describe("getDefaultLocation ", async () => {
@@ -57,10 +54,10 @@ describe("getDefaultLocation ", async () => {
       metadata: {},
     };
     await mockUser(user);
-    await addAppsToDb([TestData.apps["daily-video"]]);
     await prismaMock.app.create({
       data: {
         ...TestData.apps["daily-video"],
+        keys: { api_key: "MOCK_DAILY_API_KEY" },
         enabled: true,
       },
     });
@@ -70,6 +67,14 @@ describe("getDefaultLocation ", async () => {
         type: DailyLocationType,
       })
     );
+  });
+  it("should return no location when cal video has keys but is switched off", async () => {
+    const user: User = { id: 101, email: "test@example.com", metadata: {} };
+    await mockUser(user);
+    await prismaMock.app.create({
+      data: { ...TestData.apps["daily-video"], keys: { api_key: "MOCK_DAILY_API_KEY" }, enabled: false },
+    });
+    expect(await getDefaultLocations(user)).toEqual([]);
   });
 });
 

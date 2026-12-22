@@ -1,6 +1,7 @@
-import type { Credential, SelectedCalendar, DestinationCalendar } from "@calcom/prisma/client";
-import type { EventType } from "@calcom/prisma/client";
+import process from "node:process";
+import type { Credential, DestinationCalendar, EventType, SelectedCalendar } from "@calcom/prisma/client";
 import type { CalendarEvent } from "@calcom/types/Calendar";
+import type { EventResult, PartialReference } from "@calcom/types/EventManager";
 
 function getBooleanStatus(val: unknown) {
   if (process.env.NODE_ENV === "production") {
@@ -58,14 +59,18 @@ export function getPiiFreeBooking(booking: {
 }
 
 export function getPiiFreeCredential(credential: Partial<Credential> & { delegatedTo?: unknown }) {
-  /**
-   * Let's just get a boolean value for PII sensitive fields so that we atleast know if it's present or not
-   */
-  const booleanKeyStatus = getBooleanStatus(credential?.key);
-
+  // Unlike other fields, tokens are masked in every environment
+  // An allow-list, because credentials are often loaded with the owner's email and other details
   return {
-    ...credential,
-    key: booleanKeyStatus,
+    id: credential.id,
+    type: credential.type,
+    appId: credential.appId,
+    userId: credential.userId,
+    teamId: credential.teamId,
+    invalid: credential.invalid,
+    delegationCredentialId: credential.delegationCredentialId,
+    key: `PiiFree:${!!credential?.key}`,
+    encryptedKey: `PiiFree:${!!credential?.encryptedKey}`,
     delegatedTo: !!credential.delegatedTo,
   };
 }
@@ -126,4 +131,30 @@ export function getPiiFreeUser(user: {
       ? getPiiFreeDestinationCalendar(user.destinationCalendar)
       : user.destinationCalendar,
   };
+}
+
+/** Provider errors carry their request and response, which hold tokens and attendee addresses */
+export function getLoggableError(error: unknown) {
+  if (typeof error !== "object" || error === null) return { message: String(error) };
+  return {
+    code: "code" in error ? error.code : undefined,
+    message: "message" in error ? error.message : undefined,
+  };
+}
+
+/** The events in a result carry attendees, notes, and meeting links and passwords */
+export function getPiiFreeEventResult(result: Omit<EventResult<unknown>, "originalEvent">) {
+  return {
+    type: result.type,
+    appName: result.appName,
+    success: result.success,
+    uid: result.uid,
+    credentialId: result.credentialId,
+    calError: result.calError,
+  };
+}
+
+/** Booking references hold meeting links and passwords */
+export function getPiiFreeReference(reference: Pick<PartialReference, "type" | "uid">) {
+  return { type: reference.type, uid: reference.uid };
 }

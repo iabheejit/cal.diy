@@ -1,5 +1,17 @@
 # Changelog
 
+## v5.4.0 — 2026-12-22 — Google, Zoho and Zoom connections (M7a)
+- **A calendar that can't be read no longer counts as free.** If a calendar selected for conflicts can't be read, its host shows no free times until they reconnect it or switch it off. Before, some of these cases could lead to double bookings.
+- **Reconnecting repairs a broken connection:** the calendars and the place where bookings are saved move to the new one.
+- **Deleted calendars stay in the settings,** marked as no longer found, so they can be switched off.
+- **Zoho Calendar:** all Zoho data centres; correct all-day, private and recurring events; calendars shared with the host.
+- **Removing an app or an account** also withdraws REIN Cal's access at Google, Zoho or Zoom, unless another connection may still use it.
+- **Google Meet:** the event editor says when Meet links can't be created because bookings are not saved to a Google calendar.
+- **Cal Video** is no longer offered or used as a default when it is not set up. If an event still uses it, the organizer is warned and guests are not told to expect a Cal Video call.
+- **Connection flow and logs hardened** for calendar, video and CRM apps.
+- **For operators:** leave `CALCOM_KEYRING_CREDENTIALS_*` unset for now (see `.env.example`).
+- Known limits: Office 365, Feishu and Lark hosts stay unbookable after reconnecting until they remove the old connection. API v2 can still add Google Meet without a Google calendar. A user with two Google accounts who removes one keeps that grant at Google and can withdraw it in their Google account.
+
 ## v5.3.0 — 2026-12-22 — Scheduled background jobs (M8)
 Takes effect once the Railway cron service from `.claude/docs/runbooks/background-jobs.md` is set up.
 - **Jobs run every 5 minutes:** queued tasks, meeting webhooks, reminders to organizers about bookings waiting for approval, and travel time zones.

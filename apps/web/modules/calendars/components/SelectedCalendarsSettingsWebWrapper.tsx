@@ -55,7 +55,7 @@ const ConnectedCalendarList = ({
   return (
     <List noBorderTreatment className="p-6 pt-2">
       {items.map((connectedCalendar) => {
-        if (!!connectedCalendar.calendars && connectedCalendar.calendars.length > 0) {
+        if (connectedCalendar.calendars?.length || connectedCalendar.missingCalendars?.length) {
           return (
             <AppListCardWebWrapper
               key={`list-${connectedCalendar.credentialId}-${scope}`}
@@ -97,6 +97,23 @@ const ConnectedCalendarList = ({
                             }
                             return null;
                           })()}
+                          delegationCredentialId={connectedCalendar.delegationCredentialId || null}
+                        />
+                      ))}
+                      {connectedCalendar.missingCalendars?.map((cal) => (
+                        <CalendarSwitch
+                          disabled={isDisabled}
+                          key={`missing-${cal.externalId}`}
+                          externalId={cal.externalId}
+                          title={cal.externalId}
+                          name={t("calendar_no_longer_found", {
+                            name: cal.externalId,
+                            interpolation: { escapeValue: false },
+                          })}
+                          type={connectedCalendar.integration.type}
+                          isChecked
+                          credentialId={cal.credentialId}
+                          eventTypeId={shouldUseEventTypeScope ? eventTypeId : null}
                           delegationCredentialId={connectedCalendar.delegationCredentialId || null}
                         />
                       ))}

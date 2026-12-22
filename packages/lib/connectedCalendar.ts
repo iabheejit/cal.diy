@@ -16,6 +16,8 @@ export async function renewSelectedCalendarCredentialId(
     where: {
       ...selectedCalendarWhereUnique,
       credentialId: null,
+      // A delegated calendar has no credential id either, but it still works
+      delegationCredentialId: null,
     },
   });
 
@@ -33,4 +35,49 @@ export async function renewSelectedCalendarCredentialId(
   });
 
   return true;
+}
+
+/**
+ * After a reconnect, moves the calendars still pointing at a broken connection onto the new one.
+ * A broken connection with a calendar checked for conflicts leaves its owner unbookable.
+ * Only calendars the new connection can see are moved.
+ */
+export async function relinkInvalidCalendars({
+  userId,
+  integration,
+  credentialId,
+  getCalendars,
+}: {
+  userId: number;
+  integration: string;
+  credentialId: number;
+  /** Only called when there is a broken connection to repair */
+  getCalendars: () => Promise<{ externalId: string; owned: boolean }[]>;
+}): Promise<void> {
+  const invalid = await prisma.credential.findMany({
+    where: { userId, type: integration, invalid: true, id: { not: credentialId } },
+    select: { id: true },
+  });
+  if (!invalid.length) return;
+
+  const staleIds = invalid.map(({ id }) => id);
+  const calendars = await getCalendars();
+
+  await prisma.selectedCalendar.updateMany({
+    where: {
+      userId,
+      integration,
+      externalId: { in: calendars.map(({ externalId }) => externalId) },
+      OR: [{ credentialId: null, delegationCredentialId: null }, { credentialId: { in: staleIds } }],
+    },
+    data: { credentialId },
+  });
+  // Bookings are written to these, so only calendars the new connection owns are moved
+  await prisma.destinationCalendar.updateMany({
+    where: {
+      credentialId: { in: staleIds },
+      externalId: { in: calendars.filter(({ owned }) => owned).map(({ externalId }) => externalId) },
+    },
+    data: { credentialId },
+  });
 }

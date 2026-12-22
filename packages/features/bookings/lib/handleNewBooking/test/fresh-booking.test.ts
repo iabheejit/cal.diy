@@ -16,6 +16,7 @@ import {
   getDate,
   getGoogleCalendarCredential,
   getGoogleMeetCredential,
+  getMockedCredential,
   getOrganizer,
   getScenarioData,
   getStripeAppCredential,
@@ -31,6 +32,7 @@ import {
   TestData,
 } from "@calcom/testing/lib/bookingScenario/bookingScenario";
 import process from "node:process";
+import { inspect } from "node:util";
 import { appStoreMetadata } from "@calcom/app-store/appStoreMetaData";
 import { createWatchlistEntry } from "@calcom/features/watchlist/lib/testUtils";
 import { getTranslation } from "@calcom/i18n/server";
@@ -63,7 +65,7 @@ import type { CalendarEvent } from "@calcom/types/Calendar";
 import type { Request, Response } from "express";
 import type { NextApiRequest, NextApiResponse } from "next";
 import type Stripe from "stripe";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 import { handleConfirmation } from "../../handleConfirmation";
 import { getNewBookingHandler } from "./getNewBookingHandler";
 
@@ -653,9 +655,18 @@ describe("handleNewBooking", () => {
             },
           });
 
+          const consoleLog = vi.spyOn(console, "log");
           const createdBooking = await handleNewBooking({
             bookingData: mockBookingData,
           });
+          const failureLogs = consoleLog.mock.calls
+            .map((call) => inspect(call, { depth: null, maxStringLength: null }))
+            .filter((line) => line.includes("EventManager.create failure"));
+          consoleLog.mockRestore();
+          expect(failureLogs).toHaveLength(1);
+          expect(failureLogs[0]).toContain("google_calendar");
+          expect(failureLogs[0]).not.toContain(booker.email);
+
           expect(createdBooking.responses).toEqual(
             expect.objectContaining({
               email: booker.email,
@@ -1341,7 +1352,10 @@ describe("handleNewBooking", () => {
             organizer,
             apps: [
               TestData.apps["google-meet"],
-              TestData.apps["daily-video"],
+              {
+                ...TestData.apps["daily-video"],
+                keys: { ...TestData.apps["daily-video"].keys, api_key: "MOCK_DAILY_API_KEY" },
+              },
               TestData.apps["office365-calendar"],
             ],
           });
@@ -1372,6 +1386,449 @@ describe("handleNewBooking", () => {
           });
 
           // Should fallback to Cal Video instead of Google Meet
+          expect(createdBooking).toEqual(
+            expect.objectContaining({
+              location: BookingLocations.CalVideo,
+            })
+          );
+        },
+        timeout
+      );
+
+      test(
+        `should keep Google Meet and warn the organizer when the destination calendar is NOT Google Calendar and Cal Video has no keys`,
+        async ({ emails }) => {
+          const handleNewBooking = getNewBookingHandler();
+          const booker = getBooker({
+            email: "booker@example.com",
+            name: "Booker",
+          });
+
+          const organizer = getOrganizer({
+            name: "Organizer",
+            email: "organizer@example.com",
+            id: 101,
+            schedules: [TestData.schedules.IstWorkHours],
+            credentials: [
+              getMockedCredential({ metadataLookupKey: "office365calendar", key: { scope: "" } }),
+              getGoogleMeetCredential(),
+            ],
+            selectedCalendars: [TestData.selectedCalendars.office365],
+            destinationCalendar: {
+              integration: "office365_calendar",
+              externalId: "organizer@outlook.com",
+            },
+            metadata: {
+              defaultConferencingApp: {
+                appSlug: "google-meet",
+              },
+            },
+          });
+
+          const scenarioData = getScenarioData({
+            webhooks: [
+              {
+                userId: organizer.id,
+                eventTriggers: ["BOOKING_CREATED"],
+                subscriberUrl: "http://my-webhook.example.com",
+                active: true,
+                eventTypeId: 1,
+                appId: null,
+              },
+            ],
+            eventTypes: [
+              {
+                id: 1,
+                slotInterval: 30,
+                length: 30,
+                locations: [{ type: BookingLocations.GoogleMeet }],
+                users: [
+                  {
+                    id: 101,
+                  },
+                ],
+              },
+            ],
+            organizer,
+            apps: [
+              TestData.apps["google-meet"],
+              TestData.apps["daily-video"],
+              TestData.apps["office365-calendar"],
+            ],
+          });
+
+          await mockCalendarToHaveNoBusySlots("office365calendar", {
+            create: {
+              id: "OFFICE365_EVENT_ID",
+              uid: "MOCK_ID",
+            },
+          });
+
+          await createBookingScenario(scenarioData);
+
+          const mockedBookingData = getMockRequestDataForBooking({
+            data: {
+              eventTypeId: 1,
+              responses: {
+                email: booker.email,
+                name: booker.name,
+              },
+            },
+          });
+
+          const createdBooking = await handleNewBooking({
+            bookingData: mockedBookingData,
+          });
+
+          expect(createdBooking).toEqual(
+            expect.objectContaining({
+              location: BookingLocations.GoogleMeet,
+            })
+          );
+          expect(createdBooking.appsStatus).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                warnings: [expect.stringContaining("google_meet_warning")],
+              }),
+            ])
+          );
+        },
+        timeout
+      );
+
+      test(
+        `should warn the organizer and not label the booking Cal Video when the event uses Cal Video but it was never set up`,
+        async ({ emails }) => {
+          const handleNewBooking = getNewBookingHandler();
+          const booker = getBooker({ email: "booker@example.com", name: "Booker" });
+          const organizer = getOrganizer({
+            name: "Organizer",
+            email: "organizer@example.com",
+            id: 101,
+            schedules: [TestData.schedules.IstWorkHours],
+          });
+
+          await createBookingScenario(
+            getScenarioData({
+              eventTypes: [
+                {
+                  id: 1,
+                  slotInterval: 30,
+                  length: 30,
+                  locations: [{ type: BookingLocations.CalVideo }],
+                  users: [{ id: 101 }],
+                },
+              ],
+              organizer,
+              apps: [],
+            })
+          );
+
+          const createdBooking = await handleNewBooking({
+            bookingData: getMockRequestDataForBooking({
+              data: {
+                eventTypeId: 1,
+                responses: {
+                  email: booker.email,
+                  name: booker.name,
+                  location: { optionValue: "", value: BookingLocations.CalVideo },
+                },
+              },
+            }),
+          });
+
+          await expectBookingToBeInDatabase({ uid: createdBooking.uid ?? "", location: "" });
+          expectBrokenIntegrationEmails({ organizer, emails });
+          const guestEmail = emails.get().find((email) => email.to.includes(booker.email));
+          expect(guestEmail).toBeDefined();
+          expect(guestEmail?.html).not.toContain("Cal Video");
+        },
+        timeout
+      );
+
+      test(
+        `should keep Google Meet from the organizer's default app, not Cal Video, when Cal Video has no keys`,
+        async ({ emails }) => {
+          const handleNewBooking = getNewBookingHandler();
+          const booker = getBooker({
+            email: "booker@example.com",
+            name: "Booker",
+          });
+
+          const organizer = getOrganizer({
+            name: "Organizer",
+            email: "organizer@example.com",
+            id: 101,
+            schedules: [TestData.schedules.IstWorkHours],
+            credentials: [
+              getMockedCredential({ metadataLookupKey: "office365calendar", key: { scope: "" } }),
+              getGoogleMeetCredential(),
+            ],
+            selectedCalendars: [TestData.selectedCalendars.office365],
+            destinationCalendar: {
+              integration: "office365_calendar",
+              externalId: "organizer@outlook.com",
+            },
+            metadata: {
+              defaultConferencingApp: {
+                appSlug: "google-meet",
+              },
+            },
+          });
+
+          const scenarioData = getScenarioData({
+            webhooks: [
+              {
+                userId: organizer.id,
+                eventTriggers: ["BOOKING_CREATED"],
+                subscriberUrl: "http://my-webhook.example.com",
+                active: true,
+                eventTypeId: 1,
+                appId: null,
+              },
+            ],
+            eventTypes: [
+              {
+                id: 1,
+                slotInterval: 30,
+                length: 30,
+                locations: [],
+                users: [
+                  {
+                    id: 101,
+                  },
+                ],
+              },
+            ],
+            organizer,
+            apps: [
+              TestData.apps["google-meet"],
+              TestData.apps["daily-video"],
+              TestData.apps["office365-calendar"],
+            ],
+          });
+
+          await mockCalendarToHaveNoBusySlots("office365calendar", {
+            create: {
+              id: "OFFICE365_EVENT_ID",
+              uid: "MOCK_ID",
+            },
+          });
+
+          await createBookingScenario(scenarioData);
+
+          const mockedBookingData = getMockRequestDataForBooking({
+            data: {
+              eventTypeId: 1,
+              responses: {
+                email: booker.email,
+                name: booker.name,
+              },
+            },
+          });
+
+          const createdBooking = await handleNewBooking({
+            bookingData: mockedBookingData,
+          });
+
+          expect(createdBooking).toEqual(
+            expect.objectContaining({
+              location: BookingLocations.GoogleMeet,
+            })
+          );
+          expect(createdBooking.appsStatus).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                warnings: [expect.stringContaining("google_meet_warning")],
+              }),
+            ])
+          );
+        },
+        timeout
+      );
+
+      test(
+        `should not label a booking Cal Video when nothing names a location and Cal Video has no keys`,
+        async ({ emails }) => {
+          const handleNewBooking = getNewBookingHandler();
+          const booker = getBooker({
+            email: "booker@example.com",
+            name: "Booker",
+          });
+
+          const organizer = getOrganizer({
+            name: "Organizer",
+            email: "organizer@example.com",
+            id: 101,
+            schedules: [TestData.schedules.IstWorkHours],
+            credentials: [
+              getMockedCredential({ metadataLookupKey: "office365calendar", key: { scope: "" } }),
+              getGoogleMeetCredential(),
+            ],
+            selectedCalendars: [TestData.selectedCalendars.office365],
+            destinationCalendar: {
+              integration: "office365_calendar",
+              externalId: "organizer@outlook.com",
+            },
+          });
+
+          const scenarioData = getScenarioData({
+            webhooks: [
+              {
+                userId: organizer.id,
+                eventTriggers: ["BOOKING_CREATED"],
+                subscriberUrl: "http://my-webhook.example.com",
+                active: true,
+                eventTypeId: 1,
+                appId: null,
+              },
+            ],
+            eventTypes: [
+              {
+                id: 1,
+                slotInterval: 30,
+                length: 30,
+                locations: [],
+                users: [
+                  {
+                    id: 101,
+                  },
+                ],
+              },
+            ],
+            organizer,
+            apps: [
+              TestData.apps["google-meet"],
+              TestData.apps["daily-video"],
+              TestData.apps["office365-calendar"],
+            ],
+          });
+
+          await mockCalendarToHaveNoBusySlots("office365calendar", {
+            create: {
+              id: "OFFICE365_EVENT_ID",
+              uid: "MOCK_ID",
+            },
+          });
+
+          await createBookingScenario(scenarioData);
+
+          const mockedBookingData = getMockRequestDataForBooking({
+            data: {
+              eventTypeId: 1,
+              responses: {
+                email: booker.email,
+                name: booker.name,
+              },
+            },
+          });
+
+          const createdBooking = await handleNewBooking({
+            bookingData: mockedBookingData,
+          });
+
+          expect(createdBooking.location).toBe("");
+        },
+        timeout
+      );
+
+      test(
+        `should fall back to Cal Video when an event located on Google Meet has no Google destination calendar and Cal Video has keys`,
+        async ({ emails }) => {
+          const handleNewBooking = getNewBookingHandler();
+          const booker = getBooker({
+            email: "booker@example.com",
+            name: "Booker",
+          });
+
+          const organizer = getOrganizer({
+            name: "Organizer",
+            email: "organizer@example.com",
+            id: 101,
+            schedules: [TestData.schedules.IstWorkHours],
+            credentials: [
+              getMockedCredential({ metadataLookupKey: "office365calendar", key: { scope: "" } }),
+              getGoogleMeetCredential(),
+            ],
+            selectedCalendars: [TestData.selectedCalendars.office365],
+            destinationCalendar: {
+              integration: "office365_calendar",
+              externalId: "organizer@outlook.com",
+            },
+            metadata: {
+              defaultConferencingApp: {
+                appSlug: "google-meet",
+              },
+            },
+          });
+
+          const scenarioData = getScenarioData({
+            webhooks: [
+              {
+                userId: organizer.id,
+                eventTriggers: ["BOOKING_CREATED"],
+                subscriberUrl: "http://my-webhook.example.com",
+                active: true,
+                eventTypeId: 1,
+                appId: null,
+              },
+            ],
+            eventTypes: [
+              {
+                id: 1,
+                slotInterval: 30,
+                length: 30,
+                locations: [{ type: BookingLocations.GoogleMeet }],
+                users: [
+                  {
+                    id: 101,
+                  },
+                ],
+              },
+            ],
+            organizer,
+            apps: [
+              TestData.apps["google-meet"],
+              {
+                ...TestData.apps["daily-video"],
+                keys: { ...TestData.apps["daily-video"].keys, api_key: "MOCK_DAILY_API_KEY" },
+              },
+              TestData.apps["office365-calendar"],
+            ],
+          });
+
+          mockSuccessfulVideoMeetingCreation({
+            metadataLookupKey: "dailyvideo",
+            videoMeetingData: {
+              id: "MOCK_ID",
+              password: "MOCK_PASS",
+              url: "http://mock-dailyvideo.example.com/meeting-1",
+            },
+          });
+
+          await mockCalendarToHaveNoBusySlots("office365calendar", {
+            create: {
+              id: "OFFICE365_EVENT_ID",
+              uid: "MOCK_ID",
+            },
+          });
+
+          await createBookingScenario(scenarioData);
+
+          const mockedBookingData = getMockRequestDataForBooking({
+            data: {
+              eventTypeId: 1,
+              responses: {
+                email: booker.email,
+                name: booker.name,
+              },
+            },
+          });
+
+          const createdBooking = await handleNewBooking({
+            bookingData: mockedBookingData,
+          });
+
           expect(createdBooking).toEqual(
             expect.objectContaining({
               location: BookingLocations.CalVideo,

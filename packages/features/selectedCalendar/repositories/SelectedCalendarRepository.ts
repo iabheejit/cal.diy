@@ -223,6 +223,21 @@ export class SelectedCalendarRepository implements ISelectedCalendarRepository {
     });
   }
 
+  /** The unique index does not cover rows without an event type, so one calendar can have several */
+  static async deleteMany({
+    where,
+  }: {
+    where: { userId: number; integration: string; externalId: string; eventTypeId: number | null };
+  }) {
+    const { count } = await prisma.selectedCalendar.deleteMany({ where });
+
+    if (count === 0) {
+      throw new Error("SelectedCalendar not found");
+    }
+
+    return count;
+  }
+
   static async deleteById({ id }: { id: string }) {
     return await prisma.selectedCalendar.delete({
       where: {

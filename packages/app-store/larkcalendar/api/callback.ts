@@ -1,14 +1,13 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-import { z } from "zod";
-
 import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
+import { HttpError } from "@calcom/lib/http-error";
 import logger from "@calcom/lib/logger";
 import { defaultHandler } from "@calcom/lib/server/defaultHandler";
 import { defaultResponder } from "@calcom/lib/server/defaultResponder";
 import prisma from "@calcom/prisma";
-
+import type { NextApiRequest, NextApiResponse } from "next";
+import { z } from "zod";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import { LARK_HOST } from "../common";
 import { getAppAccessToken } from "../lib/AppAccessToken";
 import type { LarkAuthCredentials } from "../types/LarkCalendar";
@@ -20,8 +19,15 @@ const callbackQuerySchema = z.object({
 });
 
 async function getHandler(req: NextApiRequest, res: NextApiResponse) {
+  const userId = req.session?.user?.id;
+  if (!userId) {
+    throw new HttpError({ statusCode: 401, message: "You must be logged in to do this" });
+  }
+
+  const state = requireOAuthState(req, res, "lark-calendar");
+  if (!state) return;
+
   const { code } = callbackQuerySchema.parse(req.query);
-  const state = decodeOAuthState(req);
 
   try {
     const appAccessToken = await getAppAccessToken();
@@ -62,33 +68,15 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
      */
     const currentCredential = await prisma.credential.findFirst({
       where: {
-        userId: req.session?.user.id,
+        userId,
         type: "lark_calendar",
       },
     });
 
-    if (!currentCredential) {
-      await prisma.credential.create({
-        data: {
-          type: "lark_calendar",
-          key,
-          userId: req.session?.user.id,
-          appId: "lark-calendar",
-        },
-      });
-    } else {
-      await prisma.credential.update({
-        data: {
-          type: "lark_calendar",
-          key,
-          userId: req.session?.user.id,
-          appId: "lark-calendar",
-        },
-        where: {
-          id: currentCredential.id,
-        },
-      });
-    }
+    const data = { type: "lark_calendar", key, userId, appId: "lark-calendar" };
+    const credential = currentCredential
+      ? await prisma.credential.update({ data, where: { id: currentCredential.id }, select: { id: true } })
+      : await prisma.credential.create({ data, select: { id: true } });
 
     const primaryCalendarResponse = await fetch(
       `https://${LARK_HOST}/open-apis/calendar/v4/calendars/primary`,
@@ -104,25 +92,25 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
     if (primaryCalendarResponse.status === 200) {
       const primaryCalendar = await primaryCalendarResponse.json();
 
-      if (primaryCalendar.data.calendars.calendar.calendar_id && req.session?.user?.id) {
+      if (primaryCalendar.data.calendars.calendar.calendar_id) {
         await prisma.selectedCalendar.create({
           data: {
-            userId: req.session?.user.id,
+            userId,
             integration: "lark_calendar",
             externalId: primaryCalendar.data.calendars.calendar.calendar_id as string,
-            credentialId: currentCredential?.id,
+            credentialId: credential.id,
           },
         });
       }
     }
 
     res.redirect(
-      getSafeRedirectUrl(state?.returnTo) ??
+      getSafeRedirectUrl(state.returnTo) ??
         getInstalledAppPath({ variant: "calendar", slug: "lark-calendar" })
     );
   } catch (error) {
     log.error("handle callback error", error);
-    res.redirect(state?.returnTo ?? "/apps/installed");
+    res.redirect(getSafeRedirectUrl(state.returnTo) ?? "/apps/installed");
   }
 }
 

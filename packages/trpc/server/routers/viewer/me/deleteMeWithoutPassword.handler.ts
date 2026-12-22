@@ -1,5 +1,5 @@
-import { deleteStripeCustomer } from "@calcom/app-store/stripepayment/lib/customer";
 import { ErrorCode } from "@calcom/features/auth/lib/ErrorCode";
+import { deleteUser } from "@calcom/features/users/lib/deleteUser";
 import { prisma } from "@calcom/prisma";
 import { IdentityProvider } from "@calcom/prisma/enums";
 import type { TrpcSessionUser } from "@calcom/trpc/server/types";
@@ -28,15 +28,7 @@ export const deleteMeWithoutPasswordHandler = async ({ ctx }: DeleteMeWithoutPas
     throw new Error(ErrorCode.SocialIdentityProviderRequired);
   }
 
-  // Remove me from Stripe
-  await deleteStripeCustomer(user).catch(console.warn);
-
-  // Remove my account
-  await prisma.user.delete({
-    where: {
-      id: ctx.user.id,
-    },
-  });
+  await deleteUser(user);
 
   return;
 };

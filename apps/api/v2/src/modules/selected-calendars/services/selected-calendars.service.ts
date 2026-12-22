@@ -1,16 +1,15 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
-import { CalendarsService } from "@/platform/calendars/services/calendars.service";
-import { CalendarsCacheService } from "@/platform/calendars/services/calendars-cache.service";
+import { Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import {
   SelectedCalendarsInputDto,
   SelectedCalendarsQueryParamsInputDto,
 } from "@/modules/selected-calendars/inputs/selected-calendars.input";
 import {
-  MULTIPLE_SELECTED_CALENDARS_FOUND,
   NO_SELECTED_CALENDAR_FOUND,
   SelectedCalendarsRepository,
 } from "@/modules/selected-calendars/selected-calendars.repository";
 import { UserWithProfile } from "@/modules/users/users.repository";
+import { CalendarsService } from "@/platform/calendars/services/calendars.service";
+import { CalendarsCacheService } from "@/platform/calendars/services/calendars-cache.service";
 
 @Injectable()
 export class SelectedCalendarsService {
@@ -56,8 +55,6 @@ export class SelectedCalendarsService {
       if (error instanceof Error) {
         if (error.message === NO_SELECTED_CALENDAR_FOUND) {
           throw new NotFoundException(NO_SELECTED_CALENDAR_FOUND);
-        } else if (error.message === MULTIPLE_SELECTED_CALENDARS_FOUND) {
-          throw new BadRequestException(MULTIPLE_SELECTED_CALENDARS_FOUND);
         } else {
           throw new InternalServerErrorException(error.message);
         }

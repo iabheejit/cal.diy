@@ -1,14 +1,14 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-
-import { type TraceContext } from "@calcom/lib/tracing";
+import process from "node:process";
+import type { TraceContext } from "@calcom/lib/tracing";
 import { TracedError } from "@calcom/lib/tracing/error";
 import { distributedTracing } from "@calcom/lib/tracing/factory";
-
+import type { NextApiRequest, NextApiResponse } from "next";
 import { HttpError } from "../http-error";
 import { safeStringify } from "../safeStringify";
 import { getServerErrorFromUnknown } from "./getServerErrorFromUnknown";
 import { performance } from "./perfObserver";
 import { getHTTPStatusCodeFromTRPCErrorLike, isTRPCErrorLike } from "./trpcErrorUtils";
+import { withoutRequestDetails } from "./withoutRequestDetails";
 
 export interface TracedRequest extends NextApiRequest {
   traceContext: TraceContext;
@@ -25,10 +25,12 @@ export function defaultResponder<T>(
   return async (req: NextApiRequest, res: NextApiResponse) => {
     let ok = false;
     const operation = endpointRoute ? endpointRoute.replace(/^\//, "").replace(/\//g, "_") : "api_request";
+    // Query strings can carry OAuth codes and state, which must not reach logs or traces
+    const path = req.url?.split("?")[0] ?? "";
     const traceContext = distributedTracing.createTrace(operation, {
       meta: {
         method: req.method || "",
-        url: req.url || "",
+        url: path,
       },
     });
     const tracingLogger = distributedTracing.getTracingLogger(traceContext);
@@ -53,7 +55,7 @@ export function defaultResponder<T>(
         return res.json(result);
       }
     } catch (err) {
-      tracingLogger.error(`${operation} request failed`, safeStringify(err));
+      tracingLogger.error(`${operation} request failed`, safeStringify(withoutRequestDetails(err)));
       const tracedError = TracedError.createFromError(err, traceContext);
       let error: HttpError;
       if (isTRPCErrorLike(err)) {
@@ -64,7 +66,7 @@ export function defaultResponder<T>(
       }
       // we don't want to report Bad Request errors to Sentry / console
       if (!(error.statusCode >= 400 && error.statusCode < 500)) {
-        console.error(error);
+        console.error(withoutRequestDetails(error));
         const { captureException } = await import("@sentry/nextjs");
         captureException(tracedError);
       }
@@ -74,7 +76,7 @@ export function defaultResponder<T>(
         .json({ message: error.message, url: error.url, method: error.method, data: error?.data || null });
     } finally {
       performance.mark("End");
-      performance.measure(`[${ok ? "OK" : "ERROR"}][$1] ${req.method} '${req.url}'`, "Start", "End");
+      performance.measure(`[${ok ? "OK" : "ERROR"}][$1] ${req.method} '${path}'`, "Start", "End");
     }
   };
 }

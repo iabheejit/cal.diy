@@ -1,21 +1,24 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
 import { HttpError } from "@calcom/lib/http-error";
 import { defaultHandler } from "@calcom/lib/server/defaultHandler";
 import { defaultResponder } from "@calcom/lib/server/defaultResponder";
 import prisma from "@calcom/prisma";
-
+import type { NextApiRequest, NextApiResponse } from "next";
 import getAppKeysFromSlug from "../../_utils/getAppKeysFromSlug";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 import appConfig from "../config.json";
 
 async function getHandler(req: NextApiRequest, res: NextApiResponse) {
-  const { code } = req.query;
+  if (!req.session?.user?.id) {
+    throw new HttpError({ statusCode: 401, message: "You must be logged in to do this" });
+  }
 
-  const state = decodeOAuthState(req);
+  const state = requireOAuthState(req, res, appConfig.slug);
+  if (!state) return;
+
+  const { code } = req.query;
 
   const redirectAfterSuccess =
     getSafeRedirectUrl(state?.returnTo) ??
@@ -27,10 +30,6 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
       return;
     }
     throw new HttpError({ statusCode: 400, message: "`code` must be a string" });
-  }
-
-  if (!req.session?.user?.id) {
-    throw new HttpError({ statusCode: 401, message: "You must be logged in to do this" });
   }
 
   const { client_id, client_secret } = await getAppKeysFromSlug("closecom");

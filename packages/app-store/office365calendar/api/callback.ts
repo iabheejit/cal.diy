@@ -1,6 +1,3 @@
-import type { Calendar as OfficeCalendar } from "@microsoft/microsoft-graph-types-beta";
-import type { NextApiRequest, NextApiResponse } from "next";
-
 import { renewSelectedCalendarCredentialId } from "@calcom/lib/connectedCalendar";
 import { WEBAPP_URL, WEBAPP_URL_FOR_OAUTH } from "@calcom/lib/constants";
 import { handleErrorsJson } from "@calcom/lib/errors";
@@ -8,22 +5,30 @@ import { getSafeRedirectUrl } from "@calcom/lib/getSafeRedirectUrl";
 import logger from "@calcom/lib/logger";
 import prisma from "@calcom/prisma";
 import { Prisma } from "@calcom/prisma/client";
-
+import type { Calendar as OfficeCalendar } from "@microsoft/microsoft-graph-types-beta";
+import type { NextApiRequest, NextApiResponse } from "next";
 import getAppKeysFromSlug from "../../_utils/getAppKeysFromSlug";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
-import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { requireOAuthState } from "../../_utils/oauth/requireOAuthState";
 
 const scopes = ["offline_access", "Calendars.Read", "Calendars.ReadWrite"];
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const userId = req.session?.user?.id;
+  if (!userId) {
+    return res.status(401).json({ message: "You must be logged in to do this" });
+  }
+
+  const state = requireOAuthState(req, res, "office365-calendar");
+  if (!state) return;
+
   const { code } = req.query;
-  const state = decodeOAuthState(req);
 
   if (typeof code !== "string") {
-    if (state?.onErrorReturnTo || state?.returnTo) {
+    if (state.onErrorReturnTo || state.returnTo) {
       res.redirect(
         getSafeRedirectUrl(state.onErrorReturnTo) ??
-          getSafeRedirectUrl(state?.returnTo) ??
+          getSafeRedirectUrl(state.returnTo) ??
           `${WEBAPP_URL}/apps/installed`
       );
       return;
@@ -80,7 +85,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Set the isDefaultCalendar as selectedCalendar
   // If a user has multiple calendars, keep on making calls until we find the default calendar
-  let defaultCalendar: OfficeCalendar | undefined = undefined;
+  let defaultCalendar: OfficeCalendar | undefined;
   let requestUrl = "https://graph.microsoft.com/v1.0/me/calendars?$select=id,isDefaultCalendar";
   let finishedParsingCalendars = false;
 
@@ -94,7 +99,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     });
 
     logger.info("Office365 Calendar: Received calendar response", {
-      userId: req.session?.user?.id,
+      userId,
       status: calRequest.status,
       statusText: calRequest.statusText,
       url: calRequest.url,
@@ -103,7 +108,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     let calBody = await handleErrorsJson<{ value: OfficeCalendar[]; "@odata.nextLink"?: string }>(calRequest);
 
     logger.info("Office365 Calendar: handleErrorsJson completed", {
-      userId: req.session?.user?.id,
+      userId,
       calendarCount: calBody.value?.length ?? 0,
     });
 
@@ -126,62 +131,60 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!defaultCalendar?.id) {
     const errorMessage = "no_default_calendar";
     res.redirect(
-      `${getSafeRedirectUrl(state?.onErrorReturnTo) ?? getInstalledAppPath({ variant: "calendar", slug: "office365-calendar" })}?error=${errorMessage}`
+      `${getSafeRedirectUrl(state.onErrorReturnTo) ?? getInstalledAppPath({ variant: "calendar", slug: "office365-calendar" })}?error=${errorMessage}`
     );
     return;
   }
 
-  if (req.session?.user?.id) {
-    const credential = await prisma.credential.create({
+  const credential = await prisma.credential.create({
+    data: {
+      type: "office365_calendar",
+      key: responseBody,
+      userId,
+      appId: "office365-calendar",
+    },
+  });
+  const selectedCalendarWhereUnique = {
+    userId,
+    integration: "office365_calendar",
+    externalId: defaultCalendar.id,
+  };
+  // Wrapping in a try/catch to reduce chance of race conditions-
+  // also this improves performance for most of the happy-paths.
+  try {
+    await prisma.selectedCalendar.create({
       data: {
-        type: "office365_calendar",
-        key: responseBody,
-        userId: req.session?.user.id,
-        appId: "office365-calendar",
+        ...selectedCalendarWhereUnique,
+        credentialId: credential.id,
       },
     });
-    const selectedCalendarWhereUnique = {
-      userId: req.session?.user.id,
-      integration: "office365_calendar",
-      externalId: defaultCalendar.id,
-    };
-    // Wrapping in a try/catch to reduce chance of race conditions-
-    // also this improves performance for most of the happy-paths.
-    try {
-      await prisma.selectedCalendar.create({
-        data: {
-          ...selectedCalendarWhereUnique,
-          credentialId: credential.id,
-        },
-      });
-    } catch (error) {
-      let errorMessage = "something_went_wrong";
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        // it is possible a selectedCalendar was orphaned, in this situation-
-        // we want to recover by connecting the existing selectedCalendar to the new Credential.
-        if (await renewSelectedCalendarCredentialId(selectedCalendarWhereUnique, credential.id)) {
-          res.redirect(
-            getSafeRedirectUrl(state?.returnTo) ??
-              getInstalledAppPath({ variant: "calendar", slug: "office365-calendar" })
-          );
-          return;
-        }
-        // else
-        errorMessage = "account_already_linked";
+  } catch (error) {
+    let errorMessage = "something_went_wrong";
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      // it is possible a selectedCalendar was orphaned, in this situation-
+      // we want to recover by connecting the existing selectedCalendar to the new Credential.
+      if (await renewSelectedCalendarCredentialId(selectedCalendarWhereUnique, credential.id)) {
+        res.redirect(
+          getSafeRedirectUrl(state.returnTo) ??
+            getInstalledAppPath({ variant: "calendar", slug: "office365-calendar" })
+        );
+        return;
       }
-      await prisma.credential.delete({ where: { id: credential.id } });
-      res.redirect(
-        `${
-          getSafeRedirectUrl(state?.onErrorReturnTo) ??
-          getInstalledAppPath({ variant: "calendar", slug: "office365-calendar" })
-        }?error=${errorMessage}`
-      );
-      return;
+      // else
+      errorMessage = "account_already_linked";
     }
+    await prisma.credential.delete({ where: { id: credential.id } });
+    res.redirect(
+      `${
+        getSafeRedirectUrl(state.onErrorReturnTo) ??
+        getInstalledAppPath({ variant: "calendar", slug: "office365-calendar" })
+      }?error=${errorMessage}`
+    );
+    return;
   }
 
   res.redirect(
-    getSafeRedirectUrl(state?.returnTo) ??
+    getSafeRedirectUrl(state.returnTo) ??
       getInstalledAppPath({ variant: "calendar", slug: "office365-calendar" })
   );
   return;
