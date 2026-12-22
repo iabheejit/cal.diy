@@ -96,3 +96,8 @@
 - M7a: PR #10 deployed; 176 checks during the switch, none failed. The owner's Google test comes next, then Zoho.
 - M7b: encryption built and reviewed on milestone/7b-encrypt-connections. Off until the key is set; rollout in the runbook.
 **Resume**: <!-- RESUME: PR for 7b, owner's OK, then runbook steps A to F; needs the owner's key and backup decisions; then the team connects; then the Zoom submission -->
+
+## 2026-12-22 | Milestone 7 | v5.5.0 live, encryption off
+- PR #11 deployed (Railway e27ad474); no failed checks during the switch. Startup log: encryption mode off, no keys. Rollback: v5.4.0, Railway cb9be151.
+- Owner's Google test: calendar connected, booking created a working Google Meet call. Connecting Google Calendar now installs Google Meet too; Cal Video is only listed when set up.
+**Resume**: <!-- RESUME: owner confirms busy times and cancellation in Google, then tests Zoho; agree a time and second key holder, then runbook steps B to F; then the team connects; then the Zoom submission -->
