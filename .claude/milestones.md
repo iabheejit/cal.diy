@@ -8,6 +8,8 @@
 | 4 | Public team booking pages | COMPLETED | 2026-12-21 | 2026-12-21 | [plan](plans/milestone-4-public-team-booking.md) | [audit](audit-trail.md#cto-consolidated--milestone-4) |
 | 5 | Teams launch: invite polish, E2E, production deploy | COMPLETED | 2026-12-21 | 2026-12-22 | [plan](plans/milestone-5-teams-launch.md) | [audit](audit-trail.md#cto-consolidated--milestone-5) |
 | 6 | Honest team invites | COMPLETED | 2026-12-22 | 2026-12-22 | [plan](plans/milestone-6-honest-bookings-invites.md) | |
+| 7 | Google Calendar and Zoom | IN_PROGRESS | 2026-12-22 | | — | |
+| 8 | Background jobs | IN_PROGRESS | 2026-12-22 | | [plan](plans/milestone-8-background-jobs.md) | |
 <!-- Status: PLANNED | IN_PROGRESS | COMPLETED | BLOCKED -->
 <!-- Plan links to .claude/plans/milestone-{N}-{slug}.md -->
 <!-- Audit links to section in audit-trail.md -->

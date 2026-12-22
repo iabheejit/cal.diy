@@ -24,7 +24,14 @@ const tasks: Record<TaskTypes, () => Promise<TaskHandler>> = {
   webhookDelivery: () => import("./webhookDelivery").then((module) => module.webhookDelivery),
 };
 
-export const tasksConfig = {
+type TaskConfig = {
+  minRetryIntervalMins?: number;
+  maxAttempts?: number;
+  /** A task this far past its due time is dropped, because running it late would mislead. */
+  maxAgeHours?: number;
+};
+
+export const tasksConfig: Partial<Record<TaskTypes, TaskConfig>> = {
   createCRMEvent: {
     minRetryIntervalMins: IS_PRODUCTION ? 10 : 1,
     maxAttempts: 10,
@@ -32,6 +39,12 @@ export const tasksConfig = {
   webhookDelivery: {
     minRetryIntervalMins: IS_PRODUCTION ? 5 : 1,
     maxAttempts: 3,
+    maxAgeHours: 24,
   },
+  sendWebhook: { maxAgeHours: 24 },
+  triggerHostNoShowWebhook: { maxAgeHours: 24 },
+  triggerGuestNoShowWebhook: { maxAgeHours: 24 },
+  sendAnalyticsEvent: { maxAgeHours: 24 },
+  sendAwaitingPaymentEmail: { maxAgeHours: 24 },
 };
 export default tasks;

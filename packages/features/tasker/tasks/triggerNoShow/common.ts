@@ -12,7 +12,7 @@ import { getMeetingSessionsFromRoomName } from "./getMeetingSessionsFromRoomName
 import type { TTriggerNoShowPayloadSchema, TWebhook } from "./schema";
 import { ZSendNoShowWebhookPayloadSchema } from "./schema";
 
-type OriginalRescheduledBooking=
+type OriginalRescheduledBooking =
   | {
       rescheduledBy?: string | null;
     }
@@ -77,10 +77,10 @@ export function sendWebhookPayload(
           : `Host with email ${hostEmail} didn't join the call or didn't join before ${maxStartTimeHumanReadable}`,
     },
   }).catch((e) => {
+    // The webhook row holds its signing secret, so only its id is logged.
     console.error(
-      `Error executing webhook for event: ${triggerEvent}, URL: ${webhook.subscriberUrl}`,
-      webhook,
-      e
+      `Error executing webhook for event: ${triggerEvent}, webhook: ${webhook.id}`,
+      e instanceof Error ? e.message : "Unknown error"
     );
     return undefined;
   });
@@ -140,7 +140,7 @@ export async function getParticipantsWithEmail(
 
 export const log = logger.getSubLogger({ prefix: ["triggerNoShowTask"] });
 
-export const prepareNoShowTrigger= async (
+export const prepareNoShowTrigger = async (
   payload: string
 ): Promise<
   | {

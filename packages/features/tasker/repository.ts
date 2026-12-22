@@ -1,8 +1,7 @@
-import { prisma } from "@calcom/prisma";
 import type { PrismaClient } from "@calcom/prisma";
+import { prisma } from "@calcom/prisma";
 import { Prisma } from "@calcom/prisma/client";
-
-import { type TaskTypes } from "./tasker";
+import type { TaskTypes } from "./tasker";
 
 const whereSucceeded: Prisma.TaskWhereInput = {
   succeededAt: { not: null },
@@ -36,6 +35,8 @@ const makeWhereUpcomingTasks = (): Prisma.TaskWhereInput => ({
   },
 });
 
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
 type Dependencies = {
   prismaClient: PrismaClient;
 };
@@ -49,7 +50,6 @@ export class TaskRepository {
     options: { scheduledAt?: Date; maxAttempts?: number; referenceUid?: string } = {}
   ) {
     const { scheduledAt, maxAttempts, referenceUid } = options;
-    console.info("Creating task", { type, payload, scheduledAt, maxAttempts });
     const newTask = await this.deps.prismaClient.task.create({
       data: {
         payload,
@@ -59,17 +59,61 @@ export class TaskRepository {
         referenceUid,
       },
     });
+    // Payloads carry webhook secrets and attendee data, so they are never logged.
+    console.info("Created task", { type, id: newTask.id });
     return newTask.id;
   }
 
-  async getNextBatch() {
-    console.info("Getting next batch of tasks", makeWhereUpcomingTasks());
+  async getNextBatch(limit = 100) {
     return this.deps.prismaClient.task.findMany({
       where: makeWhereUpcomingTasks(),
       orderBy: {
         scheduledAt: "asc",
       },
-      take: 1000,
+      take: limit,
+      select: {
+        id: true,
+        type: true,
+        payload: true,
+        attempts: true,
+        maxAttempts: true,
+        scheduledAt: true,
+      },
+    });
+  }
+
+  /**
+   * Takes a lease on a task by moving its due time, so overlapping runs cannot both execute it.
+   * A run that dies leaves the task due again once the lease ends.
+   */
+  async claim(task: { id: string; attempts: number; scheduledAt: Date }, leaseUntil: Date): Promise<boolean> {
+    const { count } = await this.deps.prismaClient.task.updateMany({
+      where: {
+        id: task.id,
+        succeededAt: null,
+        attempts: task.attempts,
+        scheduledAt: task.scheduledAt,
+      },
+      data: {
+        scheduledAt: leaseUntil,
+      },
+    });
+    return count === 1;
+  }
+
+  /** Stops a task from running while keeping the row for inspection. */
+  async expire(task: { id: string; maxAttempts: number }, reason: string) {
+    await this.deps.prismaClient.task.update({
+      where: {
+        id: task.id,
+      },
+      data: {
+        attempts: task.maxAttempts,
+        lastError: reason,
+      },
+      select: {
+        id: true,
+      },
     });
   }
 
@@ -117,9 +161,10 @@ export class TaskRepository {
     minRetryIntervalMins?: number | null;
   }) {
     const failedAttemptTime = new Date();
-    const updatedScheduledAt = minRetryIntervalMins
-      ? new Date(failedAttemptTime.getTime() + 1000 * 60 * minRetryIntervalMins)
-      : undefined;
+    // Always set, otherwise a type without an interval would wait out the lease before its retry.
+    const updatedScheduledAt = new Date(
+      failedAttemptTime.getTime() + 1000 * 60 * (minRetryIntervalMins ?? 0)
+    );
 
     return this.deps.prismaClient.task.update({
       where: {
@@ -129,9 +174,7 @@ export class TaskRepository {
         attempts: { increment: 1 },
         lastError,
         lastFailedAttemptAt: failedAttemptTime,
-        ...(updatedScheduledAt && {
-          scheduledAt: updatedScheduledAt,
-        }),
+        scheduledAt: updatedScheduledAt,
       },
     });
   }
@@ -197,20 +240,15 @@ export class TaskRepository {
     }
   }
 
-  async cleanup() {
-    // TODO: Uncomment this later
-    // return this.deps.prismaClient.task.deleteMany({
-    //   where: {
-    //     OR: [
-    //       // Get tasks that have succeeded
-    //       whereSucceeded,
-    //       // Get tasks where maxAttemps has been reached
-    //       whereMaxAttemptsReached,
-    //     ],
-    //   },
-    // });
+  async cleanup(): Promise<number> {
+    const { count } = await this.deps.prismaClient.task.deleteMany({
+      where: {
+        updatedAt: { lt: new Date(Date.now() - RETENTION_MS) },
+        OR: [whereSucceeded, whereMaxAttemptsReached],
+      },
+    });
+    return count;
   }
-
 }
 
 // Export singleton instance for backward compatibility
