@@ -188,6 +188,9 @@ export const CALCOM_PRIVATE_API_ROUTE = process.env.CALCOM_PRIVATE_API_ROUTE || 
 export const WEBSITE_PRIVACY_POLICY_URL =
   process.env.NEXT_PUBLIC_WEBSITE_PRIVACY_POLICY_URL || "https://cal.com/privacy";
 export const WEBSITE_TERMS_URL = process.env.NEXT_PUBLIC_WEBSITE_TERMS_URL || "https://cal.com/terms";
+export const HAS_OWN_LEGAL_PAGES = Boolean(
+  process.env.NEXT_PUBLIC_WEBSITE_TERMS_URL && process.env.NEXT_PUBLIC_WEBSITE_PRIVACY_POLICY_URL
+);
 export const LINGO_DOT_DEV_API_KEY = process.env.LINGO_DOT_DEV_API_KEY;
 
 /**
