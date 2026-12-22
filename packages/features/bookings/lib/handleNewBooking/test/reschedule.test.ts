@@ -2288,7 +2288,7 @@ describe("handleNewBooking", () => {
             name: "RR Host 1",
             email: "rrhost1@example.com",
             id: 101,
-            schedules: [TestData.schedules.IstWorkHours],
+            schedules: [{ ...TestData.schedules.IstEveningShift, id: 2 }],
             credentials: [getGoogleCalendarCredential()],
             selectedCalendars: [TestData.selectedCalendars.google],
           });
@@ -2330,6 +2330,7 @@ describe("handleNewBooking", () => {
                   uid: uidOfBookingToBeRescheduled,
                   eventTypeId: 1,
                   userId: 101,
+                  title: `${booker.name} and ${roundRobinHost1.name}: Team Meeting`,
                   status: BookingStatus.ACCEPTED,
                   startTime: `${plus1DateString}T05:00:00.000Z`,
                   endTime: `${plus1DateString}T05:15:00.000Z`,
@@ -2404,7 +2405,8 @@ describe("handleNewBooking", () => {
           expect(createdBooking.startTime?.toISOString()).toBe(`${plus1DateString}T04:00:00.000Z`);
           expect(createdBooking.endTime?.toISOString()).toBe(`${plus1DateString}T04:15:00.000Z`);
 
-          expect(createdBooking.title).toBe(`${booker.name} and ${roundRobinHost1.name}: Team Meeting`);
+          expect(createdBooking.userId).toBe(roundRobinHost2.id);
+          expect(createdBooking.title).toBe(`${booker.name} and ${roundRobinHost2.name}: Team Meeting`);
 
           await expectBookingInDBToBeRescheduledFromTo({
             from: {
@@ -2424,7 +2426,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
+          await expectSuccessfulRoundRobinReschedulingEmails({
             prevOrganizer: roundRobinHost1,
             newOrganizer: roundRobinHost2,
             emails,
@@ -2573,7 +2575,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
+          await expectSuccessfulRoundRobinReschedulingEmails({
             prevOrganizer: roundRobinHost1,
             newOrganizer: roundRobinHost1, // Round robin host 2 is not available and it will be rescheduled to same user
             emails,
@@ -2775,7 +2777,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
+          await expectSuccessfulRoundRobinReschedulingEmails({
             prevOrganizer: roundRobinHost1,
             newOrganizer: roundRobinHost1, // Round robin host 2 is not available and it will be rescheduled to same user
             emails,
@@ -2933,8 +2935,9 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
-            prevOrganizer: roundRobinHost1,
+          // The original booking belonged to host 2 and the assertions above move it to host 1.
+          await expectSuccessfulRoundRobinReschedulingEmails({
+            prevOrganizer: roundRobinHost2,
             newOrganizer: roundRobinHost1,
             emails,
           });
@@ -3090,7 +3093,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          expectSuccessfulRoundRobinReschedulingEmails({
+          await expectSuccessfulRoundRobinReschedulingEmails({
             prevOrganizer: hostOfOriginalBooking,
             newOrganizer: otherHost,
             emails,

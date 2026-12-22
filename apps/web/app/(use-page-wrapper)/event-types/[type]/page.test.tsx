@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -105,5 +107,10 @@ describe("event-types/[type] page", () => {
     mocks.caller.mockResolvedValue({ eventType: { teamId: TEAM_ID, users: [] } });
     mocks.checkPermission.mockResolvedValue(false);
     await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  // A loading.tsx makes Next flush a 200 skeleton before notFound() runs, so a missing or foreign event answered 200.
+  it("has no loading.tsx in the segment, so notFound() can still set a 404 status", () => {
+    expect(existsSync(join(__dirname, "loading.tsx"))).toBe(false);
   });
 });

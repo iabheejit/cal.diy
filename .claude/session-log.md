@@ -60,3 +60,14 @@
 ## 2026-12-21 | M4→M5 | post-compact checkpoint
 - M4 merged (PR #3, d04ca1c) and deployed; production smoke workflow wf_7fff1fb3-98e running.
 <!-- RESUME: read M4 prod smoke result (wf_7fff1fb3-98e), report, give smoke cleanup SQL; then /mr-fox-plan M5 with M4 carry list + owner decisions -->
+
+## 2026-12-22 | Milestone 5 | orchestra build, 3 of 4 workstreams merged
+- Next.js 16.4.6, WS1 banner, WS3 hardening and WS4 E2E/docs merged on milestone/5-teams-launch; WS2 rate limiting fixes (d26906d) under adversarial re-verification.
+- Checks before WS4 merge: web tsc 0, features tsc 89 (baseline), logo rollback proven on Postgres. Teams E2E fails with the v4.0.1 bug restored.
+**Resume**: <!-- RESUME: read workflow wf_d6c7a6f2-cdb result; merge m5/pr2-ratelimit; rebuild; full tests + both E2E specs; /mr-fox-milestone-complete; PR to main; production smoke + x-real-ip gate -->
+
+## 2026-12-22 | Milestone 5 | release candidate, not merged or deployed
+- Audit follow-ups merged; last review APPROVE. Own CI workflow added (fork-checks.yml); GitHub Actions has never run here, the owner has to enable it.
+- Checks on 7d036be: 4,891 tests pass (both shards exit 0), web tsc 0, features tsc 89 (baseline), build 0, both E2E pass, test files under /api/book answer 404.
+- Restore test: the owner restores the daily backup into a new service from the Railway dashboard. The available restore tool swaps the live volume, and point-in-time recovery is off.
+**Resume**: <!-- RESUME: get reserved-slug count from owner (AC 8), take Postgres backup, runbook steps 1-6, merge the M5 PR, client address check, production smoke, then mark M5 COMPLETED; require "Fork unit tests" and "Fork web types" on main once both have passed -->

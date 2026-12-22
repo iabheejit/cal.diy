@@ -1,3 +1,4 @@
+import { TeamPublicService } from "@calcom/features/teams/services/TeamPublicService";
 import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IAvailableSlotsService } from "./util";
@@ -6,7 +7,8 @@ import { AvailableSlotsService } from "./util";
 const orgDetails = { currentOrgDomain: null, isValidOrgDomain: false };
 
 describe("AvailableSlotsService.getEventTypeId", () => {
-  const teamRepo = { findBySlug: vi.fn() };
+  // The real TeamPublicService is used so slug normalisation and reserved-slug handling are covered, not mocked.
+  const teamRepo = { findBySlug: vi.fn(), findPublicEventTypesByTeamId: vi.fn() };
   const eventTypeRepo = { findFirstEventTypeId: vi.fn() };
   const userRepo = { findUsersByUsername: vi.fn() };
   let service: AvailableSlotsService;
@@ -23,14 +25,17 @@ describe("AvailableSlotsService.getEventTypeId", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     service = new AvailableSlotsService({
-      teamRepo,
+      teamPublicService: new TeamPublicService({
+        teamRepository: teamRepo,
+        membershipRepository: { findAcceptedByTeamIdIncludePublicUser: vi.fn() },
+      }),
       eventTypeRepo,
       userRepo,
     } as unknown as IAvailableSlotsService);
   });
 
   it("resolves a team event by team slug and event slug", async () => {
-    teamRepo.findBySlug.mockResolvedValue({ id: 7 });
+    teamRepo.findBySlug.mockResolvedValue({ id: 7, slug: "acme" });
     eventTypeRepo.findFirstEventTypeId.mockResolvedValue({ id: 42 });
 
     await expect(getEventTypeId({ slug: "acme", eventTypeSlug: "rr", isTeamEvent: true })).resolves.toBe(42);
@@ -38,6 +43,23 @@ describe("AvailableSlotsService.getEventTypeId", () => {
     expect(teamRepo.findBySlug).toHaveBeenCalledWith({ slug: "acme" });
     expect(eventTypeRepo.findFirstEventTypeId).toHaveBeenCalledWith({ slug: "rr", teamId: 7 });
     expect(userRepo.findUsersByUsername).not.toHaveBeenCalled();
+  });
+
+  it("resolves a mixed-case team slug through the public team lookup", async () => {
+    teamRepo.findBySlug.mockResolvedValue({ id: 7, slug: "acme" });
+    eventTypeRepo.findFirstEventTypeId.mockResolvedValue({ id: 42 });
+
+    await expect(getEventTypeId({ slug: "AcMe", eventTypeSlug: "rr", isTeamEvent: true })).resolves.toBe(42);
+
+    expect(teamRepo.findBySlug).toHaveBeenCalledWith({ slug: "acme" });
+    expect(eventTypeRepo.findFirstEventTypeId).toHaveBeenCalledWith({ slug: "rr", teamId: 7 });
+  });
+
+  it("throws NOT_FOUND for a reserved slug without querying", async () => {
+    await expect(
+      getEventTypeId({ slug: "settings", eventTypeSlug: "rr", isTeamEvent: true })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(teamRepo.findBySlug).not.toHaveBeenCalled();
   });
 
   it("throws NOT_FOUND for an unknown team slug", async () => {
@@ -50,7 +72,7 @@ describe("AvailableSlotsService.getEventTypeId", () => {
   });
 
   it("throws NOT_FOUND when the event slug only exists in another team", async () => {
-    teamRepo.findBySlug.mockResolvedValue({ id: 7 });
+    teamRepo.findBySlug.mockResolvedValue({ id: 7, slug: "acme" });
     eventTypeRepo.findFirstEventTypeId.mockImplementation(async ({ teamId }: { teamId: number }) =>
       teamId === 8 ? { id: 99 } : null
     );

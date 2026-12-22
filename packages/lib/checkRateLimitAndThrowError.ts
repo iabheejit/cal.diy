@@ -1,4 +1,5 @@
 import { HttpError } from "./http-error";
+import { logRateLimitRejection } from "./logRateLimitRejection";
 import type { RateLimitHelper } from "./rateLimit";
 import { rateLimiter } from "./rateLimit";
 
@@ -12,6 +13,7 @@ export async function checkRateLimitAndThrowError({
   if (onRateLimiterResponse) onRateLimiterResponse(response);
   const { success, reset } = response;
   if (!success) {
+    logRateLimitRejection(identifier, rateLimitingType);
     const convertToSeconds = (ms: number) => Math.floor(ms / 1000);
     const secondsToWait = Math.max(0, convertToSeconds(reset - Date.now()));
     throw new HttpError({

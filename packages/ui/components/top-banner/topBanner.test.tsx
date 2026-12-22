@@ -40,4 +40,10 @@ describe("Tests for TopBanner component", () => {
     const variant = await screen.findByTestId("variant-warning");
     expect(variant).toBeInTheDocument();
   });
+
+  test("Should give the default variant a dark mode background", () => {
+    render(<TopBanner text="the banner test" />);
+
+    expect(screen.getByTestId("banner").className).toContain("dark:[background-image:");
+  });
 });

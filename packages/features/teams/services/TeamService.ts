@@ -5,7 +5,7 @@ import type { UserRepository } from "@calcom/features/users/repositories/UserRep
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import logger from "@calcom/lib/logger";
-import { isReservedTeamSlug } from "@calcom/lib/reservedSlugs";
+import { isReservedTeamSlugOnWrite } from "@calcom/lib/reservedSlugs";
 import slugify from "@calcom/lib/slugify";
 import { MembershipRole } from "@calcom/prisma/enums";
 import type { ITeamInviteNotifier, TeamInviteNotification } from "../lib/TeamInviteNotifier";
@@ -23,7 +23,7 @@ export const TEAM_INVITE_EXPIRY_DAYS = 7;
 
 export interface ITeamServiceDeps {
   teamRepository: TeamRepository;
-  teamLogoRepository: Pick<TeamLogoRepository, "upsertByTeamId" | "deleteByTeamId">;
+  teamLogoRepository: Pick<TeamLogoRepository, "replaceByTeamId" | "deleteByTeamId">;
   membershipRepository: MembershipRepository;
   userRepository: Pick<UserRepository, "findByEmail">;
   inviteTokenRepository: TeamInviteTokenRepository;
@@ -89,7 +89,7 @@ export class TeamService {
   }
 
   async update({ teamId, userId, data }: Actor & { data: TeamUpdateInput }) {
-    await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
+    const { team } = await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
 
     const update: TeamUpdateInput = { ...data };
     if (data.name !== undefined) {
@@ -97,7 +97,9 @@ export class TeamService {
       if (!update.name) throw ErrorWithCode.Factory.BadRequest("Team name is required");
     }
     if (data.slug !== undefined && data.slug !== null) {
-      update.slug = await this.resolveAvailableSlug(data.slug, teamId);
+      // A team created before a word was reserved keeps working: only a changed URL is checked.
+      update.slug =
+        slugify(data.slug) === team.slug ? team.slug : await this.resolveAvailableSlug(data.slug, teamId);
     }
 
     return this.deps.teamRepository.update({ id: teamId, data: update });
@@ -106,8 +108,7 @@ export class TeamService {
   async uploadLogo({ teamId, userId, logo }: Actor & { logo: string }) {
     await this.requireRole({ teamId, userId }, MembershipRole.ADMIN);
     const data = await normalizeTeamLogo(logo);
-    const { objectKey } = await this.deps.teamLogoRepository.upsertByTeamId({ teamId, data });
-    return this.deps.teamRepository.update({ id: teamId, data: { logoUrl: `/api/avatar/${objectKey}.png` } });
+    return this.deps.teamLogoRepository.replaceByTeamId({ teamId, data });
   }
 
   async removeLogo({ teamId, userId }: Actor) {
@@ -296,7 +297,7 @@ export class TeamService {
   private async resolveAvailableSlug(rawSlug: string, excludeTeamId?: number): Promise<string> {
     const slug = slugify(rawSlug);
     if (!slug) throw ErrorWithCode.Factory.BadRequest("Team URL can't be empty");
-    if (isReservedTeamSlug(slug)) throw ErrorWithCode.Factory.BadRequest("team_slug_reserved");
+    if (isReservedTeamSlugOnWrite(slug)) throw ErrorWithCode.Factory.BadRequest("team_slug_reserved");
     if (await this.deps.teamRepository.isSlugTaken({ slug, excludeTeamId })) {
       throw ErrorWithCode.Factory.BadRequest("slug_taken");
     }

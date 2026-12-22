@@ -8,6 +8,7 @@ import type { TraceContext } from "@calcom/lib/tracing";
 import type { SchedulingType } from "@calcom/prisma/enums";
 
 import type { ExtendedBookingCreateBody } from "../bookingCreateBodySchema";
+import type { VerifyBookerCode } from "../handleNewBooking/createBookerCodeVerifier";
 import type { RegularBookingService } from "../service/RegularBookingService";
 
 export type BookingDataSchemaGetter = typeof getBookingDataSchema | typeof getBookingDataSchemaForApi;
@@ -40,9 +41,15 @@ export type CreateBookingMeta = {
   traceContext?: TraceContext;
 } & PlatformParams;
 
+// Only RegularBookingService reads this; RecurringBookingService creates its own verifier per request.
+export type RegularBookingMeta = CreateBookingMeta & {
+  // Shared by the occurrences of a recurring request, see createBookerCodeVerifier.
+  verifyBookerCode?: VerifyBookerCode;
+};
+
 export type BookingHandlerInput = {
   bookingData: CreateRegularBookingData;
-} & CreateBookingMeta;
+} & RegularBookingMeta;
 
 // TODO: In a followup PR, we working on defining the type here itself instead of inferring it.
 export type RegularBookingCreateResult = Awaited<ReturnType<RegularBookingService["createBooking"]>>;

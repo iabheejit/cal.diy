@@ -10,6 +10,9 @@ async function http<T>(path: string, config: RequestInit): Promise<T> {
       request,
       {
         ...response,
+        // status and url are prototype getters on Response, so the spread above drops them
+        status: response.status,
+        url: response.url,
         statusText: errJson.message || response.statusText,
       },
       errJson

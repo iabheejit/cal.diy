@@ -3,28 +3,35 @@ import { ErrorCode } from "@calcom/lib/errorCodes";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import { extractBaseEmail } from "@calcom/lib/extract-base-email";
 import { getBlacklistedGuestEmails } from "@calcom/lib/getBlacklistedGuestEmails";
+import { HttpError } from "@calcom/lib/http-error";
 import prisma from "@calcom/prisma";
+import type { VerifyBookerCode } from "./createBookerCodeVerifier";
 
 export const checkIfBookerEmailIsBlocked = async ({
   bookerEmail,
   loggedInUserId,
   verificationCode,
   isReschedule,
+  verifyBookerCode = verifyCodeUnAuthenticated,
 }: {
   bookerEmail: string;
   loggedInUserId?: number;
   verificationCode?: string;
   isReschedule: boolean;
+  verifyBookerCode?: VerifyBookerCode;
 }) => {
   const baseEmail = extractBaseEmail(bookerEmail);
+  // Accounts are stored lowercased, so the lookup must be too or "Jane@x.com" skips Jane's setting. The
+  // code below is still checked against the spelling it was issued for.
+  const normalizedBaseEmail = baseEmail.toLowerCase();
 
-  const blacklistedByEnv = getBlacklistedGuestEmails().includes(baseEmail.toLowerCase());
+  const blacklistedByEnv = getBlacklistedGuestEmails().includes(normalizedBaseEmail);
 
   const user = await prisma.user.findFirst({
     where: {
       OR: [
         {
-          email: baseEmail,
+          email: normalizedBaseEmail,
           emailVerified: {
             not: null,
           },
@@ -32,7 +39,7 @@ export const checkIfBookerEmailIsBlocked = async ({
         {
           secondaryEmails: {
             some: {
-              email: baseEmail,
+              email: normalizedBaseEmail,
               emailVerified: {
                 not: null,
               },
@@ -65,8 +72,9 @@ export const checkIfBookerEmailIsBlocked = async ({
       let isValid = false;
 
       try {
-        isValid = await verifyCodeUnAuthenticated(baseEmail, verificationCode);
-      } catch {
+        isValid = await verifyBookerCode(baseEmail, verificationCode);
+      } catch (error) {
+        if (error instanceof HttpError && error.statusCode === 429) throw error;
         throw new ErrorWithCode(
           ErrorCode.UnableToValidateVerificationCode,
           "There was an error validating the verification code"

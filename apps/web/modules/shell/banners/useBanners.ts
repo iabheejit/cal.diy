@@ -9,6 +9,12 @@ import type { AllBannerProps } from "./LayoutBanner";
 const useBannersInternal = () => {
   const { data: getUserTopBanners, isPending } = trpc.viewer.me.getUserTopBanners.useQuery();
   const { data: userSession } = useSession();
+  // Reuses the teams list query: the listing page and settings sidebar share its cache,
+  // and accepting or declining an invite already invalidates it, which clears the banner.
+  const { data: pendingInviteCount } = trpc.viewer.teams.list.useQuery(undefined, {
+    enabled: !!userSession,
+    select: (data) => data.pendingInvites.length,
+  });
 
   if (isPending || !userSession) return null;
 
@@ -20,7 +26,9 @@ const useBannersInternal = () => {
     impersonationBanner: userImpersonatedByUID ? userSession : null,
   };
 
-  const allBanners: AllBannerProps = Object.assign({}, getUserTopBanners, userSessionBanners);
+  const allBanners: AllBannerProps = Object.assign({}, getUserTopBanners, userSessionBanners, {
+    teamInviteBanner: pendingInviteCount ?? 0,
+  });
 
   return allBanners;
 };

@@ -4,17 +4,18 @@ import { getRegularBookingService } from "@calcom/features/bookings/di/RegularBo
 import { BotDetectionService } from "@calcom/features/bot-detection";
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import { FeaturesRepository } from "@calcom/features/flags/features.repository";
-import { checkRateLimitAndThrowError } from "@calcom/lib/checkRateLimitAndThrowError";
+import { checkIpRateLimitAndThrowError } from "@calcom/lib/checkIpRateLimitAndThrowError";
 import getIP from "@calcom/lib/getIP";
 import { checkCfTurnstileToken } from "@calcom/lib/server/checkCfTurnstileToken";
 import { defaultResponder } from "@calcom/lib/server/defaultResponder";
-import { piiHasher } from "@calcom/lib/server/PiiHasher";
 import type { TraceContext } from "@calcom/lib/tracing";
 import { prisma } from "@calcom/prisma";
 import { CreationSource } from "@calcom/prisma/enums";
 import type { NextApiRequest } from "next";
 
 async function handler(req: NextApiRequest & { userId?: number; traceContext: TraceContext }) {
+  // A missing body must reach validation as an empty object and not throw while destructuring.
+  req.body = req.body ?? {};
   const userIp = getIP(req);
 
   if (process.env.NEXT_PUBLIC_CLOUDFLARE_USE_TURNSTILE_IN_BOOKER === "1") {
@@ -34,15 +35,21 @@ async function handler(req: NextApiRequest & { userId?: number; traceContext: Tr
     headers: req.headers,
   });
 
-  await checkRateLimitAndThrowError({
-    rateLimitingType: "core",
-    identifier: `createBooking:${piiHasher.hash(userIp)}`,
-  });
+  await checkIpRateLimitAndThrowError({ request: req, identifierPrefix: "createBooking" });
 
   const session = await getServerSession({ req });
+  // Set by RecurringBookingService only. Taken from the request, allRecurringDates without
+  // isFirstRecurringSlot skips the availability check and books over a busy slot.
+  const {
+    allRecurringDates: _allRecurringDates,
+    isFirstRecurringSlot: _isFirstRecurringSlot,
+    numSlotsToCheckForAvailability: _numSlotsToCheckForAvailability,
+    currentRecurringIndex: _currentRecurringIndex,
+    ...bookingData
+  } = req.body;
   /* To mimic API behavior and comply with types */
   req.body = {
-    ...req.body,
+    ...bookingData,
     creationSource: CreationSource.WEBAPP,
   };
 

@@ -14,7 +14,9 @@ export type TopBannerProps = {
 };
 
 const variantClassName = {
-  default: "[background-image:radial-gradient(162.05%_170%_at_109.58%_35%,_#667593_0%,_#E3E3E3_100%)]",
+  // The light gradient ends at #E3E3E3, which cannot hold the near-white text-emphasis used in dark mode.
+  default:
+    "[background-image:radial-gradient(162.05%_170%_at_109.58%_35%,_#667593_0%,_#E3E3E3_100%)] dark:[background-image:radial-gradient(162.05%_170%_at_109.58%_35%,_#3A4458_0%,_#1B1F29_100%)]",
   warning: "bg-orange-400",
   error: "bg-red-400",
 };

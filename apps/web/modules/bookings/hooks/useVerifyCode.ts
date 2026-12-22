@@ -1,7 +1,6 @@
-import { useState } from "react";
-
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { trpc } from "@calcom/trpc/react";
+import { useState } from "react";
 
 export type UseVerifyCodeReturnType = ReturnType<typeof useVerifyCode>;
 
@@ -17,8 +16,11 @@ export const useVerifyCode = ({ onSuccess }: UseVerifyCodeProps) => {
   const [value, setValue] = useState("");
   const [hasVerified, setHasVerified] = useState(false);
 
-  const verifyCodeMutationUserSessionRequired = { mutate: (..._args: unknown[]) => {}, mutateAsync: async () => ({}), isPending: false };
-
+  const verifyCodeMutationUserSessionRequired = {
+    mutate: (..._args: unknown[]) => {},
+    mutateAsync: async () => ({}),
+    isPending: false,
+  };
 
   const verifyCodeMutationUserSessionNotRequired = trpc.viewer.auth.verifyCodeUnAuthenticated.useMutation({
     onSuccess: (data) => {
@@ -28,9 +30,11 @@ export const useVerifyCode = ({ onSuccess }: UseVerifyCodeProps) => {
     onError: (err) => {
       setIsPending(false);
       setHasVerified(false);
-      if (err.message === "invalid_code") {
-        setError(t("code_provided_invalid"));
+      if (err.data?.code === "TOO_MANY_REQUESTS") {
+        setError(t("too_many_verification_attempts"));
+        return;
       }
+      setError(err.message === "invalid_code" ? t("code_provided_invalid") : t("something_went_wrong"));
     },
   });
 

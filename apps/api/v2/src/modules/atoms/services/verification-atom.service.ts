@@ -1,18 +1,23 @@
+import {
+  checkEmailVerificationRequired,
+  sendEmailVerificationByCode,
+  verifyCodeAuthenticated,
+  verifyCodeUnAuthenticated,
+} from "@calcom/platform-libraries";
+import { HttpError } from "@calcom/platform-libraries/errors";
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { AtomsSecondaryEmailsRepository } from "@/modules/atoms/atoms-secondary-emails.repository";
 import { CheckEmailVerificationRequiredParams } from "@/modules/atoms/inputs/check-email-verification-required-params";
 import { GetVerifiedEmailsInput } from "@/modules/atoms/inputs/get-verified-emails-params";
 import { SendVerificationEmailInput } from "@/modules/atoms/inputs/send-verification-email.input";
 import { VerifyEmailCodeInput } from "@/modules/atoms/inputs/verify-email-code.input";
-import { UserWithProfile } from "@/modules/users/users.repository";
-import { UsersRepository } from "@/modules/users/users.repository";
-import { Injectable, BadRequestException, UnauthorizedException } from "@nestjs/common";
-
-import {
-  verifyCodeUnAuthenticated,
-  verifyCodeAuthenticated,
-  sendEmailVerificationByCode,
-  checkEmailVerificationRequired,
-} from "@calcom/platform-libraries";
+import { UsersRepository, UserWithProfile } from "@/modules/users/users.repository";
 
 @Injectable()
 export class VerificationAtomsService {
@@ -29,6 +34,9 @@ export class VerificationAtomsService {
     try {
       return await verifyCodeUnAuthenticated(input.email, input.code);
     } catch (error) {
+      if (error instanceof HttpError && error.statusCode === 429) {
+        throw new HttpException(error.message, HttpStatus.TOO_MANY_REQUESTS);
+      }
       if (error instanceof Error) {
         if (error.message === "invalid_code") {
           throw new BadRequestException("Invalid verification code");

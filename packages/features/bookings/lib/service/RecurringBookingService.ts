@@ -2,6 +2,8 @@ import type { CreateBookingMeta, CreateRecurringBookingData } from "@calcom/feat
 import type { BookingResponse } from "@calcom/features/bookings/types";
 import { type CreationSource, SchedulingType } from "@calcom/prisma/enums";
 import type { AppsStatus } from "@calcom/types/Calendar";
+import { createBookerCodeVerifier } from "../handleNewBooking/createBookerCodeVerifier";
+import { assertValidRecurringSeriesShape } from "../handleNewBooking/validateRecurringSeries";
 import type { IBookingService } from "../interfaces/IBookingService";
 import type { RegularBookingService } from "./RegularBookingService";
 export type BookingHandlerInput = {
@@ -20,6 +22,7 @@ export const handleNewRecurringBooking = async function (
     creationSource: CreationSource;
   }
 ): Promise<BookingResponse[]> {
+  assertValidRecurringSeriesShape(input.bookingData);
   const data = input.bookingData;
   const { regularBookingService } = deps;
   const createdBookings: BookingResponse[] = [];
@@ -46,6 +49,7 @@ export const handleNewRecurringBooking = async function (
     platformBookingUrl: input.platformBookingUrl,
     platformBookingLocation: input.platformBookingLocation,
     areCalendarEventsEnabled: input.areCalendarEventsEnabled,
+    verifyBookerCode: createBookerCodeVerifier(),
   };
 
   if (isRoundRobin) {

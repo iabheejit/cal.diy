@@ -38,4 +38,11 @@ describe("useScheduleForEvent", () => {
     );
     expect(useScheduleMock).toHaveBeenCalledWith(expect.objectContaining({ useApiV2: true }));
   });
+
+  it("exposes the query error so the booker can tell a rate-limited visitor from an empty calendar", () => {
+    const error = { data: { code: "TOO_MANY_REQUESTS" } };
+    useScheduleMock.mockReturnValue({ data: undefined, isPending: false, isError: true, error });
+    const { result } = renderHook(() => useScheduleForEvent({ username: "acme", eventSlug: "rr" }));
+    expect(result.current.error).toBe(error);
+  });
 });

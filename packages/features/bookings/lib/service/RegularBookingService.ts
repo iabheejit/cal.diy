@@ -18,8 +18,8 @@ import { verifyCodeUnAuthenticated } from "@calcom/features/auth/lib/verifyCodeU
 import type {
   BookingDataSchemaGetter,
   BookingHandlerInput,
-  CreateBookingMeta,
   CreateRegularBookingData,
+  RegularBookingMeta,
 } from "@calcom/features/bookings/lib/dto/types";
 import EventManager, { placeholderCreatedEvent } from "@calcom/features/bookings/lib/EventManager";
 import { getAssignmentReasonCategory } from "@calcom/features/bookings/lib/getAssignmentReasonCategory";
@@ -109,6 +109,7 @@ import { scheduleNoShowTriggers } from "../handleNewBooking/scheduleNoShowTrigge
 import type { IEventTypePaymentCredentialType, Invitee, IsFixedAwareUser } from "../handleNewBooking/types";
 import { validateBookingTimeIsNotOutOfBounds } from "../handleNewBooking/validateBookingTimeIsNotOutOfBounds";
 import { validateEventLength } from "../handleNewBooking/validateEventLength";
+import { assertRecurringSeriesWithinEventTypeCount } from "../handleNewBooking/validateRecurringSeries";
 import handleSeats from "../handleSeats/handleSeats";
 import type { IBookingService } from "../interfaces/IBookingService";
 import type { BookingEventHandlerService } from "../onBookingEvents/BookingEventHandlerService";
@@ -506,6 +507,7 @@ async function handler(
     skipEventLimitsCheck = false,
     skipCalendarSyncTaskCreation = false,
     traceContext: passedTraceContext,
+    verifyBookerCode = verifyCodeUnAuthenticated,
   } = input;
   let bookingEmailsAndSmsTaskerAction: BookingActionType = BookingActionMap.requested;
 
@@ -537,6 +539,14 @@ async function handler(
         }
       : null,
   });
+
+  if (eventType) {
+    assertRecurringSeriesWithinEventTypeCount({
+      occurrences: rawBookingData.allRecurringDates?.length,
+      recurringCount: rawBookingData.recurringCount,
+      recurringEvent: eventType.recurringEvent,
+    });
+  }
 
   const bookingDataSchema = bookingDataSchemaGetter({
     view: rawBookingData.rescheduleUid ? "reschedule" : "booking",
@@ -584,6 +594,7 @@ async function handler(
       bookerEmail,
       verificationCode: reqBody.verificationCode,
       isReschedule: !!rawBookingData.rescheduleUid,
+      verifyBookerCode,
     });
   } catch (error) {
     if (error instanceof ErrorWithCode) {
@@ -620,8 +631,9 @@ async function handler(
     }
 
     try {
-      await verifyCodeUnAuthenticated(bookerEmail, verificationCode);
-    } catch {
+      await verifyBookerCode(bookerEmail, verificationCode);
+    } catch (error) {
+      if (error instanceof HttpError && error.statusCode === 429) throw error;
       throw new HttpError({
         statusCode: 400,
         message: "invalid_verification_code",
@@ -2652,7 +2664,7 @@ export class RegularBookingService implements IBookingService {
     }
   }
 
-  async createBooking(input: { bookingData: CreateRegularBookingData; bookingMeta?: CreateBookingMeta }) {
+  async createBooking(input: { bookingData: CreateRegularBookingData; bookingMeta?: RegularBookingMeta }) {
     return handler.bind(this)(
       {
         bookingData: input.bookingData,
@@ -2662,7 +2674,10 @@ export class RegularBookingService implements IBookingService {
     );
   }
 
-  async rescheduleBooking(input: { bookingData: CreateRegularBookingData; bookingMeta?: CreateBookingMeta }) {
+  async rescheduleBooking(input: {
+    bookingData: CreateRegularBookingData;
+    bookingMeta?: RegularBookingMeta;
+  }) {
     return handler.bind(this)(
       {
         bookingData: input.bookingData,
@@ -2677,7 +2692,7 @@ export class RegularBookingService implements IBookingService {
    */
   async createBookingForApiV1(input: {
     bookingData: CreateRegularBookingData;
-    bookingMeta?: CreateBookingMeta;
+    bookingMeta?: RegularBookingMeta;
     bookingDataSchemaGetter: BookingDataSchemaGetter;
   }) {
     return handler.bind(this)(
