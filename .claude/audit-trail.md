@@ -379,3 +379,38 @@
 - D2 reopened: a uniform message alone hides nothing (members list, repeat invites, expiry differ). Reviewer prefers keeping current behaviour unless strangers will create teams.
 - Sizing: oversized. M5a = AC 1, 2, 4–9, 11, 12. M5b = AC 3 (if full parity) and AC 10.
 - Outside the plan: `BaseEmail.sendEmail` logs SMTP failures without throwing, so the invite rollback never runs and the admin sees success.
+
+### CTO Consolidated — Milestone 5 (2026-12-22)
+**Audited**: merged result at 4d1afc3, five auditors, each blocking finding re-checked by a second reviewer.
+
+| Auditor | Verdict |
+|---|---|
+| Priya (security) | WARN: nothing new blocks; four booking or limiter bypasses, all already on main |
+| Kavitha (delivery) | DRIFTED: AC 8 count, AC 9 evidence and AC 12 still to record |
+| Rajan (architecture) | SOUND (read-only audit, nothing executed) |
+| Arjun (engineering) | NEEDS_WORK, CLEAN once his branch is merged |
+| Sanjay (operations) | OPERATIONAL_RISK: merge his branch, run the client address check first after deploy |
+
+**Auto-fixed and merged**
+- `allRecurringDates` in a normal booking request skipped the availability check (double booking).
+- A booker email typed with different capitals skipped the owner's verification requirement; the code-guess limit had the same gap.
+- Limited booking pages retried for about 7 seconds before the alert; both query clients now share one retry rule.
+- The login page lost `NEXT_PUBLIC_DISABLE_SIGNUP` in the browser through a `node:process` import.
+- Rate-limit refusals are logged once a minute per limit; M5 release runbook, `.env.example`, README and API docs corrected.
+
+**In progress on m5/pr5-audit-followups**
+- Cap a recurring request to the event type's own count; one event type per request.
+- Test files under `pages/api` were served as routes; moved out.
+- Credentials in the debug login log; translated booking 429; round-robin email assertions that never guarded anything; internal-only booking verifier type.
+
+**Carried to the next milestone**
+- Invite email refused by the mail server still shows "Invite sent" (`BaseEmail.sendEmail` only logs).
+- Later occurrences inside the allowed count are not checked for availability (existing behaviour).
+- `sharp` 0.33.5 advisories; not reachable through team logos. Upgrade to 0.35.5.
+- Biome `noProcessGlobal` autofix breaks `NEXT_PUBLIC_*` in client code.
+- API v2 slots wiring lacks `teamPublicService`; fix before API v2 is ever deployed.
+
+**Escalations requiring decision (none block the release)**
+- Enable GitHub Actions on the fork and require Unit and Check types on main; no workflow has ever run.
+- One test restore of the Postgres backup.
+- Optional server-side off switch for the in-process limiter.
