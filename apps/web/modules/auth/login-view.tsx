@@ -1,6 +1,5 @@
 "use client";
 
-import process from "node:process";
 import { ErrorCode } from "@calcom/features/auth/lib/ErrorCode";
 import { HOSTED_CAL_FEATURES, WEBAPP_URL, WEBSITE_URL } from "@calcom/lib/constants";
 import { emailRegex } from "@calcom/lib/emailSchema";
@@ -170,6 +169,7 @@ export default function Login({
 
   const showSocialLogin = isGoogleLoginEnabled || isOutlookLoginEnabled;
   const showSignupLink =
+    // biome-ignore lint/correctness/noProcessGlobal: Next inlines NEXT_PUBLIC_* only on the global; with node:process imported the browser reads undefined and shows the link
     process.env.NEXT_PUBLIC_DISABLE_SIGNUP !== "true" && searchParams?.get("register") !== "false";
 
   return (

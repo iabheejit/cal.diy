@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ErrorCode } from "@calcom/features/auth/lib/ErrorCode";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -100,5 +102,13 @@ describe("login page when sign-in is rate limited", () => {
 
     expect(await screen.findByText("something_went_wrong")).toBeInTheDocument();
     expect(screen.queryByText("too_many_login_attempts")).not.toBeInTheDocument();
+  });
+});
+
+describe("login page signup link", () => {
+  // Next replaces NEXT_PUBLIC_* in browser code only when `process` is the global. The Biome autofix for
+  // noProcessGlobal adds this import, after which the link shows even with NEXT_PUBLIC_DISABLE_SIGNUP=true.
+  it("does not import node:process, so NEXT_PUBLIC_DISABLE_SIGNUP reaches the browser", () => {
+    expect(readFileSync(join(__dirname, "login-view.tsx"), "utf8")).not.toMatch(/from "(node:)?process"/);
   });
 });
