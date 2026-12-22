@@ -122,6 +122,7 @@ export const useScheduleForEvent = ({
     data: schedule?.data,
     isPending: schedule?.isPending,
     isError: schedule?.isError,
+    error: schedule?.error,
     isSuccess: schedule?.isSuccess,
     isLoading: schedule?.isLoading,
     invalidate: schedule?.invalidate,

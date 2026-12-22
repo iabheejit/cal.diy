@@ -1,3 +1,5 @@
+import process from "node:process";
+import { HttpError } from "@calcom/lib/http-error";
 import { IdentityProvider, UserPermissionRole } from "@calcom/prisma/enums";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorCode } from "./ErrorCode";
@@ -32,12 +34,17 @@ vi.mock("./verifyPassword", () => ({
   verifyPassword: vi.fn(),
 }));
 
+vi.mock("@calcom/lib/checkIpRateLimitAndThrowError", () => ({
+  checkIpRateLimitAndThrowError: vi.fn().mockResolvedValue(null),
+}));
+
 vi.mock("@calcom/lib/checkRateLimitAndThrowError", () => ({
   checkRateLimitAndThrowError: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@calcom/lib/server/PiiHasher", () => ({
   hashEmail: vi.fn((email: string) => `hashed_${email}`),
+  piiHasher: { hash: vi.fn((value: string) => `hashed_${value}`) },
 }));
 
 vi.mock("@calcom/lib/totp", () => ({
@@ -451,6 +458,105 @@ describe("CredentialsProvider authorize", () => {
       } finally {
         process.env.CALENDSO_ENCRYPTION_KEY = originalKey;
       }
+    });
+  });
+
+  describe("login rate limit key", () => {
+    const credentials = { email: "Test@Example.com ", password: "pw", totpCode: "", backupCode: "" };
+
+    async function limitedIdentifier(request?: { headers: Record<string, string | string[]> }) {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockClear();
+      mockFindByEmailAndIncludeProfilesAndPassword.mockResolvedValue(null);
+      await expect(authorizeCredentials(credentials, request)).rejects.toThrow(
+        ErrorCode.IncorrectEmailPassword
+      );
+      expect(checkRateLimitAndThrowError).toHaveBeenCalledTimes(1);
+      return vi.mocked(checkRateLimitAndThrowError).mock.calls[0][0].identifier;
+    }
+
+    it("is checked before the account lookup, so unknown emails are limited too", async () => {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockRejectedValueOnce(new Error("limited"));
+      await expect(
+        authorizeCredentials(credentials, { headers: { "x-real-ip": "203.0.113.5" } })
+      ).rejects.toThrow("limited");
+      expect(mockFindByEmailAndIncludeProfilesAndPassword).not.toHaveBeenCalled();
+    });
+
+    it("checks a roomy per-IP login cap first, only when there is a client IP", async () => {
+      const { checkIpRateLimitAndThrowError } = await import("@calcom/lib/checkIpRateLimitAndThrowError");
+      vi.mocked(checkIpRateLimitAndThrowError).mockClear();
+      const request = { headers: { "x-real-ip": "203.0.113.5" } };
+      await limitedIdentifier(request);
+      expect(checkIpRateLimitAndThrowError).toHaveBeenCalledWith({
+        request,
+        identifierPrefix: "loginIp",
+        rateLimitingType: "common",
+      });
+
+      vi.mocked(checkIpRateLimitAndThrowError).mockClear();
+      await limitedIdentifier(undefined);
+      expect(checkIpRateLimitAndThrowError).not.toHaveBeenCalled();
+    });
+
+    it("turns a per-email 429 into RateLimitExceeded", async () => {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockRejectedValueOnce(
+        new HttpError({ statusCode: 429, message: "Rate limit exceeded. Try again in 30 seconds." })
+      );
+      await expect(authorizeCredentials(credentials, { headers: {} })).rejects.toThrow(
+        ErrorCode.RateLimitExceeded
+      );
+      expect(mockFindByEmailAndIncludeProfilesAndPassword).not.toHaveBeenCalled();
+    });
+
+    it("turns a per-IP 429 into RateLimitExceeded before the per-email key is spent", async () => {
+      const { checkIpRateLimitAndThrowError } = await import("@calcom/lib/checkIpRateLimitAndThrowError");
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockClear();
+      vi.mocked(checkIpRateLimitAndThrowError).mockRejectedValueOnce(
+        new HttpError({ statusCode: 429, message: "Rate limit exceeded." })
+      );
+      await expect(
+        authorizeCredentials(credentials, { headers: { "x-real-ip": "203.0.113.5" } })
+      ).rejects.toThrow(ErrorCode.RateLimitExceeded);
+      expect(checkRateLimitAndThrowError).not.toHaveBeenCalled();
+    });
+
+    it("lets other limiter failures through unchanged", async () => {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      vi.mocked(checkRateLimitAndThrowError).mockRejectedValueOnce(new Error("limiter down"));
+      await expect(authorizeCredentials(credentials, { headers: {} })).rejects.toThrow("limiter down");
+    });
+
+    it("combines the normalized email and the client IP, without raw values", async () => {
+      const identifier = await limitedIdentifier({ headers: { "x-real-ip": "203.0.113.5" } });
+      expect(identifier).toBe("login:hashed_test@example.com:hashed_203.0.113.5");
+    });
+
+    it("gives the same email a different key from another network", async () => {
+      const a = await limitedIdentifier({ headers: { "x-real-ip": "203.0.113.5" } });
+      const b = await limitedIdentifier({ headers: { "x-real-ip": "198.51.100.7" } });
+      expect(a).not.toBe(b);
+    });
+
+    it("ignores forgeable forwarding headers", async () => {
+      const a = await limitedIdentifier({
+        headers: { "x-real-ip": "203.0.113.5", "x-forwarded-for": "1.1.1.1", "cf-connecting-ip": "2.2.2.2" },
+      });
+      const b = await limitedIdentifier({
+        headers: { "x-real-ip": "203.0.113.5", "x-forwarded-for": "9.9.9.9", "cf-connecting-ip": "8.8.8.8" },
+      });
+      expect(a).toBe(b);
+    });
+
+    it("falls back to the email alone when there is no usable client IP", async () => {
+      expect(await limitedIdentifier({ headers: {} })).toBe("login:hashed_test@example.com");
+      expect(await limitedIdentifier(undefined)).toBe("login:hashed_test@example.com");
+      expect(await limitedIdentifier({ headers: { "x-real-ip": "not-an-ip" } })).toBe(
+        "login:hashed_test@example.com"
+      );
     });
   });
 });

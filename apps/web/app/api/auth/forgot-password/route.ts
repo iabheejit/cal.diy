@@ -1,7 +1,6 @@
 import { passwordResetRequest } from "@calcom/features/auth/lib/passwordResetRequest";
-import { checkRateLimitAndThrowError } from "@calcom/lib/checkRateLimitAndThrowError";
+import { checkIpRateLimitAndThrowError } from "@calcom/lib/checkIpRateLimitAndThrowError";
 import { emailSchema } from "@calcom/lib/emailSchema";
-import getIP from "@calcom/lib/getIP";
 import { piiHasher } from "@calcom/lib/server/PiiHasher";
 import prisma from "@calcom/prisma";
 import { defaultResponderForAppDir } from "app/api/defaultResponderForAppDir";
@@ -17,11 +16,10 @@ async function handler(req: NextRequest) {
     return NextResponse.json({ message: "email is required" }, { status: 400 });
   }
 
-  const ip = getIP(req) ?? email.data;
-
-  await checkRateLimitAndThrowError({
-    rateLimitingType: "core",
-    identifier: `forgotPassword:${piiHasher.hash(ip)}`,
+  await checkIpRateLimitAndThrowError({
+    request: req,
+    identifierPrefix: "forgotPassword",
+    fallbackIdentifier: piiHasher.hash(email.data),
   });
 
   try {

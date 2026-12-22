@@ -111,8 +111,14 @@ export const trpc: CreateTRPCNext<AppRouter, NextPageContext, null> = createTRPC
             retry(failureCount, _err) {
               const err = _err as never as Maybe<TRPCClientErrorLike<AppRouter>>;
               const code = err?.data?.code;
-              if (code === "BAD_REQUEST" || code === "FORBIDDEN" || code === "UNAUTHORIZED") {
-                // if input data is wrong or you're not authorized there's no point retrying a query
+              if (
+                code === "BAD_REQUEST" ||
+                code === "FORBIDDEN" ||
+                code === "UNAUTHORIZED" ||
+                code === "TOO_MANY_REQUESTS"
+              ) {
+                // if input data is wrong or you're not authorized there's no point retrying a query,
+                // and retrying a rate-limited one keeps the page loading while making the limit worse
                 return false;
               }
               const MAX_QUERY_RETRIES = 3;

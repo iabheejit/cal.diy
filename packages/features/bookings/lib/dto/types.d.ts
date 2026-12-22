@@ -38,6 +38,9 @@ export type CreateBookingMeta = {
   forcedSlug?: string;
   noEmail?: boolean;
   traceContext?: TraceContext;
+  // Set only by server code that already verified the booker's code in this request (recurring series).
+  // It must never be filled from client input.
+  verifiedBookerEmail?: string;
 } & PlatformParams;
 
 export type BookingHandlerInput = {

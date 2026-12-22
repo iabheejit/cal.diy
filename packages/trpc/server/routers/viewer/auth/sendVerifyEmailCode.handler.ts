@@ -1,7 +1,7 @@
 import { sendEmailVerificationByCode } from "@calcom/features/auth/lib/verifyEmail";
 import { getEventTypeService } from "@calcom/features/eventtypes/di/EventTypeService.container";
 import { checkRateLimitAndThrowError } from "@calcom/lib/checkRateLimitAndThrowError";
-import getIP from "@calcom/lib/getIP";
+import { getRateLimitClientIp } from "@calcom/lib/getRateLimitClientIp";
 import { hashEmail, piiHasher } from "@calcom/lib/server/PiiHasher";
 import type { NextApiRequest } from "next";
 import type { TRPCContext } from "../../../createContext";
@@ -13,7 +13,9 @@ type SendVerifyEmailCode = {
 };
 
 export const sendVerifyEmailCodeHandler = async ({ input, req }: SendVerifyEmailCode) => {
-  const identifier = req ? piiHasher.hash(getIP(req as NextApiRequest)) : hashEmail(input.email);
+  // Falls back to the email when the request carries no usable client IP, so the limit still applies.
+  const clientIp = req ? getRateLimitClientIp(req as NextApiRequest) : null;
+  const identifier = clientIp ? piiHasher.hash(clientIp) : hashEmail(input.email);
   return sendVerifyEmailCode({ input, identifier });
 };
 

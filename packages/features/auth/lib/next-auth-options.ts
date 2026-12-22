@@ -13,6 +13,7 @@ import { buildCredentialCreateData } from "@calcom/features/credentials/services
 import { ProfileRepository } from "@calcom/features/profile/repositories/ProfileRepository";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { isPasswordValid } from "@calcom/lib/auth/isPasswordValid";
+import { checkIpRateLimitAndThrowError } from "@calcom/lib/checkIpRateLimitAndThrowError";
 import { checkRateLimitAndThrowError } from "@calcom/lib/checkRateLimitAndThrowError";
 import {
   ENABLE_PROFILE_SWITCHER,
@@ -27,10 +28,12 @@ import {
 import { symmetricDecrypt, symmetricEncrypt } from "@calcom/lib/crypto";
 import { defaultCookies } from "@calcom/lib/default-cookies";
 import { isENVDev } from "@calcom/lib/env";
+import { getRateLimitClientIp } from "@calcom/lib/getRateLimitClientIp";
+import { HttpError } from "@calcom/lib/http-error";
 import logger from "@calcom/lib/logger";
 import { randomString } from "@calcom/lib/random";
 import { safeStringify } from "@calcom/lib/safeStringify";
-import { hashEmail } from "@calcom/lib/server/PiiHasher";
+import { piiHasher } from "@calcom/lib/server/PiiHasher";
 import slugify from "@calcom/lib/slugify";
 import type { TrackingData } from "@calcom/lib/tracking";
 import prisma from "@calcom/prisma";
@@ -149,12 +152,40 @@ const checkIfUserShouldBelongToOrg = async (idP: IdentityProvider, email: string
  * Extracted for testability
  */
 export async function authorizeCredentials(
-  credentials: Record<"email" | "password" | "totpCode" | "backupCode", string> | undefined
+  credentials: Record<"email" | "password" | "totpCode" | "backupCode", string> | undefined,
+  request?: Parameters<typeof getRateLimitClientIp>[0]
 ): Promise<User | null> {
   log.debug("CredentialsProvider:credentials:authorize", safeStringify({ credentials }));
   if (!credentials) {
     console.error(`For some reason credentials are missing`);
     throw new Error(ErrorCode.InternalServerError);
+  }
+
+  // Checked before the account lookup so an unknown email is limited exactly like a known one, and
+  // keyed on email plus client IP so a stranger cannot lock someone out of their own account. With
+  // no usable client IP the key falls back to the email alone: stricter, but brute force stays capped.
+  const clientIp = request ? getRateLimitClientIp(request) : null;
+  const loginSubject = [credentials.email?.trim().toLowerCase(), clientIp]
+    .filter((part): part is string => Boolean(part))
+    .map((part) => piiHasher.hash(part))
+    .join(":");
+  try {
+    // Per-IP cap before the per-email key: that key is caller-chosen, so without a cap one client
+    // could mint keys fast enough to push a blocked login key out of the limiter. "common" (200 per
+    // minute) leaves room for a shared office behind one address.
+    if (request) {
+      await checkIpRateLimitAndThrowError({
+        request,
+        identifierPrefix: "loginIp",
+        rateLimitingType: "common",
+      });
+    }
+    await checkRateLimitAndThrowError({ identifier: `login:${loginSubject}` });
+  } catch (error) {
+    if (error instanceof HttpError && error.statusCode === 429) {
+      throw new Error(ErrorCode.RateLimitExceeded);
+    }
+    throw error;
   }
 
   const userRepo = new UserRepository(prisma);
@@ -170,10 +201,6 @@ export async function authorizeCredentials(
   if (user.locked) {
     throw new Error(ErrorCode.UserAccountLocked);
   }
-
-  await checkRateLimitAndThrowError({
-    identifier: hashEmail(user.email),
-  });
 
   // Users without a password must use their identity provider (Google/SAML) to login
   if (!user.password?.hash) {

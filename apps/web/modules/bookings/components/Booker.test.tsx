@@ -221,6 +221,45 @@ describe("Booker", () => {
     expect(screen.getByTestId("dry-run-message")).toBeInTheDocument();
   });
 
+  describe("rate limited visitor", () => {
+    const renderWithSchedule = (schedule: Record<string, unknown>) =>
+      render(<Booker {...({ ...defaultProps, schedule } as unknown as BookerProps & WrappedBookerProps)} />, {
+        mockStore: { state: "selecting_date" },
+      });
+
+    it("shows a readable try again message with a retry button instead of an empty calendar", () => {
+      const invalidate = vi.fn();
+      renderWithSchedule({
+        data: undefined,
+        isPending: false,
+        isError: true,
+        error: { message: "Rate limit exceeded", data: { code: "TOO_MANY_REQUESTS", httpStatus: 429 } },
+        invalidate,
+      });
+
+      expect(screen.getByTestId("slots-rate-limited")).toBeInTheDocument();
+      expect(screen.getByText("slots_rate_limited_title")).toBeInTheDocument();
+      expect(screen.getByText("slots_rate_limited_message")).toBeInTheDocument();
+
+      screen.getByTestId("slots-rate-limited-retry").click();
+      expect(invalidate).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not show the message for other errors or when slots loaded", () => {
+      renderWithSchedule({
+        ...mockSchedule,
+        isError: true,
+        error: { data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } },
+      });
+      expect(screen.queryByTestId("slots-rate-limited")).not.toBeInTheDocument();
+    });
+
+    it("does not show the message while still loading", () => {
+      renderWithSchedule({ data: undefined, isPending: true, error: null, invalidate: vi.fn() });
+      expect(screen.queryByTestId("slots-rate-limited")).not.toBeInTheDocument();
+    });
+  });
+
   it("should invalidate schedule when cancelling booking form", () => {
     const mockInvalidate = vi.fn();
     constantsScenarios.set({

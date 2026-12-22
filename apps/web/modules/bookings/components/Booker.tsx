@@ -49,6 +49,7 @@ import { HavingTroubleFindingTime } from "./HavingTroubleFindingTime";
 import { LargeCalendar } from "./LargeCalendar";
 import { OverlayCalendar } from "./OverlayCalendar/OverlayCalendar";
 import { SlotSelectionModalHeader } from "./SlotSelectionModalHeader";
+import { isRateLimitedError, SlotsRateLimitedAlert } from "./SlotsRateLimitedAlert";
 import { NotFound } from "./Unavailable";
 import { VerifyCodeDialog } from "./VerifyCodeDialog";
 
@@ -332,6 +333,12 @@ const BookerComponent = ({
     return null;
   }
 
+  const isSlotsRateLimited = isRateLimitedError(schedule?.error);
+  // With no slots at all, the calendar, time slots and large calendar would render as empty and the
+  // date picker would jump months and open the no-availability dialog. With slots already loaded, a
+  // later limited refetch must not take them away.
+  const isSlotsBlockedByRateLimit = isSlotsRateLimited && !schedule?.data;
+
   return (
     <>
       {event.data && !isPlatform ? <BookingPageTagManager eventType={event.data} /> : <></>}
@@ -345,6 +352,9 @@ const BookerComponent = ({
           layout === BookerLayouts.MONTH_VIEW ? "overflow-visible" : "overflow-clip",
           `${customClassNames?.bookerWrapper}`
         )}>
+        {isSlotsRateLimited && !isSlotsBlockedByRateLimit && (
+          <SlotsRateLimitedAlert onRetry={() => schedule?.invalidate()} />
+        )}
         <div
           ref={animationScope}
           data-testid="booker-container"
@@ -431,6 +441,7 @@ const BookerComponent = ({
                   </EventMeta>
                 )}
                 {layout !== BookerLayouts.MONTH_VIEW &&
+                  !isSlotsBlockedByRateLimit &&
                   !(layout === "mobile" && bookerState === "booking") && (
                     <div className="mt-auto px-5 py-3">
                       <DatePicker
@@ -460,10 +471,21 @@ const BookerComponent = ({
               {EventBooker}
             </BookerSection>
 
+            {isSlotsBlockedByRateLimit && bookerState !== "booking" && (
+              <BookerSection
+                key="slots-rate-limited"
+                area="main"
+                className="h-full w-full px-5 py-3 lg:w-(--booker-main-width)">
+                <SlotsRateLimitedAlert onRetry={() => schedule?.invalidate()} />
+              </BookerSection>
+            )}
+
             <BookerSection
               key="datepicker"
               area="main"
-              visible={bookerState !== "booking" && layout === BookerLayouts.MONTH_VIEW}
+              visible={
+                !isSlotsBlockedByRateLimit && bookerState !== "booking" && layout === BookerLayouts.MONTH_VIEW
+              }
               {...fadeInLeft}
               initial="visible"
               className={classNames(
@@ -483,7 +505,7 @@ const BookerComponent = ({
             <BookerSection
               key="enable-calendar"
               area="main"
-              visible={layout === BookerLayouts.WEEK_VIEW}
+              visible={!isSlotsBlockedByRateLimit && layout === BookerLayouts.WEEK_VIEW}
               className="border-subtle sticky top-0 -ml-px h-full md:border-l"
               {...fadeInLeft}>
               <LargeCalendar
@@ -498,6 +520,7 @@ const BookerComponent = ({
               key="timeslots"
               area={{ default: "main", month_view: "timeslots" }}
               visible={
+                !isSlotsBlockedByRateLimit &&
                 !(slotsViewOnSmallScreen && isMobile) &&
                 ((layout !== BookerLayouts.WEEK_VIEW && bookerState === "selecting_time") ||
                   layout === BookerLayouts.COLUMN_VIEW)
@@ -535,7 +558,12 @@ const BookerComponent = ({
           </AnimatePresence>
         </div>
         <HavingTroubleFindingTime
-          visible={bookerState !== "booking" && layout === BookerLayouts.MONTH_VIEW && !isMobile}
+          visible={
+            !isSlotsBlockedByRateLimit &&
+            bookerState !== "booking" &&
+            layout === BookerLayouts.MONTH_VIEW &&
+            !isMobile
+          }
           dayCount={dayCount}
           isScheduleLoading={schedule.isLoading}
           onButtonClick={() => {
