@@ -1,3 +1,6 @@
+import TeamInviteBanner, {
+  type TeamInviteBannerProps,
+} from "@calcom/web/modules/teams/components/TeamInviteBanner";
 import AdminPasswordBanner, {
   type AdminPasswordBannerProps,
 } from "@calcom/web/modules/users/components/AdminPasswordBanner";
@@ -17,6 +20,7 @@ type BannerTypeProps = {
   adminPasswordBanner: AdminPasswordBannerProps;
   calendarCredentialBanner: CalendarCredentialBannerProps;
   invalidAppCredentialBanners: InvalidAppCredentialBannersProps;
+  teamInviteBanner: TeamInviteBannerProps;
 };
 
 type BannerType = keyof BannerTypeProps;
@@ -34,6 +38,7 @@ export const BannerComponent: BannerComponent = {
   invalidAppCredentialBanners: (props: InvalidAppCredentialBannersProps) => (
     <InvalidAppCredentialBanners {...props} />
   ),
+  teamInviteBanner: (props: TeamInviteBannerProps) => <TeamInviteBanner {...props} />,
 };
 
 interface BannerContainerProps {
@@ -54,6 +59,9 @@ export const BannerContainer: React.FC<BannerContainerProps> = ({ banners }) => 
           const Banner = BannerComponent[key];
           return <Banner data={banners[key]} key={key} />;
         } else if (key === "invalidAppCredentialBanners") {
+          const Banner = BannerComponent[key];
+          return <Banner data={banners[key]} key={key} />;
+        } else if (key === "teamInviteBanner") {
           const Banner = BannerComponent[key];
           return <Banner data={banners[key]} key={key} />;
         }
