@@ -18,7 +18,7 @@ import { verifyCodeUnAuthenticated } from "@calcom/features/auth/lib/verifyCodeU
 import type {
   BookingDataSchemaGetter,
   BookingHandlerInput,
-  CreateBookingMeta,
+  RegularBookingMeta,
   CreateRegularBookingData,
 } from "@calcom/features/bookings/lib/dto/types";
 import EventManager, { placeholderCreatedEvent } from "@calcom/features/bookings/lib/EventManager";
@@ -2655,7 +2655,7 @@ export class RegularBookingService implements IBookingService {
     }
   }
 
-  async createBooking(input: { bookingData: CreateRegularBookingData; bookingMeta?: CreateBookingMeta }) {
+  async createBooking(input: { bookingData: CreateRegularBookingData; bookingMeta?: RegularBookingMeta }) {
     return handler.bind(this)(
       {
         bookingData: input.bookingData,
@@ -2665,7 +2665,7 @@ export class RegularBookingService implements IBookingService {
     );
   }
 
-  async rescheduleBooking(input: { bookingData: CreateRegularBookingData; bookingMeta?: CreateBookingMeta }) {
+  async rescheduleBooking(input: { bookingData: CreateRegularBookingData; bookingMeta?: RegularBookingMeta }) {
     return handler.bind(this)(
       {
         bookingData: input.bookingData,
@@ -2680,7 +2680,7 @@ export class RegularBookingService implements IBookingService {
    */
   async createBookingForApiV1(input: {
     bookingData: CreateRegularBookingData;
-    bookingMeta?: CreateBookingMeta;
+    bookingMeta?: RegularBookingMeta;
     bookingDataSchemaGetter: BookingDataSchemaGetter;
   }) {
     return handler.bind(this)(

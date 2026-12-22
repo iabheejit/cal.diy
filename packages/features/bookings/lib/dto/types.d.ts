@@ -39,13 +39,17 @@ export type CreateBookingMeta = {
   forcedSlug?: string;
   noEmail?: boolean;
   traceContext?: TraceContext;
+} & PlatformParams;
+
+// Only RegularBookingService reads this; RecurringBookingService creates its own verifier per request.
+export type RegularBookingMeta = CreateBookingMeta & {
   // Shared by the occurrences of a recurring request, see createBookerCodeVerifier.
   verifyBookerCode?: VerifyBookerCode;
-} & PlatformParams;
+};
 
 export type BookingHandlerInput = {
   bookingData: CreateRegularBookingData;
-} & CreateBookingMeta;
+} & RegularBookingMeta;
 
 // TODO: In a followup PR, we working on defining the type here itself instead of inferring it.
 export type RegularBookingCreateResult = Awaited<ReturnType<RegularBookingService["createBooking"]>>;
