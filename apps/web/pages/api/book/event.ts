@@ -36,9 +36,18 @@ async function handler(req: NextApiRequest & { userId?: number; traceContext: Tr
   await checkIpRateLimitAndThrowError({ request: req, identifierPrefix: "createBooking" });
 
   const session = await getServerSession({ req });
+  // Set by RecurringBookingService only. Taken from the request, allRecurringDates without
+  // isFirstRecurringSlot skips the availability check and books over a busy slot.
+  const {
+    allRecurringDates: _allRecurringDates,
+    isFirstRecurringSlot: _isFirstRecurringSlot,
+    numSlotsToCheckForAvailability: _numSlotsToCheckForAvailability,
+    currentRecurringIndex: _currentRecurringIndex,
+    ...bookingData
+  } = req.body;
   /* To mimic API behavior and comply with types */
   req.body = {
-    ...req.body,
+    ...bookingData,
     creationSource: CreationSource.WEBAPP,
   };
 
