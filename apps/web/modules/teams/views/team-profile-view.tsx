@@ -18,7 +18,7 @@ import { useState } from "react";
 import { DeleteTeamDialog } from "../components/DeleteTeamDialog";
 import { TeamSettingsTabs } from "../components/TeamSettingsTabs";
 
-// Mirrors the server allowlist in TeamService; SVG is refused there because it can carry script.
+// Mirrors the server allowlist in packages/features/teams/lib/teamLogo.ts; SVG is refused there because it can carry script.
 const TEAM_LOGO_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 type Team = RouterOutputs["viewer"]["teams"]["get"]["team"];
