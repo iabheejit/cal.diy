@@ -1,13 +1,10 @@
-import { WEBAPP_URL } from "@calcom/lib/constants";
-
+import { APP_NAME, WEBAPP_URL } from "@calcom/lib/constants";
 import RawHtml from "./RawHtml";
 import Row from "./Row";
 
 const CommentIE = ({ html = "" }) => <RawHtml html={`<!--[if mso | IE]>${html}<![endif]-->`} />;
 
 const EmailBodyLogo = () => {
-  const image = `${WEBAPP_URL}/emails/logo.png`;
-
   return (
     <>
       <CommentIE
@@ -45,23 +42,20 @@ const EmailBodyLogo = () => {
                     wordBreak: "break-word",
                   }}>
                   <Row border="0" style={{ borderCollapse: "collapse", borderSpacing: "0px" }}>
-                    <td style={{ width: "89px" }}>
-                      <a href={WEBAPP_URL} target="_blank" rel="noreferrer">
-                        <img
-                          height="19"
-                          src={image}
-                          style={{
-                            border: "0",
-                            display: "block",
-                            outline: "none",
-                            textDecoration: "none",
-                            height: "19px",
-                            width: "100%",
-                            fontSize: "13px",
-                          }}
-                          width="89"
-                          alt=""
-                        />
+                    <td>
+                      <a
+                        href={WEBAPP_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          color: "#3E3E3E",
+                          fontFamily: "Roboto, Helvetica, sans-serif",
+                          fontSize: "16px",
+                          fontWeight: 700,
+                          lineHeight: "19px",
+                          textDecoration: "none",
+                        }}>
+                        {APP_NAME}
                       </a>
                     </td>
                   </Row>

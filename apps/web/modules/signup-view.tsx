@@ -9,15 +9,12 @@ import {
   isUserAlreadyExistsError,
 } from "@calcom/features/auth/signup/lib/fetchSignup";
 import { getOrgUsernameFromEmail } from "@calcom/features/auth/signup/utils/getOrgUsernameFromEmail";
-import ServerTrans from "@calcom/lib/components/ServerTrans";
 import {
   APP_NAME,
   CLOUDFLARE_SITE_ID,
   IS_CALCOM,
   URL_PROTOCOL_REGEX,
   WEBAPP_URL,
-  WEBSITE_PRIVACY_POLICY_URL,
-  WEBSITE_TERMS_URL,
   WEBSITE_URL,
 } from "@calcom/lib/constants";
 import { isENVDev } from "@calcom/lib/env";
@@ -36,6 +33,7 @@ import { Button } from "@calcom/ui/components/button";
 import { CheckboxField, Form, PasswordField, SelectField, TextField } from "@calcom/ui/components/form";
 import { Icon } from "@calcom/ui/components/icon";
 import { showToast } from "@calcom/ui/components/toast";
+import { TermsNotice } from "@calcom/web/modules/legal/components/TermsNotice";
 import { InfoIcon, ShieldCheckIcon, StarIcon } from "@coss/ui/icons";
 import { Analytics as DubAnalytics } from "@dub/analytics/react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -511,15 +509,8 @@ export default function Signup({
                           setPremium={(value) => setPremiumUsername(value)}
                           addOnLeading={
                             orgSlug
-                              ? truncateDomain(
-                                  `${WEBAPP_URL.replace(
-                                    URL_PROTOCOL_REGEX,
-                                    ""
-                                  )}/`
-                                )
-                              : truncateDomain(
-                                  `${WEBSITE_URL.replace(URL_PROTOCOL_REGEX, "")}/`
-                                )
+                              ? truncateDomain(`${WEBAPP_URL.replace(URL_PROTOCOL_REGEX, "")}/`)
+                              : truncateDomain(`${WEBSITE_URL.replace(URL_PROTOCOL_REGEX, "")}/`)
                           }
                         />
                       ) : null}
@@ -742,29 +733,7 @@ export default function Signup({
                         {t("sign_in")}
                       </Link>
                     </div>
-                    <div className="text-subtle">
-                      <ServerTrans
-                        t={t}
-                        i18nKey="signing_up_terms"
-                        values={{ appName: APP_NAME }}
-                        components={[
-                          <Link
-                            className="text-emphasis hover:underline"
-                            key="terms"
-                            href={`${WEBSITE_TERMS_URL}`}
-                            target="_blank">
-                            Terms
-                          </Link>,
-                          <Link
-                            className="text-emphasis hover:underline"
-                            key="privacy"
-                            href={`${WEBSITE_PRIVACY_POLICY_URL}`}
-                            target="_blank">
-                            Privacy Policy.
-                          </Link>,
-                        ]}
-                      />
-                    </div>
+                    <TermsNotice className="text-subtle" />
                   </div>
                 </div>
               </>
@@ -828,12 +797,16 @@ export default function Signup({
               </>
             )}
             <div className="hidden rounded-tl-2xl rounded-br-none rounded-bl-2xl border border-default border-r-0 border-dashed bg-black/3 lg:block lg:py-[6px] lg:pl-[6px] dark:bg-white/5">
-              <img className="block dark:hidden" src="/mock-event-type-list.svg" alt="Cal.diy Booking Page" />
+              <img
+                className="block dark:hidden"
+                src="/mock-event-type-list.svg"
+                alt={`${APP_NAME} Booking Page`}
+              />
               {/* eslint-disable @next/next/no-img-element */}
               <img
                 className="hidden dark:block"
                 src="/mock-event-type-list-dark.svg"
-                alt="Cal.diy Booking Page"
+                alt={`${APP_NAME} Booking Page`}
               />
             </div>
             <div className="mt-8 mr-12 hidden h-full w-full grid-cols-3 gap-4 overflow-hidden lg:grid">

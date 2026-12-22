@@ -1,7 +1,5 @@
+import { APP_NAME, EMAIL_FROM_NAME, SENDER_NAME } from "@calcom/lib/constants";
 import type { TFunction } from "i18next";
-
-import { APP_NAME, COMPANY_NAME, EMAIL_FROM_NAME } from "@calcom/lib/constants";
-
 import renderEmail from "../src/renderEmail";
 import BaseEmail from "./_base-email";
 
@@ -49,7 +47,7 @@ ${this.verifyAccountInput.language("verify_email_email_link_text")}
 ${this.verifyAccountInput.verificationEmailLink}
 ${this.verifyAccountInput.language("happy_scheduling")} ${this.verifyAccountInput.language(
       "the_calcom_team",
-      { companyName: COMPANY_NAME }
+      { companyName: SENDER_NAME }
     )}
 `.replace(/(<([^>]+)>)/gi, "");
   }

@@ -1,10 +1,8 @@
-import type { TFunction } from "i18next";
-
 import ServerTrans from "@calcom/lib/components/ServerTrans";
-import { APP_NAME, WEBAPP_URL, IS_PRODUCTION } from "@calcom/lib/constants";
-
+import { APP_NAME, SUPPORT_MAIL_ADDRESS } from "@calcom/lib/constants";
+import type { TFunction } from "i18next";
 import { getSubject, getTypeOfInvite } from "../../lib/utils/team-invite-utils";
-import { V2BaseEmailHtml, CallToAction } from "../components";
+import { CallToAction, V2BaseEmailHtml } from "../components";
 
 type TeamInvite = {
   language: TFunction;
@@ -33,21 +31,6 @@ export const TeamInviteEmail = (
       <p style={{ fontSize: "24px", marginBottom: "16px", textAlign: "center" }}>
         <>{heading}</>
       </p>
-      <img
-        style={{
-          borderRadius: "16px",
-          height: "270px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        src={
-          IS_PRODUCTION
-            ? `${WEBAPP_URL}/emails/calendar-email-hero.png`
-            : "http://localhost:3000/emails/calendar-email-hero.png"
-        }
-        alt=""
-      />
       <p
         style={{
           fontWeight: 400,
@@ -67,38 +50,16 @@ export const TeamInviteEmail = (
           endIconName="linkIcon"
         />
       </div>
-      <p
-        style={{
-          fontWeight: 400,
-          lineHeight: "24px",
-          marginBottom: "32px",
-          marginTop: "48px",
-          lineHeightStep: "24px",
-        }}
-      />
-
-      <div className="">
-        <p
-          style={{
-            fontWeight: 400,
-            lineHeight: "24px",
-            marginBottom: "32px",
-            marginTop: "32px",
-            lineHeightStep: "24px",
-          }}>
-          <>
-            {props.language("email_no_user_signoff", {
-              appName: APP_NAME,
-            })}
-          </>
-        </p>
-      </div>
 
       <div style={{ borderTop: "1px solid #E1E1E1", marginTop: "32px", paddingTop: "32px" }}>
         <p style={{ fontWeight: 400, margin: 0 }}>
           <>
             {props.language("have_any_questions")}{" "}
-            <a href="mailto:support@cal.com" style={{ color: "#3E3E3E" }} target="_blank" rel="noreferrer">
+            <a
+              href={`mailto:${SUPPORT_MAIL_ADDRESS}`}
+              style={{ color: "#3E3E3E" }}
+              target="_blank"
+              rel="noreferrer">
               <>{props.language("contact")}</>
             </a>{" "}
             {props.language("our_support_team")}

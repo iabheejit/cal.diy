@@ -1,7 +1,9 @@
 import short from "short-uuid";
 import { v4 as uuidv4 } from "uuid";
 
-import { APP_NAME } from "@calcom/lib/constants";
+// Part of the stored identity of every booking, so it must not follow a rename of the app. CalendarSyncService
+// recognises our own events by it, and an app name with a space would not be a valid suffix.
+const ICAL_UID_SUFFIX = "Cal.diy";
 
 /**
  * This function returns the iCalUID if a uid is passed or if it is present in the event that is passed
@@ -25,14 +27,14 @@ const getICalUID = ({
 }) => {
   if (event?.iCalUID) return event.iCalUID;
 
-  if (defaultToEventUid && event?.uid) return `${event.uid}@${APP_NAME}`;
+  if (defaultToEventUid && event?.uid) return `${event.uid}@${ICAL_UID_SUFFIX}`;
 
-  if (uid) return `${uid}@${APP_NAME}`;
+  if (uid) return `${uid}@${ICAL_UID_SUFFIX}`;
 
   const translator = short();
 
   uid = translator.fromUUID(uuidv4());
-  return `${uid}${attendeeId ? `${attendeeId}` : ""}@${APP_NAME}`;
+  return `${uid}${attendeeId ? `${attendeeId}` : ""}@${ICAL_UID_SUFFIX}`;
 };
 
 export default getICalUID;

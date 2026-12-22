@@ -1,7 +1,5 @@
+import { APP_NAME, EMAIL_FROM_NAME, SENDER_NAME } from "@calcom/lib/constants";
 import type { TFunction } from "i18next";
-
-import { APP_NAME, COMPANY_NAME, EMAIL_FROM_NAME } from "@calcom/lib/constants";
-
 import renderEmail from "../src/renderEmail";
 import BaseEmail from "./_base-email";
 
@@ -48,7 +46,7 @@ ${this.changeEvent.language("new_email_address")}
 ${this.changeEvent.user.emailTo},
 ${this.changeEvent.verificationEmailLink}
 ${this.changeEvent.language("happy_scheduling")} ${this.changeEvent.language("the_calcom_team", {
-      companyName: COMPANY_NAME,
+      companyName: SENDER_NAME,
     })}
 `.replace(/(<([^>]+)>)/gi, "");
   }
