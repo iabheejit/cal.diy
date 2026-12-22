@@ -18,8 +18,8 @@ import { verifyCodeUnAuthenticated } from "@calcom/features/auth/lib/verifyCodeU
 import type {
   BookingDataSchemaGetter,
   BookingHandlerInput,
-  RegularBookingMeta,
   CreateRegularBookingData,
+  RegularBookingMeta,
 } from "@calcom/features/bookings/lib/dto/types";
 import EventManager, { placeholderCreatedEvent } from "@calcom/features/bookings/lib/EventManager";
 import { getAssignmentReasonCategory } from "@calcom/features/bookings/lib/getAssignmentReasonCategory";
@@ -109,6 +109,7 @@ import { scheduleNoShowTriggers } from "../handleNewBooking/scheduleNoShowTrigge
 import type { IEventTypePaymentCredentialType, Invitee, IsFixedAwareUser } from "../handleNewBooking/types";
 import { validateBookingTimeIsNotOutOfBounds } from "../handleNewBooking/validateBookingTimeIsNotOutOfBounds";
 import { validateEventLength } from "../handleNewBooking/validateEventLength";
+import { assertRecurringSeriesWithinEventTypeCount } from "../handleNewBooking/validateRecurringSeries";
 import handleSeats from "../handleSeats/handleSeats";
 import type { IBookingService } from "../interfaces/IBookingService";
 import type { BookingEventHandlerService } from "../onBookingEvents/BookingEventHandlerService";
@@ -538,6 +539,13 @@ async function handler(
         }
       : null,
   });
+
+  if (eventType && rawBookingData.allRecurringDates) {
+    assertRecurringSeriesWithinEventTypeCount({
+      occurrences: rawBookingData.allRecurringDates.length,
+      recurringEvent: eventType.recurringEvent,
+    });
+  }
 
   const bookingDataSchema = bookingDataSchemaGetter({
     view: rawBookingData.rescheduleUid ? "reschedule" : "booking",
@@ -2665,7 +2673,10 @@ export class RegularBookingService implements IBookingService {
     );
   }
 
-  async rescheduleBooking(input: { bookingData: CreateRegularBookingData; bookingMeta?: RegularBookingMeta }) {
+  async rescheduleBooking(input: {
+    bookingData: CreateRegularBookingData;
+    bookingMeta?: RegularBookingMeta;
+  }) {
     return handler.bind(this)(
       {
         bookingData: input.bookingData,

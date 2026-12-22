@@ -68,7 +68,7 @@ describe("handleNewRecurringBooking", () => {
 
           const recurrence = getRecurrence({
             type: "weekly",
-            numberOfOccurrences: 3,
+            numberOfOccurrences: 4,
           });
           const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
           await createBookingScenario(

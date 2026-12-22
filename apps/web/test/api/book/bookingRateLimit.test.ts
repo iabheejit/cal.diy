@@ -25,7 +25,11 @@ vi.mock("@calcom/prisma", () => ({ prisma: {}, default: {} }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), wrapApiHandlerWithSentry: (f: unknown) => f }));
 
 const routes = [
-  { name: "/api/book/event", load: async () => (await import("../../../pages/api/book/event")).default, body: { eventTypeId: 1 } },
+  {
+    name: "/api/book/event",
+    load: async () => (await import("../../../pages/api/book/event")).default,
+    body: { eventTypeId: 1 },
+  },
   {
     name: "/api/book/recurring-event",
     load: async () => (await import("../../../pages/api/book/recurring-event")).default,
