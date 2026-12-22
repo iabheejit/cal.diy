@@ -14,7 +14,7 @@ function TeamInviteBanner({ data: inviteCount }: TeamInviteBannerProps) {
       icon="users"
       text={t("team_invite_banner", { count: inviteCount })}
       actions={
-        <Link href="/teams" className="border-b border-b-black">
+        <Link href="/teams" className="text-emphasis border-b border-current">
           {t("view_team_invites")}
         </Link>
       }

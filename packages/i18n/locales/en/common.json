@@ -4781,6 +4781,7 @@
   "change_role_for": "Change role for {{name}}",
   "invalid_hex_color": "Enter a colour like #292929",
   "no_pending_invites": "No pending invites",
+  "team_invite_banner": "You have {{count}} pending team invites",
   "team_invite_banner_one": "You have {{count}} pending team invite",
   "team_invite_banner_other": "You have {{count}} pending team invites",
   "view_team_invites": "View invites",
