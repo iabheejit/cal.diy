@@ -76,3 +76,9 @@
 - PR #5 merged and deployed; client address check and production smoke passed. Record in the M5 plan.
 - Owner to do: require "Fork unit tests" and "Fork web types" on main; restore a backup into a new service; Google and Zoom OAuth apps (AC 10).
 **Resume**: <!-- RESUME: next is planning M6 from the M5 carry list; finish AC 10 and the restore test once the owner is ready -->
+
+## 2026-12-22 | Milestone 6 | v5.1.0 live, waiting for the owner's invite test
+- PR #6 merged (8fcdf39) and deployed (Railway 3f2867df). Both fork checks, the production build, the teams E2E (refused and accepted invite) and the event type status E2E passed. Sign-in, sign-up and health answer 200 on the live site.
+- Rollback: Railway deployment 4fa6741b, Postgres backup `pre-m6-v5.1.0`. No migration in this release.
+- "Error adding google credentials to DB" in the start log is on every deploy until Google keys are set.
+**Resume**: <!-- RESUME: once the owner confirms that a real invite arrived, mark M6 COMPLETED; then M5 AC 10 (Google and Zoom), the restore test, and the optional main ruleset -->
