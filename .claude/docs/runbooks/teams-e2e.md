@@ -14,13 +14,20 @@ createdb -h 127.0.0.1 -p 5455 -U postgres calendso
 
 ## 2. Environment
 
-Put this in a file outside the repo (for example `~/e2e.env`) and `source` it in every shell below. Generate your own secrets; do not reuse production values.
+Create the secrets **once**. A file that ran `openssl` itself would give every shell different ones.
+
+```bash
+{
+  echo "export NEXTAUTH_SECRET=$(openssl rand -base64 32)"
+  echo "export CALENDSO_ENCRYPTION_KEY=$(openssl rand -base64 24)"
+} > ~/e2e.env
+```
+
+Append the block below to the same file, outside the repo, and `source ~/e2e.env` in every shell. Do not reuse production values.
 
 ```bash
 export DATABASE_URL=postgresql://postgres@127.0.0.1:5455/calendso
 export DATABASE_DIRECT_URL=$DATABASE_URL
-export NEXTAUTH_SECRET=$(openssl rand -base64 32)
-export CALENDSO_ENCRYPTION_KEY=$(openssl rand -base64 24)
 export NEXTAUTH_URL=http://localhost:3000
 export NEXT_PUBLIC_WEBAPP_URL=http://localhost:3000
 export NEXT_PUBLIC_WEBSITE_URL=http://localhost:3000
@@ -34,7 +41,7 @@ export NEXT_PUBLIC_IS_E2E=1
 export NODE_OPTIONS=--max-old-space-size=6144
 ```
 
-`NEXT_PUBLIC_IS_E2E=1` is needed at **build** time and at run time. It switches the in-process rate limiter off, because every E2E request comes from one address. Never set it in production. Use the same `NEXTAUTH_SECRET` and `CALENDSO_ENCRYPTION_KEY` for build and run (source the file once, do not regenerate).
+`NEXT_PUBLIC_IS_E2E=1` is needed at **build** time and at run time. It switches the in-process rate limiter off, because every E2E request comes from one address. Never set it in production. Build and run must use the same `NEXTAUTH_SECRET` and `CALENDSO_ENCRYPTION_KEY`.
 
 No mail server is needed: a failed send is logged and does not fail the test. `yarn db-seed` is not needed either, the fixtures create what each test uses.
 
@@ -88,7 +95,17 @@ Expected: `1 passed` for each. The journey takes about 15 seconds on a warm buil
 2. Rebuild (step 3, the last command), restart the app, run `teams.e2e.ts`. It must fail at the signed-out booking: the slots request goes to `/api/v2/slots`, which this fork does not deploy.
 3. Restore the default, rebuild, restart, run again. It must pass.
 
-## 8. Clean up
+## 8. Logo rollback test on Postgres
+
+`yarn test` skips `*.integration-test.ts`. This one proves that a failed team update keeps the old logo. It needs steps 1 to 3 (no build) and only the database:
+
+```bash
+VITEST_MODE=integration TZ=UTC yarn vitest run packages/features/teams/repositories/TeamLogoRepository.integration-test.ts
+```
+
+Expected: `2 passed`.
+
+## 9. Clean up
 
 - Stop the server by the pid noted in step 4: `kill <pid>`, then check that no `next-server` you started is left.
 - The tests delete their own users, team, event type and booking. If a run was killed half way, leftovers are users with e2e-style generated usernames and teams named `E2E Team <random>`; drop the throwaway database instead of cleaning by hand.
