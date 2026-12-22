@@ -1,6 +1,7 @@
 import process from "node:process";
 import { HttpError } from "@calcom/lib/http-error";
 import { IdentityProvider, UserPermissionRole } from "@calcom/prisma/enums";
+import type { Profile, User } from "next-auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorCode } from "./ErrorCode";
 
@@ -14,6 +15,9 @@ vi.mock("@calcom/prisma", () => ({
   default: {
     user: {
       update: vi.fn(),
+      create: vi.fn(),
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
   },
 }));
@@ -1455,5 +1459,44 @@ describe("Azure AD JWT callback", () => {
         })
       );
     });
+  });
+});
+
+describe("signIn callback while sign-up is closed", () => {
+  async function signIn(provider: "email" | "google", email = "new@acme.test") {
+    const { getOptions } = await import("./next-auth-options");
+    const { callbacks } = getOptions({ getDubId: () => undefined, getTrackingData: () => ({}) });
+    const type = provider === "email" ? "email" : "oauth";
+    return callbacks?.signIn?.({
+      user: { id: "x", email, name: "New Person", email_verified: true } as unknown as User,
+      account: { provider, type, providerAccountId: "123" },
+      profile: { email_verified: true } as Profile,
+    });
+  }
+
+  beforeEach(async () => {
+    const { default: prisma } = await import("@calcom/prisma");
+    vi.mocked(prisma.user.create).mockReset();
+    vi.mocked(prisma.user.findUnique).mockReset().mockResolvedValue(null);
+    vi.mocked(prisma.user.findFirst).mockReset().mockResolvedValue(null);
+    vi.stubEnv("NEXT_PUBLIC_DISABLE_SIGNUP", "true");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(["email", "google"] as const)("does not let %s create an account", async (provider) => {
+    const { default: prisma } = await import("@calcom/prisma");
+    await expect(signIn(provider)).resolves.toBe("/auth/error?error=signup-disabled");
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("still sends a sign-in link to an existing user", async () => {
+    const { default: prisma } = await import("@calcom/prisma");
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 1 } as never);
+    await expect(signIn("email")).resolves.toBe(true);
+  });
+
+  it("leaves sign-in links alone while sign-up is open", async () => {
+    vi.stubEnv("NEXT_PUBLIC_DISABLE_SIGNUP", "");
+    await expect(signIn("email")).resolves.toBe(true);
   });
 });

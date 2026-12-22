@@ -40,8 +40,8 @@ export default function PrivacyView() {
           <li>To keep the service secure and working.</li>
         </List>
         <p>
-          We don’t sell personal data, show advertising, or use analytics or advertising trackers in{" "}
-          {APP_NAME}.
+          We don’t sell personal data or show advertising, and we don’t add analytics or advertising trackers
+          to {APP_NAME}. A host can connect an analytics service to their own booking pages.
         </p>
       </Section>
 
@@ -57,6 +57,8 @@ export default function PrivacyView() {
           <li>
             <strong>Companies that run parts of the service for us:</strong> Railway hosts the app and its
             database in Singapore. UnitPost sends our emails through Amazon Web Services in the United States.
+            UI Avatars draws a placeholder picture from the name, or the email address if there is no name, of
+            a person without a photo.
           </li>
           <li>
             <strong>Services that a host connects,</strong> such as a calendar or video provider. They receive
@@ -71,9 +73,11 @@ export default function PrivacyView() {
 
       <Section title="Google account data">
         <p>
-          If you connect Google Calendar, we read when you are busy and create, change or delete the events
-          for your bookings. We use this data only to provide scheduling. Our use of information received from
-          Google APIs follows the{" "}
+          If you connect Google Calendar, we read your basic Google profile, your list of calendars, and the
+          events in them to find when you are busy. If you choose to show your calendar while booking, we also
+          display the titles of those events to you. We create, change or delete the events for your bookings.
+          We use this data only to provide scheduling. Our use of information received from Google APIs
+          follows the{" "}
           <a
             className="text-emphasis underline"
             href="https://developers.google.com/terms/api-services-user-data-policy"
@@ -89,15 +93,16 @@ export default function PrivacyView() {
       <Section title="Cookies">
         <p>
           We use only the cookies and browser storage needed to sign you in, protect forms and remember
-          settings such as your theme.
+          settings such as your theme. If a host connects an analytics service to their booking pages, that
+          service may set its own cookies there.
         </p>
       </Section>
 
       <Section title="How long we keep it">
         <p>
           We keep account data while the account exists, and bookings while the host’s account exists or until
-          we are asked to delete them. Deleting an account also deletes its bookings. Backup copies can remain
-          for some months after that.
+          we are asked to delete them. Deleting an account also deletes its bookings here, but not events
+          already added to anyone’s calendar. Backup copies can remain for some months after that.
         </p>
       </Section>
 

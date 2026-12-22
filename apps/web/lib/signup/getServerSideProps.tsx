@@ -55,7 +55,8 @@ export const getServerSideProps = async (ctx: GetServerSidePropsContext) => {
 
   const props = {
     redirectUrl,
-    isGoogleLoginEnabled: IS_GOOGLE_LOGIN_ENABLED,
+    // Google sign-in does not carry the invite, so it can't create the invited account while sign-up is closed.
+    isGoogleLoginEnabled: IS_GOOGLE_LOGIN_ENABLED && process.env.NEXT_PUBLIC_DISABLE_SIGNUP !== "true",
 
     prepopulateFormValues: undefined,
     emailVerificationEnabled,

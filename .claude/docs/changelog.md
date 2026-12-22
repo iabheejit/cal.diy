@@ -2,8 +2,8 @@
 
 ## v5.2.0 — 2026-12-22 — Privacy and terms pages, invite-only accounts
 - **New pages:** `/privacy` and `/terms`. The terms line on the sign-up and booking pages links to them once both URL variables are set.
-- **Sign-up can be closed** with `NEXT_PUBLIC_DISABLE_SIGNUP=true`, set when the image is built. Only people with a team invite can then create an account. The `disable-signup` feature flag also blocks the invite page, so don't use it for this.
-- **Closed means closed:** an email verification code no longer works as an invite, and signing in with Google or Microsoft no longer creates an account while sign-up is closed.
+- **Sign-up can be closed** with `NEXT_PUBLIC_DISABLE_SIGNUP=true`. It must be set both when the image is built (hides the link) and at run time (blocks the sign-up); Railway variables do both. Only people with a team invite can then create an account. The `disable-signup` feature flag also blocks the invite page, so don't use it for this.
+- **Closed means closed:** an email verification code no longer works as an invite, a sign-in link no longer creates an account for an unknown address, and signing in with Google or Microsoft no longer creates an account while sign-up is closed.
 
 ## v5.1.1 — 2026-12-22 — Own name and support address
 - **Emails use the name and support address of this installation**, set with `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_SUPPORT_MAIL_ADDRESS`. Before, some support links went to cal.com. Both are needed when the image is built, so changing them needs a new build.

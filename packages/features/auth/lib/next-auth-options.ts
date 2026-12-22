@@ -858,7 +858,12 @@ export const getOptions = ({
       );
 
       if (account?.provider === "email") {
-        return true;
+        if (process.env.NEXT_PUBLIC_DISABLE_SIGNUP !== "true") return true;
+        // NextAuth creates an account for an unknown address once its sign-in link is opened.
+        const existingUser = user.email
+          ? await prisma.user.findUnique({ where: { email: user.email }, select: { id: true } })
+          : null;
+        return existingUser ? true : "/auth/error?error=signup-disabled";
       }
       // In this case we've already verified the credentials in the authorize
       // callback so we can sign the user in.
