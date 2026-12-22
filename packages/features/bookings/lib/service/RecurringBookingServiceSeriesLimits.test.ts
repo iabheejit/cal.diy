@@ -12,6 +12,7 @@ import {
 } from "@calcom/testing/lib/bookingScenario/bookingScenario";
 import process from "node:process";
 import { getRecurringBookingService } from "@calcom/features/bookings/di/RecurringBookingService.container";
+import { getRegularBookingService } from "@calcom/features/bookings/di/RegularBookingService.container";
 import { getMockRequestDataForBooking } from "@calcom/testing/lib/bookingScenario/getMockRequestDataForBooking";
 import { setupAndTeardown } from "@calcom/testing/lib/bookingScenario/setupAndTeardown";
 import { test } from "@calcom/testing/lib/fixtures/fixtures";
@@ -160,6 +161,51 @@ describe("RecurringBookingService series limits", () => {
       await setup();
 
       await expect(book(bookingData as never)).rejects.toThrow("recurring_booking_requires_occurrences");
+    },
+    timeout
+  );
+
+  test(
+    "refuses a single occurrence that claims a longer series than the event type allows",
+    async () => {
+      const { buildSeries } = await setup();
+      const [first] = buildSeries({ length: 1 });
+
+      await expect(book([{ ...first, recurringCount: 5000 }])).rejects.toThrow(
+        "recurring_booking_exceeds_event_type_count"
+      );
+      expect(await prismock.booking.count()).toBe(0);
+    },
+    timeout
+  );
+
+  test(
+    "refuses a huge recurringCount on a single booking",
+    async () => {
+      const { buildSeries } = await setup();
+      const [first] = buildSeries({ length: 1 });
+
+      await expect(
+        getRegularBookingService().createBooking({
+          bookingData: { ...first, recurringCount: 5000 },
+          bookingMeta: { userId: -1 },
+          creationSource: "WEBAPP",
+        })
+      ).rejects.toThrow("recurring_booking_exceeds_event_type_count");
+      expect(await prismock.booking.count()).toBe(0);
+    },
+    timeout
+  );
+
+  test.each([0, -1, 1.5])(
+    "refuses a recurringCount of %s",
+    async (recurringCount) => {
+      const { buildSeries } = await setup();
+      const [first] = buildSeries({ length: 1 });
+
+      await expect(book([{ ...first, recurringCount }])).rejects.toThrow(
+        "recurring_booking_exceeds_event_type_count"
+      );
     },
     timeout
   );

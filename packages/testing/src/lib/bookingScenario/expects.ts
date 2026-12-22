@@ -744,12 +744,14 @@ export async function expectSuccessfulRoundRobinReschedulingEmails({
       );
     });
 
-    // if booking is rescheduled by booker, old organizer should receive reassigned emails
+    // The booker reschedule path tells the old organizer through the cancelled template with the
+    // reassigned subtitle; OrganizerReassignedEmail is only sent by the manual reassignment flow.
     if (bookerReschedule) {
       await vi.waitFor(() => {
         expect(emails).toHaveEmail(
           {
-            heading: "event_request_reassigned",
+            heading: "event_request_cancelled",
+            subHeading: "event_reassigned_subtitle",
             to: `${prevOrganizer.email}`,
           },
           `${prevOrganizer.email}`

@@ -540,9 +540,10 @@ async function handler(
       : null,
   });
 
-  if (eventType && rawBookingData.allRecurringDates) {
+  if (eventType) {
     assertRecurringSeriesWithinEventTypeCount({
-      occurrences: rawBookingData.allRecurringDates.length,
+      occurrences: rawBookingData.allRecurringDates?.length,
+      recurringCount: rawBookingData.recurringCount,
       recurringEvent: eventType.recurringEvent,
     });
   }
