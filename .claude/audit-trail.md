@@ -370,3 +370,12 @@
 4. Priya: reschedule/bookingUid props on team route follow the pre-existing user-route model (attendee data to UID holders) — design review; avatar Cache-Control 24h after logo removal; reserved slug list could grow (forms, routing, docs, pricing, legal).
 5. Arjun: slots path resolves team by `findBySlug` directly, skipping TeamPublicService normalisation — single entry point; QualifiedHostsService unit case for zero-host guard.
 6. AC 5(b) wording: one busy collective host raises `FixedHostsUnavailableForBooking` (existing behaviour), not `NoAvailableUsersFound`.
+
+### Plan Review — Milestone 5
+**Reviewer**: Vikram (Principal EM, 15yr) | **Date**: 2026-12-22
+**Status**: REFINE — fixes applied in the plan doc
+- AC 1–12 rewritten to be testable; Security and Design sections and E2E prerequisites added.
+- D1 decided by owner: built-in limiter. Conditions: trusted client IP header, 429 over tRPC, SMS prefix mismatch, login keyed on email alone.
+- D2 reopened: a uniform message alone hides nothing (members list, repeat invites, expiry differ). Reviewer prefers keeping current behaviour unless strangers will create teams.
+- Sizing: oversized. M5a = AC 1, 2, 4–9, 11, 12. M5b = AC 3 (if full parity) and AC 10.
+- Outside the plan: `BaseEmail.sendEmail` logs SMTP failures without throwing, so the invite rollback never runs and the admin sees success.
