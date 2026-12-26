@@ -236,6 +236,8 @@ const nextConfig = (phase: string): NextConfig => {
     ],
     experimental: {
       optimizePackageImports: ["@calcom/ui"],
+      // Load pages on first request, not all at boot, to keep idle memory low.
+      preloadEntriesOnStart: false,
     },
     productionBrowserSourceMaps: true,
     transpilePackages: [
