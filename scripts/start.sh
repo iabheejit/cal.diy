@@ -12,4 +12,6 @@ npx prisma migrate deploy --schema /calcom/packages/prisma/schema.prisma || {
   exit 1
 }
 npx ts-node --transpile-only /calcom/scripts/seed-app-store.ts
-yarn start
+# Start Next.js directly: `yarn start` keeps two yarn and two turbo processes in memory for the life of the container.
+cd /calcom/apps/web || exit 1
+exec node "$(node -p "require.resolve('next/dist/bin/next')")" start
