@@ -9,37 +9,25 @@
 
 "use client";
 
-import { DefaultSeo } from "next-seo";
-import { Inter } from "next/font/google";
-import localFont from "next/font/local";
 import Head from "next/head";
 import Script from "next/script";
+import { DefaultSeo } from "next-seo";
 
 import "@calcom/embed-core/src/embed-iframe";
 import { IS_CALCOM, WEBAPP_URL } from "@calcom/lib/constants";
 import { getCalcomUrl } from "@calcom/lib/getCalcomUrl";
 import { buildCanonical } from "@calcom/lib/next-seo.config";
 import { IconSprites } from "@calcom/ui/components/icon";
-
+import { GoogleTagManagerComponent } from "@components/GTM";
 import type { AppProps } from "@lib/app-providers";
 import AppProviders from "@lib/app-providers";
 import { seoConfig } from "@lib/config/next-seo.config";
-
-import { GoogleTagManagerComponent } from "@components/GTM";
+import { headingFont, sansFont } from "@lib/fonts";
 
 export interface CalPageWrapper {
   (props?: AppProps): JSX.Element;
   PageWrapper?: AppProps["Component"]["PageWrapper"];
 }
-
-const interFont = Inter({ subsets: ["latin"], variable: "--font-sans", preload: true, display: "swap" });
-const calFont = localFont({
-  src: "../fonts/CalSans-SemiBold.woff2",
-  variable: "--font-cal",
-  preload: true,
-  display: "swap",
-  weight: "600",
-});
 
 function PageWrapper(props: AppProps) {
   const { Component, pageProps, err, router } = props;
@@ -89,8 +77,8 @@ function PageWrapper(props: AppProps) {
 
       <style jsx global>{`
         :root {
-          --font-sans: ${interFont.style.fontFamily}, system-ui;
-          --font-cal: ${calFont.style.fontFamily};
+          --font-sans: ${sansFont.style.fontFamily}, system-ui;
+          --font-cal: ${headingFont.style.fontFamily};
         }
       `}</style>
       <IconSprites />

@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { DEFAULT_DARK_BRAND_COLOR, DEFAULT_LIGHT_BRAND_COLOR } from "./constants";
+import useGetBrandingColours, {
+  checkWCAGContrastColor,
+  createColorMap,
+  getContrastRatio,
+} from "./getBrandColours";
 
-import { createColorMap } from "./getBrandColours";
+vi.mock("@calcom/embed-core/embed-iframe", () => ({ useBrandColors: () => ({}) }));
 
 describe("useGetBrandingColours", () => {
   it("should return the correct color values for given lightVal and darkVal", () => {
@@ -37,5 +43,30 @@ describe("useGetBrandingColours", () => {
 
     expect(lightMap).toEqual(expectedResult.light);
     expect(darkMap).toEqual(expectedResult.dark);
+  });
+});
+
+describe("brand colour contrast", () => {
+  it("measures WCAG contrast on linearised channels", () => {
+    expect(getContrastRatio("#ffffff", "#000000")).toBeCloseTo(21, 5);
+    expect(getContrastRatio("#ffffff", "#B85C3E")).toBeCloseTo(4.53, 1);
+    expect(checkWCAGContrastColor("#ffffff", DEFAULT_LIGHT_BRAND_COLOR)).toBe(true);
+    expect(checkWCAGContrastColor("#101010", DEFAULT_DARK_BRAND_COLOR)).toBe(true);
+    expect(checkWCAGContrastColor("#ffffff", "#CD8D78")).toBe(false);
+  });
+
+  it.each(["light", "dark"] as const)("keeps the default %s button text readable on hover", (mode) => {
+    const theme = useGetBrandingColours({ lightVal: null, darkVal: null })[mode];
+
+    expect(getContrastRatio(theme["cal-brand-text"], theme["cal-brand"])).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(theme["cal-brand-text"], theme["cal-brand-emphasis"])).toBeGreaterThanOrEqual(
+      4.5
+    );
+  });
+
+  it("still lightens a very dark brand on hover", () => {
+    const { light } = useGetBrandingColours({ lightVal: "#292929", darkVal: null });
+
+    expect(light["cal-brand-emphasis"]).toBe(createColorMap("292929")["400"]);
   });
 });

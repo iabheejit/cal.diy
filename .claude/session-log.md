@@ -101,3 +101,14 @@
 - PR #11 deployed (Railway e27ad474); no failed checks during the switch. Startup log: encryption mode off, no keys. Rollback: v5.4.0, Railway cb9be151.
 - Owner's Google test: calendar connected, booking created a working Google Meet call. Connecting Google Calendar now installs Google Meet too; Cal Video is only listed when set up.
 **Resume**: <!-- RESUME: owner confirms busy times and cancellation in Google, then tests Zoho; agree a time and second key holder, then runbook steps B to F; then the team connects; then the Zoom submission -->
+
+## 2026-12-27 | Milestone 9a | REIN look and shorter menu
+**Done**:
+- REIN colours (light and dark), Public Sans and Fraunces, REIN logo and icons; main menu cut to Events, Bookings, Availability, Teams and Settings
+- Apps moved into Settings; public page links moved into the profile menu; Developer menu shown to instance admins only (webhooks and API keys stay in search for everyone)
+- Data migration clears stored copies of the old default brand colours; custom colours are kept
+**Next**:
+- Owner OK, then release; afterwards 9b Connections page
+**Decisions**:
+- Booking page layout is unchanged until 9d; it only takes the new colours and fonts
+**Resume**: <!-- RESUME: M9a — PR from claude/kind-fermi-te1gkd once the owner has seen the screenshots -->

@@ -1,8 +1,7 @@
-import type { ComponentProps } from "react";
-import React from "react";
-
 import AppCategoryNavigation from "@calcom/app-store/_components/AppCategoryNavigation";
-
+import type React from "react";
+import type { ComponentProps } from "react";
+import { AppsSectionTabs } from "~/apps/components/AppsSectionTabs";
 import Shell from "~/shell/Shell";
 
 export default function InstalledAppsLayout({
@@ -11,6 +10,7 @@ export default function InstalledAppsLayout({
 }: { children: React.ReactNode } & ComponentProps<typeof Shell>) {
   return (
     <Shell {...rest} title="Installed Apps" description="Manage your installed apps or change settings">
+      <AppsSectionTabs />
       <AppCategoryNavigation baseURL="/apps/installed" containerClassname="min-w-0 w-full">
         {children}
       </AppCategoryNavigation>

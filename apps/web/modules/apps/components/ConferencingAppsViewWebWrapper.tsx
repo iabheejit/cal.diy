@@ -229,7 +229,7 @@ export const ConferencingAppsViewWebWrapper = ({
       CTA={<AddConferencingButton />}
       borderInShellHeader={true}>
       <>
-        <div className="bg-default w-full sm:mx-0 xl:mt-0">
+        <div className="w-full sm:mx-0 xl:mt-0">
           <InstalledConferencingApps
             disconnectIntegrationModalCtrl={disconnectIntegrationModalCtrl}
             integrations={integrations}

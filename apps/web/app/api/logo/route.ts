@@ -6,7 +6,9 @@ import {
   FAVICON_32,
   IS_SELF_HOSTED,
   LOGO,
+  LOGO_FOR_DARK_MODE,
   LOGO_ICON,
+  LOGO_ICON_FOR_DARK_MODE,
   MSTILE_ICON,
   WEBAPP_URL,
 } from "@calcom/lib/constants";
@@ -42,7 +44,9 @@ const SYSTEM_SUBDOMAINS = ["console", "app", "www"];
 
 type LogoType =
   | "logo"
+  | "logo-dark"
   | "icon"
+  | "icon-dark"
   | "favicon-16"
   | "favicon-32"
   | "apple-touch-icon"
@@ -62,8 +66,16 @@ const logoDefinitions: Record<LogoType, LogoTypeDefinition> = {
     fallback: `${WEBAPP_URL}${LOGO}`,
     source: "appLogo",
   },
+  "logo-dark": {
+    fallback: `${WEBAPP_URL}${LOGO_FOR_DARK_MODE}`,
+    source: "appLogo",
+  },
   icon: {
     fallback: `${WEBAPP_URL}${LOGO_ICON}`,
+    source: "appIconLogo",
+  },
+  "icon-dark": {
+    fallback: `${WEBAPP_URL}${LOGO_ICON_FOR_DARK_MODE}`,
     source: "appIconLogo",
   },
   "favicon-16": {

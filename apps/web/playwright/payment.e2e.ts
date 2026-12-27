@@ -1,7 +1,5 @@
-import { expect } from "@playwright/test";
-
 import { bookTimeSlot, selectFirstAvailableTimeSlotNextMonth } from "@calcom/web/playwright/lib/testUtils";
-
+import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
 
 test.describe.configure({ mode: "parallel" });
@@ -26,7 +24,7 @@ test.describe("Payment", () => {
 
       await page.waitForURL((url) => url.pathname.endsWith("/apps/installed/payment"));
 
-      await page.getByRole("link", { name: "Event Types" }).click();
+      await page.getByRole("link", { name: "Events" }).click();
 
       await page.getByRole("link", { name: /^30 min/ }).click();
       await page.getByTestId("vertical-tab-apps").click();

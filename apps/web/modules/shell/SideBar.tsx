@@ -1,4 +1,4 @@
-import { ENABLE_PROFILE_SWITCHER, IS_VISUAL_REGRESSION_TESTING, WEBAPP_URL } from "@calcom/lib/constants";
+import { ENABLE_PROFILE_SWITCHER, IS_VISUAL_REGRESSION_TESTING } from "@calcom/lib/constants";
 import { getPlaceholderAvatar } from "@calcom/lib/defaultAvatarImage";
 import { useIsStandalone } from "@calcom/lib/hooks/useIsStandalone";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
@@ -12,6 +12,7 @@ import { SkeletonText } from "@calcom/ui/components/skeleton";
 import { Tooltip } from "@calcom/ui/components/tooltip";
 import { ArrowLeftIcon, ArrowRightIcon } from "@coss/ui/icons";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { User as UserAuth } from "next-auth";
 import { useSession } from "next-auth/react";
 import { KBarTrigger } from "./Kbar";
@@ -44,11 +45,8 @@ export function SideBarContainer({ bannersHeight }: SideBarContainerProps) {
 export function SideBar({ bannersHeight, user }: SideBarProps) {
   const { t, isLocaleReady } = useLocale();
 
-  const publicPageUrl = `${WEBAPP_URL}/${user?.orgAwareUsername}`;
-
-  const bottomNavItems = useBottomNavItems({
-    publicPageUrl,
-  });
+  const pathname = usePathname();
+  const bottomNavItems = useBottomNavItems();
 
   const sidebarStylingAttributes = {
     maxHeight: `calc(100vh - ${bannersHeight}px)`,
@@ -64,35 +62,16 @@ export function SideBar({ bannersHeight, user }: SideBarProps) {
           "max-h-screen"
         )}>
         <div className="flex h-full flex-col justify-between py-3 lg:pt-4">
-          <header className="todesktop:-mt-3 todesktop:flex-col-reverse items-center justify-between todesktop:[-webkit-app-region:drag] md:hidden lg:flex">
-            {user?.org ? (
-              !ENABLE_PROFILE_SWITCHER ? (
-                <Link href="/settings/organizations/profile" className="w-full px-1.5">
-                  <div className="flex items-center gap-2 font-medium">
-                    <Avatar
-                      alt={`${user.org.name} logo`}
-                      imageSrc={getPlaceholderAvatar(user.org.logoUrl, user.org.name)}
-                      size="xsm"
-                    />
-                    <p className="text line-clamp-1 text-sm">
-                      <span>{user.org.name}</span>
-                    </p>
-                  </div>
-                </Link>
-              ) : (
-                <ProfileDropdown />
-              )
-            ) : (
-              <div data-testid="user-dropdown-trigger" className="todesktop:mt-4 w-full">
-                <span className="hidden lg:inline">
-                  <UserDropdown />
-                </span>
-                <span className="hidden md:inline lg:hidden">
-                  <UserDropdown small />
-                </span>
-              </div>
-            )}
-            <div className="flex w-full justify-end rtl:space-x-reverse">
+          <header className="todesktop:-mt-3 flex todesktop:flex-col-reverse flex-col items-center justify-between todesktop:[-webkit-app-region:drag] lg:flex-row">
+            <Link href="/event-types" className="todesktop:mt-4 lg:px-2">
+              <span className="hidden lg:inline">
+                <Logo />
+              </span>
+              <span className="lg:hidden">
+                <Logo small icon />
+              </span>
+            </Link>
+            <div className="flex justify-end rtl:space-x-reverse">
               <button
                 color="minimal"
                 onClick={() => window.history.back()}
@@ -105,26 +84,21 @@ export function SideBar({ bannersHeight, user }: SideBarProps) {
                 className="group todesktop:block hidden font-medium text-sm text-subtle hover:text-emphasis">
                 <ArrowRightIcon className="h-4 w-4 shrink-0 text-subtle group-hover:text-emphasis" />
               </button>
-              {!!user?.org && (
-                <div data-testid="user-dropdown-trigger" className="flex items-center">
-                  <UserDropdown small />
-                </div>
-              )}
-              <KBarTrigger />
+              <span className="hidden lg:flex">
+                <KBarTrigger />
+              </span>
             </div>
           </header>
-          {/* logo icon for tablet */}
-          <Link href="/event-types" className="text-center md:inline lg:hidden">
-            <Logo small icon />
-          </Link>
           <Navigation />
         </div>
 
         <div className="md:px-2 md:pb-4 lg:p-0">
-          {bottomNavItems.map((item, index) => (
+          <hr className="mb-2 border-subtle" />
+          {bottomNavItems.map((item) => (
             <Tooltip side="right" content={t(item.name)} className="lg:hidden" key={item.name}>
               <ButtonOrLink
                 id={item.name}
+                aria-current={item.isCurrent?.({ item, pathname }) ? "page" : undefined}
                 href={item.href || undefined}
                 aria-label={t(item.name)}
                 target={item.target}
@@ -132,8 +106,7 @@ export function SideBar({ bannersHeight, user }: SideBarProps) {
                   "text-left",
                   "justify-right group flex items-center rounded-md px-2 py-1.5 font-medium text-default text-sm transition [&[aria-current='page']]:bg-emphasis",
                   "mt-0.5 w-full text-sm [&[aria-current='page']]:text-emphasis",
-                  isLocaleReady ? "hover:bg-subtle hover:text-emphasis" : "",
-                  index === 0 && "mt-3"
+                  isLocaleReady ? "hover:bg-subtle hover:text-emphasis" : ""
                 )}
                 onClick={item.onClick}>
                 {!!item.icon && (
@@ -157,6 +130,35 @@ export function SideBar({ bannersHeight, user }: SideBarProps) {
               </ButtonOrLink>
             </Tooltip>
           ))}
+          <div className="mt-2">
+            {user?.org &&
+              (ENABLE_PROFILE_SWITCHER ? (
+                <div className="hidden lg:block">
+                  <ProfileDropdown />
+                </div>
+              ) : (
+                <Link href="/settings/organizations/profile" className="hidden w-full px-1.5 lg:block">
+                  <div className="flex items-center gap-2 font-medium">
+                    <Avatar
+                      alt={`${user.org.name} logo`}
+                      imageSrc={getPlaceholderAvatar(user.org.logoUrl, user.org.name)}
+                      size="xsm"
+                    />
+                    <p className="text line-clamp-1 text-sm">
+                      <span>{user.org.name}</span>
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            <div data-testid="user-dropdown-trigger" className="flex w-full justify-center lg:block">
+              <span className="hidden lg:inline">
+                <UserDropdown side="top" />
+              </span>
+              <span className="hidden md:inline lg:hidden">
+                <UserDropdown small side="top" />
+              </span>
+            </div>
+          </div>
           {!IS_VISUAL_REGRESSION_TESTING && <Credits />}
         </div>
       </aside>

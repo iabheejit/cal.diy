@@ -1,22 +1,17 @@
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import React from "react";
-import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HELP_URL, UserDropdown } from "./UserDropdown";
 
+const mockUseSession = vi.fn();
 vi.mock("next-auth/react", () => ({
   signOut: vi.fn(),
+  useSession: () => mockUseSession(),
 }));
 
 vi.mock("@calcom/lib/hooks/useLocale", () => ({
   useLocale: () => ({
     t: (key: string) => key,
-  }),
-}));
-
-vi.mock("@calcom/lib/hooks/useUserAgentData", () => ({
-  useUserAgentData: () => ({
-    os: "linux",
-    browser: "chrome",
-    isMobile: false,
   }),
 }));
 
@@ -29,222 +24,116 @@ vi.mock("@calcom/ui/components/avatar", () => ({
   Avatar: () => <div data-testid="avatar">Avatar</div>,
 }));
 
-vi.mock("@calcom/ui/components/icon", () => ({
-  Icon: ({ name }: { name: string }) => <span data-testid={`icon-${name}`}>{name}</span>,
+const mockShowToast = vi.fn();
+vi.mock("@calcom/ui/components/toast", () => ({
+  showToast: (...args: unknown[]) => mockShowToast(...args),
 }));
 
 vi.mock("@coss/ui/components/menu", () => ({
   Menu: ({ children }: { children: React.ReactNode }) => <div data-testid="menu">{children}</div>,
-  MenuTrigger: ({ children, render }: { children: React.ReactNode; render?: React.ReactElement }) => {
-    if (render) {
-      return React.cloneElement(render, {}, children);
-    }
-    return <div>{children}</div>;
-  },
-  MenuPopup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  MenuItem: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  MenuTrigger: ({ children, render }: { children: React.ReactNode; render: React.ReactElement }) =>
+    React.cloneElement(render, {}, children),
+  MenuPopup: ({ children }: { children: React.ReactNode }) => <div data-testid="popup">{children}</div>,
+  MenuItem: ({
+    children,
+    render,
+    onClick,
+  }: {
+    children: React.ReactNode;
+    render?: React.ReactElement;
+    onClick?: () => void;
+  }) =>
+    render ? (
+      React.cloneElement(render, {}, children)
+    ) : (
+      <button type="button" onClick={onClick}>
+        {children}
+      </button>
+    ),
   MenuSeparator: () => <hr />,
-  MenuSub: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  MenuSubTrigger: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  MenuSubPopup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-vi.mock("@calcom/ui/classNames", () => ({
-  default: (...args: string[]) => args.filter(Boolean).join(" "),
-}));
+const signedInUser = { username: "testuser", name: "Test User", avatarUrl: null, avatar: null };
 
 describe("UserDropdown", () => {
-  let mockBeacon: ReturnType<typeof vi.fn>;
-  let mockSupportOpen: ReturnType<typeof vi.fn>;
+  const writeText = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
-
-    mockBeacon = vi.fn();
-    mockSupportOpen = vi.fn();
-
-    Object.defineProperty(window, "Beacon", {
-      value: mockBeacon,
-      writable: true,
-      configurable: true,
+    mockUseMeQuery.mockReturnValue({ data: signedInUser, isPending: false });
+    mockUseSession.mockReturnValue({
+      data: { user: { username: "testuser", orgAwareUsername: "org-testuser" } },
     });
-
-    Object.defineProperty(window, "Support", {
-      value: { open: mockSupportOpen, shouldShowTriggerButton: vi.fn() },
-      writable: true,
-      configurable: true,
-    });
-
-    Object.defineProperty(window, "screen", {
-      value: { width: 1920, height: 1080 },
-      writable: true,
-      configurable: true,
-    });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   });
 
-  afterEach(() => {
-    delete window.Beacon;
-    delete window.Support;
+  it("lists account, public page, help and sign out items in order", () => {
+    const { getByTestId } = render(<UserDropdown />);
+
+    const labels = Array.from(getByTestId("popup").children)
+      .filter((child) => child.tagName !== "HR")
+      .map((child) => child.textContent);
+
+    expect(labels).toEqual([
+      "my_profile",
+      "my_settings",
+      "out_of_office",
+      "view_public_page",
+      "copy_public_page_link",
+      "help",
+      "sign_out",
+    ]);
   });
 
-  describe("Beacon session-data functionality", () => {
-    it("should call Beacon with session-data when Beacon is available and user has username", async () => {
-      mockUseMeQuery.mockReturnValue({
-        data: { username: "testuser", name: "Test User", avatarUrl: null, avatar: null },
-        isPending: false,
-      });
+  it("links the public page with the org aware username", () => {
+    const { getByText } = render(<UserDropdown />);
 
-      const { UserDropdown } = await import("./UserDropdown");
-      render(<UserDropdown />);
+    const link = getByText("view_public_page").closest("a");
 
-      await waitFor(() => {
-        expect(mockBeacon).toHaveBeenCalledWith("session-data", {
-          username: "testuser",
-          screenResolution: "1920x1080",
-        });
-      });
-    });
-
-    it("should call Beacon with 'Unknown' username when user has no username", async () => {
-      mockUseMeQuery.mockReturnValue({
-        data: { username: null, name: "Test User", avatarUrl: null, avatar: null },
-        isPending: false,
-      });
-
-      const { UserDropdown } = await import("./UserDropdown");
-      render(<UserDropdown />);
-
-      await waitFor(() => {
-        expect(mockBeacon).toHaveBeenCalledWith("session-data", {
-          username: "Unknown",
-          screenResolution: "1920x1080",
-        });
-      });
-    });
-
-    it("should not throw error when Beacon is undefined", async () => {
-      delete window.Beacon;
-
-      mockUseMeQuery.mockReturnValue({
-        data: { username: "testuser", name: "Test User", avatarUrl: null, avatar: null },
-        isPending: false,
-      });
-
-      const { UserDropdown } = await import("./UserDropdown");
-
-      // Should not throw
-      expect(() => render(<UserDropdown />)).not.toThrow();
-    });
-
-    it("should call Beacon when it loads lazily after mount", async () => {
-      // Start with Beacon undefined (simulating lazy load)
-      delete window.Beacon;
-
-      mockUseMeQuery.mockReturnValue({
-        data: { username: "testuser", name: "Test User", avatarUrl: null, avatar: null },
-        isPending: false,
-      });
-
-      const { UserDropdown } = await import("./UserDropdown");
-      render(<UserDropdown />);
-
-      // Beacon should not have been called yet
-      expect(mockBeacon).not.toHaveBeenCalled();
-
-      // Simulate Beacon loading after mount
-      Object.defineProperty(window, "Beacon", {
-        value: mockBeacon,
-        writable: true,
-        configurable: true,
-      });
-
-      // Wait for the polling interval to detect Beacon
-      await waitFor(
-        () => {
-          expect(mockBeacon).toHaveBeenCalledWith("session-data", {
-            username: "testuser",
-            screenResolution: "1920x1080",
-          });
-        },
-        { timeout: 2000 }
-      );
-    });
-
-    it("should update Beacon session-data when username changes", async () => {
-      const { rerender } = render(<div />);
-
-      // First render with initial username
-      mockUseMeQuery.mockReturnValue({
-        data: { username: "user1", name: "User One", avatarUrl: null, avatar: null },
-        isPending: false,
-      });
-
-      const { UserDropdown } = await import("./UserDropdown");
-      const { rerender: rerenderComponent } = render(<UserDropdown />);
-
-      await waitFor(() => {
-        expect(mockBeacon).toHaveBeenCalledWith("session-data", {
-          username: "user1",
-          screenResolution: "1920x1080",
-        });
-      });
-
-      // Clear mock to track new calls
-      mockBeacon.mockClear();
-
-      // Update username
-      mockUseMeQuery.mockReturnValue({
-        data: { username: "user2", name: "User Two", avatarUrl: null, avatar: null },
-        isPending: false,
-      });
-
-      rerenderComponent(<UserDropdown />);
-
-      await waitFor(() => {
-        expect(mockBeacon).toHaveBeenCalledWith("session-data", {
-          username: "user2",
-          screenResolution: "1920x1080",
-        });
-      });
-    });
+    expect(link?.getAttribute("href")).toMatch(/\/org-testuser$/);
+    expect(link?.getAttribute("target")).toBe("_blank");
   });
 
-  describe("Component rendering", () => {
-    it("should return null when user is not available and not pending", async () => {
-      mockUseMeQuery.mockReturnValue({
-        data: null,
-        isPending: false,
-      });
+  it("copies the public page link and confirms with a toast", () => {
+    const { getByText } = render(<UserDropdown />);
 
-      const { UserDropdown } = await import("./UserDropdown");
-      const { container } = render(<UserDropdown />);
+    fireEvent.click(getByText("copy_public_page_link"));
 
-      // Component should return null
-      expect(container.firstChild).toBeNull();
-    });
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/org-testuser$/));
+    expect(mockShowToast).toHaveBeenCalledWith("link_copied", "success");
+  });
 
-    it("should render dropdown when user is available", async () => {
-      mockUseMeQuery.mockReturnValue({
-        data: { username: "testuser", name: "Test User", avatarUrl: null, avatar: null },
-        isPending: false,
-      });
+  it("leaves out the public page items when there is no username", () => {
+    mockUseSession.mockReturnValue({ data: { user: {} } });
 
-      const { UserDropdown } = await import("./UserDropdown");
-      const { getByTestId } = render(<UserDropdown />);
+    const { queryByText } = render(<UserDropdown />);
 
-      expect(getByTestId("menu")).toBeInTheDocument();
-    });
+    expect(queryByText("view_public_page")).toBeNull();
+    expect(queryByText("copy_public_page_link")).toBeNull();
+  });
 
-    it("should render dropdown when isPending is true (loading state)", async () => {
-      mockUseMeQuery.mockReturnValue({
-        data: null,
-        isPending: true,
-      });
+  it("opens the user guide from Help in a new tab", () => {
+    const { getByText } = render(<UserDropdown />);
 
-      const { UserDropdown } = await import("./UserDropdown");
-      const { getByTestId } = render(<UserDropdown />);
+    const link = getByText("help").closest("a");
 
-      expect(getByTestId("menu")).toBeInTheDocument();
-    });
+    expect(link?.getAttribute("href")).toBe(HELP_URL);
+    expect(link?.getAttribute("target")).toBe("_blank");
+  });
+
+  it("returns null when user is not available and not pending", () => {
+    mockUseMeQuery.mockReturnValue({ data: null, isPending: false });
+
+    const { container } = render(<UserDropdown />);
+
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("renders the dropdown while the user is loading", () => {
+    mockUseMeQuery.mockReturnValue({ data: null, isPending: true });
+
+    const { getByTestId } = render(<UserDropdown />);
+
+    expect(getByTestId("menu")).toBeInTheDocument();
   });
 });

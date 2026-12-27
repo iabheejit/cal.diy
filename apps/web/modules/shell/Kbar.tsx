@@ -1,5 +1,3 @@
-import { useSession } from "next-auth/react";
-
 import { appStoreMetadata } from "@calcom/app-store/appStoreMetaData";
 import dayjs from "@calcom/dayjs";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
@@ -27,6 +25,7 @@ import {
   useRegisterActions,
 } from "kbar";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo } from "react";
 
@@ -211,15 +210,19 @@ const KBAR_ACTION_CONFIGS: ActionConfig[] = [
   },
 ];
 
-function buildKbarActions(push: (href: string) => void): Action[] {
-  const staticActions: Action[] = KBAR_ACTION_CONFIGS.map((config) => ({
+function toKbarAction(config: ActionConfig, push: (href: string) => void): Action {
+  return {
     id: config.id,
     name: config.name,
     section: config.section,
     shortcut: config.shortcut,
     keywords: config.keywords,
     perform: () => push(config.href),
-  }));
+  };
+}
+
+function buildKbarActions(push: (href: string) => void): Action[] {
+  const staticActions = KBAR_ACTION_CONFIGS.map((config) => toKbarAction(config, push));
 
   const appStoreActions: Action[] = getApps.map((item) => ({
     ...item,
@@ -361,6 +364,7 @@ function getTooltipContent(): string {
 
 const KBarTrigger = (): JSX.Element | null => {
   const { query } = useKBar();
+  const { t } = useLocale();
 
   if (!query) {
     return null;
@@ -370,6 +374,7 @@ const KBarTrigger = (): JSX.Element | null => {
     <Tooltip side="right" content={getTooltipContent()}>
       <button
         color="minimal"
+        aria-label={t("search")}
         onClick={query.toggle}
         className="todesktop:hover:!bg-transparent group flex rounded-md px-3 py-2 font-medium text-default text-sm transition hover:bg-subtle lg:px-2 lg:hover:bg-emphasis lg:hover:text-emphasis">
         <SearchIcon className="h-4 w-4 shrink-0 text-inherit" />

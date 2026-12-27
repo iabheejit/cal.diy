@@ -1,21 +1,21 @@
 {
-    "name": "Cal.diy",
-    "short_name": "Cal.diy",
-    "description": "Scheduling infrastructure for absolutely everyone.",
+    "name": "REIN Cal",
+    "short_name": "REIN Cal",
+    "description": "Team scheduling for REIN",
     "icons": [
         {
-            "src": "/api/logo?type=android-chrome-192",
+            "src": "/api/logo?type=android-chrome-192&v=rein1",
             "sizes": "192x192",
             "type": "image/png"
         },
         {
-            "src": "/api/logo?type=android-chrome-256",
+            "src": "/api/logo?type=android-chrome-256&v=rein1",
             "sizes": "256x256",
             "type": "image/png"
         }
     ],
-    "theme_color": "#ffffff",
-    "background_color": "#ffffff",
+    "theme_color": "#FBF7F0",
+    "background_color": "#FBF7F0",
     "display_override": ["minimal-ui"],
     "display": "standalone",
     "scope": "/",

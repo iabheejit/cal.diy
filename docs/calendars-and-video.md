@@ -1,6 +1,6 @@
 # Set up Google, Zoho and Zoom
 
-For administrators. You create one app at each provider. After that, each person connects their own account.
+For administrators. You create one app at each provider. After that, each person connects their own account under **Settings → Apps → App store**, and finds it again under **Installed apps**.
 
 In every address below, replace `https://cal.example.com` with your `NEXT_PUBLIC_WEBAPP_URL`. It must match exactly.
 

@@ -1,5 +1,4 @@
 import { useBrandColors } from "@calcom/embed-core/embed-iframe";
-
 import { DEFAULT_DARK_BRAND_COLOR, DEFAULT_LIGHT_BRAND_COLOR } from "./constants";
 
 const BRAND_COLOR = DEFAULT_LIGHT_BRAND_COLOR;
@@ -104,9 +103,7 @@ function normalizeHexCode(hex: string | null, dark: boolean) {
   if (hex.length === 3) {
     hex = hex
       .split("")
-      .map(function (hex) {
-        return hex + hex;
-      })
+      .map((hex) => hex + hex)
       .join("");
   }
 
@@ -151,18 +148,36 @@ function getWCAGContrastColor(background: string): string {
   return luminance < 0.5 ? "#FFFFFF" : "#000000";
 }
 
+// WCAG 2.x defines luminance on linearised channels; raw sRGB badly understates contrast for mid tones
+function getRelativeLuminance(hex: string): number {
+  const { r, g, b } = hexToRgb(hex);
+  const [linearR, linearG, linearB] = [r, g, b].map((channel) => {
+    const value = channel / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * linearR + 0.7152 * linearG + 0.0722 * linearB;
+}
+
+export function getContrastRatio(first: string, second: string): number {
+  const firstLuminance = getRelativeLuminance(first);
+  const secondLuminance = getRelativeLuminance(second);
+  return (
+    (Math.max(firstLuminance, secondLuminance) + 0.05) / (Math.min(firstLuminance, secondLuminance) + 0.05)
+  );
+}
+
+const MIN_CONTRAST_RATIO = 4.5; // used for BGs
+
 export function checkWCAGContrastColor(background: string, target: string) {
-  const backgroundRGB = hexToRgb(background);
-  const targetRGB = hexToRgb(target);
-  const bgLuminance = (0.2126 * backgroundRGB.r + 0.7152 * backgroundRGB.g + 0.0722 * backgroundRGB.b) / 255;
-  const targetLuminance = (0.2126 * targetRGB.r + 0.7152 * targetRGB.g + 0.0722 * targetRGB.b) / 255;
+  return getContrastRatio(background, target) >= MIN_CONTRAST_RATIO;
+}
 
-  const contrastRadio =
-    (Math.max(bgLuminance, targetLuminance) + 0.05) / (Math.min(targetLuminance, bgLuminance) + 0.05);
-
-  const MIN_CONTRAST_RATIO = 4.5; // used for BGs
-
-  return contrastRadio >= MIN_CONTRAST_RATIO;
+// Lightening a mid-tone brand on hover can leave its text unreadable, so fall back to darker shades
+function getLightEmphasis(colourMap: Record<string, string>, textColour: string): string {
+  const readable = [colourMap["400"], colourMap["700"], colourMap["900"]].find((shade) =>
+    checkWCAGContrastColor(shade, textColour)
+  );
+  return readable ?? colourMap["500"];
 }
 
 /**
@@ -191,7 +206,7 @@ const useGetBrandingColours = ({
   const theme = {
     light: {
       "cal-brand": lightColourMap["500"],
-      "cal-brand-emphasis": lightColourMap["400"],
+      "cal-brand-emphasis": getLightEmphasis(lightColourMap, getWCAGContrastColor(lightColourMap["500"])),
       "cal-brand-subtle": lightColourMap["200"],
       "cal-brand-text": getWCAGContrastColor(lightColourMap["500"]),
       "cal-brand-accent": getWCAGContrastColor(lightColourMap["500"]),

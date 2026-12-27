@@ -1,7 +1,6 @@
 "use client";
 
-import { SkeletonText, SkeletonContainer, SkeletonButton } from "@calcom/ui/components/skeleton";
-
+import { SkeletonButton, SkeletonContainer, SkeletonText } from "@calcom/ui/components/skeleton";
 import Shell from "~/shell/Shell";
 
 export function AvailabilityScheduleSkeleton() {
@@ -10,7 +9,7 @@ export function AvailabilityScheduleSkeleton() {
       <SkeletonContainer>
         <div className="max-w-full">
           {/* Header section */}
-          <div className="bg-default sticky top-0 z-10 mb-0 flex items-center py-2 md:mb-6 md:mt-0 lg:mb-9">
+          <div className="bg-cal-muted sticky top-0 z-10 mb-0 flex items-center py-2 md:mb-6 md:mt-0 lg:mb-9">
             {/* Back button */}
             <div className="flex items-center">
               <SkeletonText className="h-6 w-6 rounded-md ltr:mr-2 rtl:ml-2" /> {/* Back button */}
