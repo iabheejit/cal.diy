@@ -1,35 +1,17 @@
 import { IS_DUB_REFERRALS_ENABLED } from "@calcom/lib/constants";
-import { useLocale } from "@calcom/lib/hooks/useLocale";
-import { trpc } from "@calcom/trpc/react";
-import { showToast } from "@calcom/ui/components/toast";
 import posthog from "posthog-js";
 import type { NavigationItemType } from "./navigation/NavigationItem";
 
-type BottomNavItemsProps = {
-  publicPageUrl: string;
+// Apps has no main menu entry of its own and is reached through Settings, so it highlights Settings.
+// Team settings highlight Teams instead.
+export const isSettingsPath = (pathname: string | null) => {
+  if (!pathname) return false;
+  if (pathname.startsWith("/settings/teams")) return false;
+  return pathname.startsWith("/settings") || pathname.startsWith("/apps");
 };
 
-export function useBottomNavItems({ publicPageUrl }: BottomNavItemsProps): NavigationItemType[] {
-  const { t } = useLocale();
-  const utils = trpc.useUtils();
-
+export function useBottomNavItems(): NavigationItemType[] {
   return [
-    {
-      name: "view_public_page",
-      href: publicPageUrl,
-      icon: "external-link",
-      target: "__blank",
-    },
-    {
-      name: "copy_public_page_link",
-      href: "",
-      onClick: (e: { preventDefault: () => void }) => {
-        e.preventDefault();
-        navigator.clipboard.writeText(publicPageUrl);
-        showToast(t("link_copied"), "success");
-      },
-      icon: "copy",
-    },
     IS_DUB_REFERRALS_ENABLED
       ? {
           name: "referral_text",
@@ -45,6 +27,7 @@ export function useBottomNavItems({ publicPageUrl }: BottomNavItemsProps): Navig
       name: "settings",
       href: "/settings/my-account/profile",
       icon: "settings",
+      isCurrent: ({ pathname }: { pathname: string | null }) => isSettingsPath(pathname),
     },
   ].filter(Boolean) as NavigationItemType[];
 }

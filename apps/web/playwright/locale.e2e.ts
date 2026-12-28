@@ -197,7 +197,7 @@ test.describe("authorized user sees correct translations (de)", async () => {
       }
 
       {
-        const locator = page.getByText("Event Types", { exact: true });
+        const locator = page.getByText("Events", { exact: true });
         await expect(locator).toHaveCount(0, { timeout: 0 });
       }
     });
@@ -269,7 +269,7 @@ test.describe("authorized user sees correct translations (pt-br)", async () => {
       }
 
       {
-        const locator = page.getByText("Event Types", { exact: true });
+        const locator = page.getByText("Events", { exact: true });
         await expect(locator).toHaveCount(0, { timeout: 0 });
       }
     });
@@ -341,7 +341,7 @@ test.describe("authorized user sees correct translations (ar)", async () => {
       }
 
       {
-        const locator = page.getByText("Event Types", { exact: true });
+        const locator = page.getByText("Events", { exact: true });
         await expect(locator).toHaveCount(0, { timeout: 0 });
       }
     });

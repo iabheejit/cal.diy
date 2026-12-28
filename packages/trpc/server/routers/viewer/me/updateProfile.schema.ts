@@ -26,8 +26,8 @@ export type TUpdateProfileInputSchemaInput = {
   allowSEOIndexing?: boolean;
   receiveMonthlyDigestEmail?: boolean;
   requiresBookerEmailVerification?: boolean;
-  brandColor?: string;
-  darkBrandColor?: string;
+  brandColor?: string | null;
+  darkBrandColor?: string | null;
   theme?: string | null;
   appTheme?: string | null;
   completedOnboarding?: boolean;
@@ -60,8 +60,8 @@ export type TUpdateProfileInputSchema = {
   allowSEOIndexing?: boolean;
   receiveMonthlyDigestEmail?: boolean;
   requiresBookerEmailVerification?: boolean;
-  brandColor?: string;
-  darkBrandColor?: string;
+  brandColor?: string | null;
+  darkBrandColor?: string | null;
   theme?: string | null;
   appTheme?: string | null;
   completedOnboarding?: boolean;
@@ -98,8 +98,8 @@ export const ZUpdateProfileInputSchema: z.ZodType<
   allowSEOIndexing: z.boolean().optional(),
   receiveMonthlyDigestEmail: z.boolean().optional(),
   requiresBookerEmailVerification: z.boolean().optional(),
-  brandColor: z.string().optional(),
-  darkBrandColor: z.string().optional(),
+  brandColor: z.string().nullable().optional(),
+  darkBrandColor: z.string().nullable().optional(),
   theme: z.string().optional().nullable(),
   appTheme: z.string().optional().nullable(),
   completedOnboarding: z.boolean().optional(),

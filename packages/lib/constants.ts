@@ -97,9 +97,14 @@ export const PUBLIC_QUICK_AVAILABILITY_ROLLOUT =
 
 /** @deprecated use `WEBAPP_URL` */
 export const NEXT_PUBLIC_BASE_URL = process.env.NEXT_PUBLIC_WEBAPP_URL || `https://${process.env.VERCEL_URL}`;
-export const LOGO = "/calcom-logo-white-word.svg";
-export const LOGO_DARK = "/cal-logo-word-black.svg";
-export const LOGO_ICON = "/cal-com-icon-white.svg";
+// Bump when the artwork changes so shared caches fetch it again; also written into site.webmanifest, browserconfig.xml and service-worker.js
+export const LOGO_VERSION = "rein1";
+export const LOGO = "/rein-logo.svg";
+// "DARK" refers to the ink, not the theme: OG images draw it on their light backgrounds.
+export const LOGO_DARK = "/rein-logo.svg";
+export const LOGO_ICON = "/rein-logo-icon.svg";
+export const LOGO_FOR_DARK_MODE = "/rein-logo-dark.svg";
+export const LOGO_ICON_FOR_DARK_MODE = "/rein-logo-icon-dark.svg";
 export const AVATAR_FALLBACK = "/avatar.svg";
 export const FAVICON_16 = "/favicon-16x16.png";
 export const FAVICON_32 = "/favicon-32x32.png";
@@ -157,8 +162,8 @@ export const CREDENTIAL_SYNC_ENDPOINT = process.env.CALCOM_CREDENTIAL_SYNC_ENDPO
 // Service Account Encryption Key for encrypting/decrypting service account keys
 export const SERVICE_ACCOUNT_ENCRYPTION_KEY = process.env.CALCOM_SERVICE_ACCOUNT_ENCRYPTION_KEY;
 
-export const DEFAULT_LIGHT_BRAND_COLOR = "#292929";
-export const DEFAULT_DARK_BRAND_COLOR = "#fafafa";
+export const DEFAULT_LIGHT_BRAND_COLOR = "#B85C3E";
+export const DEFAULT_DARK_BRAND_COLOR = "#DC8461";
 
 export const TOP_BANNER_HEIGHT = 40;
 

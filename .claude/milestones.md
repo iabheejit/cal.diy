@@ -10,6 +10,7 @@
 | 6 | Honest team invites | COMPLETED | 2026-12-22 | 2026-12-22 | [plan](plans/milestone-6-honest-bookings-invites.md) | |
 | 7 | Google, Zoho and Zoom connections (7a safe connections, 7b encryption) | IN_PROGRESS | 2026-12-22 | | — | |
 | 8 | Background jobs | COMPLETED | 2026-12-22 | 2026-12-22 | [plan](plans/milestone-8-background-jobs.md) | |
+| 9 | Simpler look (9a REIN look and shorter menu, 9b Connections page, 9c event setup on one screen, 9d booking page) | IN_PROGRESS | 2026-12-27 | | — | |
 <!-- Status: PLANNED | IN_PROGRESS | COMPLETED | BLOCKED -->
 <!-- Plan links to .claude/plans/milestone-{N}-{slug}.md -->
 <!-- Audit links to section in audit-trail.md -->

@@ -1,11 +1,18 @@
 import process from "node:process";
 import type { CalendarService } from "@calcom/types/Calendar";
 import matchers from "@testing-library/jest-dom/matchers";
-import ResizeObserver from "resize-observer-polyfill";
 import { expect, vi } from "vitest";
 import createFetchMock from "vitest-fetch-mock";
 
-global.ResizeObserver = ResizeObserver;
+// jsdom has no layout, so sizes never change. The polyfill only added timers that could fire after the
+// environment was torn down and fail the whole run.
+class InertResizeObserver implements ResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+global.ResizeObserver = InertResizeObserver;
 
 if (typeof window !== "undefined") {
   Object.defineProperty(window, "matchMedia", {

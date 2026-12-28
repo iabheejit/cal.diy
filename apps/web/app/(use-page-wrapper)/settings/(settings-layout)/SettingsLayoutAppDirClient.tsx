@@ -17,6 +17,11 @@ import { Icon } from "@calcom/ui/components/icon";
 import type { VerticalTabItemProps } from "@calcom/ui/components/navigation";
 import { VerticalTabItem } from "@calcom/ui/components/navigation";
 import { Skeleton } from "@calcom/ui/components/skeleton";
+import Shell from "@calcom/web/modules/shell/Shell";
+import {
+  buildTeamSettingsTabChildren,
+  TEAMS_SETTINGS_HREF,
+} from "@calcom/web/modules/teams/lib/buildTeamSettingsTabChildren";
 import { ArrowLeftIcon } from "@coss/ui/icons";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,8 +29,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { ComponentProps } from "react";
 import React, { useEffect, useMemo, useState } from "react";
-import Shell from "~/shell/Shell";
-import { buildTeamSettingsTabChildren, TEAMS_SETTINGS_HREF } from "~/teams/lib/buildTeamSettingsTabChildren";
 
 const getTabs = (
   orgBranding: {
@@ -101,6 +104,25 @@ const getTabs = (
           name: "2fa_auth",
           href: "/settings/security/two-factor-auth",
           trackingMetadata: { section: "security", page: "2fa_auth" },
+        },
+      ],
+    },
+    {
+      name: "apps",
+      href: "/apps",
+      icon: "grid-3x3",
+      children: [
+        {
+          name: "app_store",
+          href: "/apps",
+          // A partial match would also claim the admin pages under /settings/admin/apps
+          matchFullPath: true,
+          trackingMetadata: { section: "apps", page: "app_store" },
+        },
+        {
+          name: "installed_apps",
+          href: "/apps/installed/calendar",
+          trackingMetadata: { section: "apps", page: "installed_apps" },
         },
       ],
     },
@@ -257,8 +279,8 @@ const getTabs = (
   return tabs;
 };
 
-// The following keys are assigned to admin only
-const adminRequiredKeys = ["admin"];
+// Menu visibility only: the pages behind these tabs enforce their own access.
+const adminRequiredKeys = ["admin", "developer"];
 const organizationRequiredKeys = ["organization"];
 const organizationAdminKeys = [
   "privacy",
@@ -477,6 +499,7 @@ const SettingsSidebarContainer = ({
                     skipTranslation={child.skipTranslation}
                     isExternalLink={child.isExternalLink}
                     href={child.href || "/"}
+                    matchFullPath={child.matchFullPath}
                     trackingMetadata={child.trackingMetadata}
                     textClassNames="text-emphasis font-medium text-sm"
                     className={`h-auto min-h-7 w-fit px-2! py-1! ${

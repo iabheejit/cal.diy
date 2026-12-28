@@ -2,7 +2,6 @@ import { WEBAPP_URL } from "@calcom/lib/constants";
 import { randomString } from "@calcom/lib/random";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-
 import { test } from "./lib/fixtures";
 import {
   bookTimeSlot,
@@ -24,7 +23,7 @@ test.describe("Event Types tests", () => {
 
     await page.goto("/event-types");
 
-    const locator = page.getByRole("heading", { name: "Event Types" });
+    const locator = page.getByRole("heading", { name: "Events" });
 
     await expect(locator).toBeVisible();
   });

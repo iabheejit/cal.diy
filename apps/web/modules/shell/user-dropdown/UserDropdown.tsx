@@ -1,104 +1,41 @@
-import { ROADMAP } from "@calcom/lib/constants";
+import { IS_DUB_REFERRALS_ENABLED, WEBAPP_URL } from "@calcom/lib/constants";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import useMeQuery from "@calcom/trpc/react/hooks/useMeQuery";
 import classNames from "@calcom/ui/classNames";
 import { Avatar } from "@calcom/ui/components/avatar";
-import {
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuSub,
-  MenuSubPopup,
-  MenuSubTrigger,
-  MenuTrigger,
-} from "@coss/ui/components/menu";
+import { showToast } from "@calcom/ui/components/toast";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@coss/ui/components/menu";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
   CircleHelpIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  GiftIcon,
   LogOutIcon,
-  MapIcon,
   MoonIcon,
   SettingsIcon,
   UserIcon,
 } from "@coss/ui/icons";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
-import type { MouseEvent } from "react";
-import { useEffect, useState } from "react";
+import { signOut, useSession } from "next-auth/react";
+import posthog from "posthog-js";
+import { useState } from "react";
 
-declare global {
-  interface Window {
-    Support?: {
-      open: () => void;
-      shouldShowTriggerButton: (showTrigger: boolean) => void;
-    };
-    Beacon?: BeaconFunction;
-  }
-}
-
-type BeaconFunction = {
-  (command: "session-data", data: Record<string, string | number>): void;
-  // Catch-all for other methods - add explicit types above if using new commands
-  (...args: unknown[]): void;
-};
+export const HELP_URL = "https://github.com/iabheejit/cal.diy/blob/main/docs/user-guide.md";
 
 interface UserDropdownProps {
   small?: boolean;
+  side?: "top" | "bottom";
 }
 
-export function UserDropdown({ small }: UserDropdownProps) {
+export function UserDropdown({ small, side = "bottom" }: UserDropdownProps) {
   const { t } = useLocale();
   const { data: user, isPending } = useMeQuery();
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const sendSessionData = () => {
-      const Beacon = window.Beacon;
-      if (Beacon) {
-        Beacon("session-data", {
-          username: user?.username || "Unknown",
-          screenResolution: `${screen.width}x${screen.height}`,
-        });
-        return true;
-      }
-      return false;
-    };
-
-    // Try immediately, then poll if Beacon isn't loaded yet
-    if (!sendSessionData()) {
-      const intervalId = setInterval(() => {
-        if (sendSessionData()) {
-          clearInterval(intervalId);
-        }
-      }, 1000);
-
-      return () => clearInterval(intervalId);
-    }
-  }, [user?.username]);
-
+  const { data: session } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [openSupportAfterClose, setOpenSupportAfterClose] = useState(false);
-
-  const handleHelpClick = (e?: MouseEvent) => {
-    e?.preventDefault();
-    e?.stopPropagation();
-
-    setOpenSupportAfterClose(true);
-    setMenuOpen(false);
-  };
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!menuOpen && openSupportAfterClose) {
-      setTimeout(() => {
-        window.Support?.open();
-      }, 0);
-      setOpenSupportAfterClose(false);
-    }
-  }, [menuOpen, openSupportAfterClose]);
+  const publicUsername = session?.user?.orgAwareUsername ?? session?.user?.username;
+  const publicPageUrl = publicUsername ? `${WEBAPP_URL}/${publicUsername}` : null;
 
   // Prevent rendering dropdown if user isn't available.
   // We don't want to show nameless user.
@@ -160,7 +97,7 @@ export function UserDropdown({ small }: UserDropdownProps) {
       </MenuTrigger>
 
       <>
-        <MenuPopup align="start">
+        <MenuPopup align="start" side={side}>
           <>
             <MenuItem render={<Link href="/settings/my-account/profile" />}>
               <UserIcon />
@@ -177,11 +114,32 @@ export function UserDropdown({ small }: UserDropdownProps) {
             <MenuSeparator />
           </>
 
-          <MenuItem render={<a href={ROADMAP} target="_blank" rel="noreferrer" />}>
-            <MapIcon />
-            {t("visit_roadmap")}
-          </MenuItem>
-          <MenuItem onClick={handleHelpClick}>
+          {publicPageUrl && (
+            <>
+              <MenuItem render={<a href={publicPageUrl} target="_blank" rel="noreferrer" />}>
+                <ExternalLinkIcon />
+                {t("view_public_page")}
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  navigator.clipboard.writeText(publicPageUrl);
+                  showToast(t("link_copied"), "success");
+                }}>
+                <CopyIcon />
+                {t("copy_public_page_link")}
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          )}
+          {IS_DUB_REFERRALS_ENABLED && (
+            <MenuItem
+              render={<Link href="/refer" />}
+              onClick={() => posthog.capture("refer_and_earn_clicked")}>
+              <GiftIcon />
+              {t("refer_and_earn")}
+            </MenuItem>
+          )}
+          <MenuItem render={<a href={HELP_URL} target="_blank" rel="noreferrer" />}>
             <CircleHelpIcon />
             {t("help")}
           </MenuItem>

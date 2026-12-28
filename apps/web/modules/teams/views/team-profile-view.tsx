@@ -2,6 +2,7 @@
 
 import SettingsHeader from "@calcom/features/settings/appDir/SettingsHeader";
 import { hasAtLeastRole } from "@calcom/features/teams/lib/teamRoles";
+import { DEFAULT_DARK_BRAND_COLOR, DEFAULT_LIGHT_BRAND_COLOR } from "@calcom/lib/constants";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import slugify from "@calcom/lib/slugify";
 import { MembershipRole } from "@calcom/prisma/enums";
@@ -238,7 +239,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
           <TextField
             label={t("brand_color")}
             name="brandColor"
-            placeholder="#292929"
+            placeholder={DEFAULT_LIGHT_BRAND_COLOR}
             disabled={!canEdit}
             value={brandColor}
             onChange={(e) => setBrandColor(e.target.value)}
@@ -249,7 +250,7 @@ export function TeamProfileForm({ team, canEdit }: { team: Team; canEdit: boolea
           <TextField
             label={t("dark_brand_color")}
             name="darkBrandColor"
-            placeholder="#fafafa"
+            placeholder={DEFAULT_DARK_BRAND_COLOR}
             disabled={!canEdit}
             value={darkBrandColor}
             onChange={(e) => setDarkBrandColor(e.target.value)}

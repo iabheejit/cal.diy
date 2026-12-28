@@ -2,12 +2,16 @@
 
 For people who take bookings with REIN Cal. In the links below, replace `cal.example.com` with your own address.
 
+## Find your way around
+
+The menu has **Events** (your event types), **Bookings**, **Availability**, **Teams** and **Settings**. Apps are under **Settings → Apps**. To see your public page or copy its link, open the menu under your name. Only instance administrators see the **Developer** settings menu; anyone else can find **Webhooks** and **API keys** through search (the magnifying glass, or Ctrl/⌘ + K).
+
 ## Get started
 
 1. **Create your account.** If sign-up is closed, ask a team admin for an invite. Check your spam folder if it doesn't arrive.
 2. **Set your hours** under **Availability**, and check your time zone.
 3. **Connect your calendar** (below), so you're never booked when you're busy.
-4. **Create an event type** under **Event types**, then share its link.
+4. **Create an event type** under **Events**, then share its link.
 
 ## Connect your calendar
 
@@ -42,7 +46,7 @@ Open the event type, and set **Location** on the first tab.
 | Admin | Also invite and manage members, and create team events |
 | Owner | Everything, including managing admins and deleting the team |
 
-3. Under **Event types → New**, create an event for the team:
+3. Under **Events → New**, create an event for the team:
    - **Round robin:** each booking goes to one free host.
    - **Collective:** a time is offered only when every host is free.
 4. On the event's **Assignment** tab, choose the hosts. Don't share the link before you've done this.
