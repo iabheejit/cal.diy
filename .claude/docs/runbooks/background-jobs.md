@@ -10,7 +10,7 @@ One Railway cron service runs `apps/cron/run-jobs.mjs` every 5 minutes. The scri
 | 4 | `changeTimeZone` | `POST /api/cron/changeTimeZone` | Applies and reverts travel schedules |
 | 5 | `tasksCleanup` | `GET /api/tasks/cleanup` | Permanently deletes finished tasks older than 30 days |
 
-Not scheduled: `selected-calendars` (delegation credentials unused), `calendar-subscriptions` and its cleanup (feature flags off), `syncAppMeta` (dry run by default). The GitHub cron workflows and `vercel.json` crons do not run for this deployment.
+Not scheduled: `selected-calendars` (delegation credentials unused), `calendar-subscriptions` and its cleanup (feature flags off), `syncAppMeta` (dry run by default). The inherited GitHub cron workflows were removed, and `vercel.json` crons do not run for this deployment.
 
 ## Set up (each production step needs the owner's approval)
 1. Deploy `web` with milestone 8 first. Nothing is scheduled yet.
