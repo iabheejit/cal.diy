@@ -112,3 +112,8 @@
 **Decisions**:
 - Booking page layout is unchanged until 9d; it only takes the new colours and fonts
 **Resume**: <!-- RESUME: M9a — PR from claude/kind-fermi-te1gkd once the owner has seen the screenshots -->
+
+## 2026-12-31 | Maintenance | Inherited GitHub schedules removed
+- M9a (REIN look, shorter menu) released 2026-12-28 with PR #14.
+- Deleted 11 inherited scheduled workflows: about 680 runs a day, all skipping their only step. Railway's background-jobs service runs the jobs this fork needs.
+**Resume**: <!-- RESUME: M9b Connections page, waiting for the owner's go-ahead -->
