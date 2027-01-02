@@ -41,6 +41,7 @@ export const WRITE_ONLY_RESERVED_TEAM_SLUGS: readonly string[] = [
   "docs",
   "pricing",
   "legal",
+  "connections",
 ];
 
 export function isReservedTeamSlugOnWrite(slug: string): boolean {

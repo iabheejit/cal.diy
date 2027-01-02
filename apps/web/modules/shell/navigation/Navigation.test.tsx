@@ -72,11 +72,16 @@ describe("main navigation", () => {
     expect(isSettingsPath(pathname)).toBe(true);
   });
 
-  it.each(["/settings/teams", "/event-types", null])("does not highlight Settings on %s", (pathname) => {
+  it.each([
+    "/settings/teams",
+    "/event-types",
+    "/connections",
+    null,
+  ])("does not highlight Settings on %s", (pathname) => {
     expect(isSettingsPath(pathname)).toBe(false);
   });
 
-  it("keeps only Settings at the bottom of the sidebar", () => {
+  it("keeps Connections and Settings at the bottom of the sidebar", () => {
     let names: string[] = [];
     function Probe() {
       names = useBottomNavItems().map((item) => item.name);
@@ -84,6 +89,6 @@ describe("main navigation", () => {
     }
     render(<Probe />);
 
-    expect(names).toEqual(["settings"]);
+    expect(names).toEqual(["connections", "settings"]);
   });
 });

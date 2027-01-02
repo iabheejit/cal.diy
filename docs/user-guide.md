@@ -4,7 +4,7 @@ For people who take bookings with REIN Cal. In the links below, replace `cal.exa
 
 ## Find your way around
 
-The menu has **Events** (your event types), **Bookings**, **Availability**, **Teams** and **Settings**. Apps are under **Settings → Apps**. To see your public page or copy its link, open the menu under your name. Only instance administrators see the **Developer** settings menu; anyone else can find **Webhooks** and **API keys** through search (the magnifying glass, or Ctrl/⌘ + K).
+The menu has **Events** (your event types), **Bookings**, **Availability**, **Teams**, **Connections** and **Settings**. Apps are under **Settings → Apps**. To see your public page or copy its link, open the menu under your name. Only instance administrators see the **Developer** settings menu; anyone else can find **Webhooks** and **API keys** through search (the magnifying glass, or Ctrl/⌘ + K).
 
 ## Get started
 
@@ -15,10 +15,12 @@ The menu has **Events** (your event types), **Bookings**, **Availability**, **Te
 
 ## Connect your calendar
 
-Open **Settings → Calendars**, or go to `https://cal.example.com/apps/installed/calendar`. Connect Google Calendar or Zoho Calendar with your own account, then check two settings:
+Open **Connections**, or go to `https://cal.example.com/connections`. Connect Google Calendar or Zoho Calendar with your own account, then check two settings:
 
-- **Add events to:** the one calendar where new bookings are saved.
-- **Check for conflicts:** every calendar whose events should block your free times. Switch on all the calendars you use.
+- **Check these for busy times:** every calendar whose events should block your free times. Tick all the calendars you use.
+- **Save bookings here:** the one calendar where new bookings are added.
+
+If a calendar says **Needs attention**, follow the steps next to it. Until it's fixed, guests may see no free times.
 
 Connecting Google Calendar also installs Google Meet, if your administrator has switched it on.
 
@@ -28,12 +30,12 @@ Open the event type, and set **Location** on the first tab.
 
 | Location | What you need |
 |---|---|
-| Google Meet | Google Calendar connected **and** chosen under **Add events to** |
+| Google Meet | Google Calendar connected **and** chosen under **Save bookings here** |
 | Link meeting | Your own fixed link, for example a personal Zoom room |
 | In person or phone | An address or a number |
 | Zoom | Your administrator has set up Zoom, and you have connected your account |
 
-**Using Zoho with Google Meet:** Meet links come from Google Calendar. Connect both calendars, set **Add events to** to Google, and switch on your Zoho calendar under **Check for conflicts**. Bookings are then saved in Google, not in Zoho.
+**Using Zoho with Google Meet:** Meet links come from Google Calendar. Connect both calendars, choose Google under **Save bookings here**, and tick your Zoho calendar under **Check these for busy times**. Bookings are then saved in Google, not in Zoho.
 
 ## Work as a team
 
@@ -61,8 +63,8 @@ Reschedule or cancel from **Bookings**. The calendar event changes with it, and 
 
 | Problem | Try this |
 |---|---|
-| **No free times are shown** | Check your hours under **Availability**. Then open your calendar settings. If a connection shows an error, reconnect it, or disconnect it from its **…** menu. If one calendar can no longer be found, switch it off |
+| **No free times are shown** | Check your hours under **Availability**. Then open **Connections**. If a calendar says **Needs attention**, follow the steps next to it. If one calendar can no longer be found, untick it |
 | **Google Meet isn't in the location list** | Connect Google Calendar first. If Google Meet still isn't there, install it from `https://cal.example.com/apps/google-meet`, then reload the event |
-| **A booking has no Meet link** | Check that **Add events to** is set to a Google calendar. Then check **Add to calendar** on the event's **Advanced** tab, because it overrides that setting. For a team event, each host checks their own **Add events to** |
+| **A booking has no Meet link** | Open **Connections**, and check that a Google calendar is chosen under **Save bookings here**. Then check **Add to calendar** on the event's **Advanced** tab, because it overrides that setting. For a team event, each host checks their own **Save bookings here** |
 | **An email didn't arrive** | Check the spam folder and the address, then ask your administrator |
 | **"Too many attempts"** | Wait a minute and try again |

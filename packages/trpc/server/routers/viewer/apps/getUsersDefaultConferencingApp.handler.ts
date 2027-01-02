@@ -10,5 +10,6 @@ type GetUsersDefaultConferencingAppOptions = {
 export const getUsersDefaultConferencingAppHandler = async ({
   ctx,
 }: GetUsersDefaultConferencingAppOptions) => {
-  return userMetadata.parse(ctx.user.metadata)?.defaultConferencingApp;
+  // React Query treats an undefined result as a failed request
+  return userMetadata.parse(ctx.user.metadata)?.defaultConferencingApp ?? null;
 };

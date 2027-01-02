@@ -116,4 +116,4 @@
 ## 2026-12-31 | Maintenance | Inherited GitHub schedules removed
 - M9a (REIN look, shorter menu) released 2026-12-28 with PR #14.
 - Deleted 11 inherited scheduled workflows: about 680 runs a day, all skipping their only step. Railway's background-jobs service runs the jobs this fork needs.
-**Resume**: <!-- RESUME: M9b Connections page, waiting for the owner's go-ahead -->
+**Resume**: <!-- RESUME: M9b Connections page built on milestone/9b-connections; next review, screenshots, then the owner's OK to release -->

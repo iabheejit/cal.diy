@@ -62,11 +62,7 @@ async function getHandler(req: NextApiRequest, res: NextApiResponse) {
         message: "You must grant all permissions to use this integration",
       });
     }
-    res.redirect(
-      getSafeRedirectUrl(state.onErrorReturnTo) ??
-        getSafeRedirectUrl(state.returnTo) ??
-        `${WEBAPP_URL}/apps/installed`
-    );
+    res.redirect(getOAuthErrorRedirectUrl(state, "google-calendar", "oauth_missing_permissions"));
     return;
   }
 

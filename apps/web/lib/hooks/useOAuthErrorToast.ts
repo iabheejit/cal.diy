@@ -10,6 +10,7 @@ export const TOASTABLE_OAUTH_ERRORS: ReadonlySet<string> = new Set([
   "something_went_wrong",
   "oauth_state_invalid",
   "oauth_access_denied",
+  "oauth_missing_permissions",
   "oauth_connection_failed",
   "zoho_unsupported_data_centre",
 ]);

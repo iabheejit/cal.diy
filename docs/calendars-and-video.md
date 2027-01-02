@@ -1,6 +1,6 @@
 # Set up Google, Zoho and Zoom
 
-For administrators. You create one app at each provider. After that, each person connects their own account under **Settings → Apps → App store**, and finds it again under **Installed apps**.
+For administrators. You create one app at each provider. After that, each person connects their own account on the **Connections** page.
 
 In every address below, replace `https://cal.example.com` with your `NEXT_PUBLIC_WEBAPP_URL`. It must match exactly.
 
@@ -55,5 +55,5 @@ REIN Cal can encrypt each person's Google, Zoho and Zoom connection in the datab
 |---|---|
 | `redirect_uri_mismatch` or a similar error | The redirect address at the provider differs, often `http` instead of `https` or a slash at the end |
 | The app isn't in the app store | It isn't switched on in the admin page |
-| Someone has no free times after connecting | A calendar can't be read. They should reconnect it or switch it off |
+| Someone has no free times after connecting | A calendar can't be read. **Connections** shows which one and how to fix it |
 | Google users have to reconnect every week | The Google app is still in testing mode |

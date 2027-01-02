@@ -114,6 +114,14 @@ const KBAR_ACTION_CONFIGS: ActionConfig[] = [
     href: "/availability",
   },
   {
+    id: "connections",
+    name: "connections",
+    section: "availability",
+    shortcut: ["g", "c"],
+    keywords: "connect calendar google zoho zoom meet video busy conflicts",
+    href: "/connections",
+  },
+  {
     id: "profile",
     name: "profile",
     section: "profile",

@@ -8,7 +8,7 @@ export function CalendarToggleContainer() {
     <CalendarToggleContainerComponent
       connectedCalendars={data?.connectedCalendars ?? []}
       isLoading={isLoading}
-      manageCalendarsAction={{ href: "/settings/my-account/calendars" }}
+      manageCalendarsAction={{ href: "/connections" }}
       installCalendarAction={{ href: "/apps/categories/calendar" }}
     />
   );

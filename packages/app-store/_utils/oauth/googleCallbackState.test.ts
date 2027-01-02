@@ -128,6 +128,17 @@ describe("google calendar callback", () => {
     expect(mocks.getToken).not.toHaveBeenCalled();
   });
 
+  it("says so when Google permissions were left unticked", async () => {
+    mocks.getToken.mockResolvedValue({
+      tokens: { access_token: "token", scope: "https://www.googleapis.com/auth/calendar.readonly" },
+    });
+
+    const { redirectUrl } = await callback({ code: "abc", state: issueState() });
+
+    expect(mocks.createCredential).not.toHaveBeenCalled();
+    expect(redirectUrl()).toBe("http://app.cal.local:3000/done?error=oauth_missing_permissions");
+  });
+
   it("drops the new connection when its primary calendar cannot be read", async () => {
     mocks.getPrimaryCalendar.mockRejectedValue(new Error("SENTINEL_GRANT"));
 

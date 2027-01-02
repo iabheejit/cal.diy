@@ -67,6 +67,13 @@ describe("settings menu", () => {
     expect(links[appStore + 1]).toBe("/apps/installed/calendar");
   });
 
+  it("leaves calendars and video to the Connections page", () => {
+    const links = renderMenuLinks(UserPermissionRole.USER);
+
+    expect(links).not.toContain("/settings/my-account/calendars");
+    expect(links).not.toContain("/settings/my-account/conferencing");
+  });
+
   it("hides the developer and admin groups from non-admins", () => {
     const links = renderMenuLinks(UserPermissionRole.USER);
 

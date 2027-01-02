@@ -24,6 +24,12 @@ export function useBottomNavItems(): NavigationItemType[] {
       : null,
 
     {
+      name: "connections",
+      href: "/connections",
+      icon: "link",
+      isCurrent: ({ pathname }: { pathname: string | null }) => pathname === "/connections",
+    },
+    {
       name: "settings",
       href: "/settings/my-account/profile",
       icon: "settings",

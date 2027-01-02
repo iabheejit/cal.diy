@@ -6,6 +6,7 @@ import classNames from "@calcom/ui/classNames";
 import type { ICalendarSwitchProps } from "@calcom/ui/components/calendar-switch";
 import { Switch } from "@calcom/ui/components/form";
 import { showToast } from "@calcom/ui/components/toast";
+import { setCalendarSelected } from "@calcom/web/modules/calendars/lib/setCalendarSelected";
 import { ArrowLeftIcon, RotateCwIcon } from "@coss/ui/icons";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,41 +33,17 @@ const CalendarSwitch = (props: ICalendarSwitchProps) => {
   const utils = trpc.useUtils();
   const { t } = useLocale();
   const mutation = useMutation({
-    mutationFn: async ({ isOn }: { isOn: boolean }) => {
-      const body = {
-        integration: type,
-        externalId: externalId,
-        ...(delegationCredentialId && { delegationCredentialId }),
-        // new URLSearchParams does not accept numbers
-        credentialId: String(credentialId),
-        ...(eventTypeId ? { eventTypeId: String(eventTypeId) } : {}),
-      };
-
-      if (isOn) {
-        const res = await fetch("/api/availability/calendar", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
-        });
-
-        if (!res.ok) {
-          throw new Error("Something went wrong");
-        }
-      } else {
-        const res = await fetch(`/api/availability/calendar?${new URLSearchParams(body)}`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!res.ok) {
-          throw new Error("Something went wrong");
-        }
-      }
-    },
+    mutationFn: ({ isOn }: { isOn: boolean }) =>
+      setCalendarSelected(
+        {
+          externalId,
+          integration: type,
+          credentialId,
+          delegationCredentialId: delegationCredentialId ?? null,
+          eventTypeId,
+        },
+        isOn
+      ),
     async onSettled() {
       await utils.viewer.apps.integrations.invalidate();
       await utils.viewer.calendars.connectedCalendars.invalidate();

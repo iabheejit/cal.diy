@@ -51,7 +51,14 @@ describe("reservedSlugs", () => {
       expect(isReservedTeamSlug(slug)).toBe(false);
       expect(isReservedTeamSlugOnWrite(slug)).toBe(true);
     }
-    expect(WRITE_ONLY_RESERVED_TEAM_SLUGS).toEqual(["forms", "routing", "docs", "pricing", "legal"]);
+    expect(WRITE_ONLY_RESERVED_TEAM_SLUGS).toEqual([
+      "forms",
+      "routing",
+      "docs",
+      "pricing",
+      "legal",
+      "connections",
+    ]);
   });
 
   it("also refuses everything in the shared list on write, case-insensitively", () => {

@@ -133,7 +133,7 @@ export const InstalledConferencingApps = ({
       handleDisconnect={disconnectIntegrationModalCtrl.disconnect}
       data={integrations}
       variant="conferencing"
-      defaultConferencingApp={defaultConferencingApp}
+      defaultConferencingApp={defaultConferencingApp ?? undefined}
       handleUpdateUserDefaultConferencingApp={handleUpdateUserDefaultConferencingApp}
       handleBulkUpdateDefaultLocation={handleBulkUpdateDefaultLocation}
       isBulkUpdateDefaultLocationPending={updateDefaultAppMutation.isPending}
@@ -233,7 +233,7 @@ export const ConferencingAppsViewWebWrapper = ({
           <InstalledConferencingApps
             disconnectIntegrationModalCtrl={disconnectIntegrationModalCtrl}
             integrations={integrations}
-            defaultConferencingApp={defaultConferencingApp}
+            defaultConferencingApp={defaultConferencingApp ?? undefined}
             eventTypes={eventTypes}
           />
         </div>

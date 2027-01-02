@@ -18,7 +18,7 @@ function CalendarCredentialBanner({ data }: CalendarCredentialBannerProps) {
         text={`${t("something_went_wrong")} ${t("calendar_error")}`}
         variant="error"
         actions={
-          <Link href="/apps/installed/calendar" className="border-b border-b-black">
+          <Link href="/connections" className="border-b border-b-black">
             {t("check_here")}
           </Link>
         }

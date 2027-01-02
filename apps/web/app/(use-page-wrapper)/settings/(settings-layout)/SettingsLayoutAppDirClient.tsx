@@ -56,16 +56,6 @@ const getTabs = (
           trackingMetadata: { section: "my_account", page: "general" },
         },
         {
-          name: "calendars",
-          href: "/settings/my-account/calendars",
-          trackingMetadata: { section: "my_account", page: "calendars" },
-        },
-        {
-          name: "conferencing",
-          href: "/settings/my-account/conferencing",
-          trackingMetadata: { section: "my_account", page: "conferencing" },
-        },
-        {
           name: "appearance",
           href: "/settings/my-account/appearance",
           trackingMetadata: { section: "my_account", page: "appearance" },
